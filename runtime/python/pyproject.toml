@@ -1,0 +1,12 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "melange-runtime"
+version = "0.1.0"
+description = "Runtime support for Melange's Python target"
+requires-python = ">=3.12"
+
+[tool.hatch.build.targets.wheel]
+packages = ["melange_runtime"]

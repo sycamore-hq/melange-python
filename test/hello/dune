@@ -3,14 +3,16 @@
  (targets (dir dist))
  (deps
   hello.ml
-  ../../runtime/melange_runtime/__init__.py
-  ../../runtime/melange_runtime/stdio.py)
+  ../../runtime/python/melange_runtime/__init__.py
+  ../../runtime/python/melange_runtime/caml_io.py
+  ../../runtime/python/melange_runtime/stdio.py)
  (action
   (bash
     "set -eu
      mkdir -p dist/melange_runtime
-     cp %{dep:../../runtime/melange_runtime/__init__.py} dist/melange_runtime/__init__.py
-     cp %{dep:../../runtime/melange_runtime/stdio.py} dist/melange_runtime/stdio.py
+     cp %{dep:../../runtime/python/melange_runtime/__init__.py} dist/melange_runtime/__init__.py
+     cp %{dep:../../runtime/python/melange_runtime/caml_io.py} dist/melange_runtime/caml_io.py
+     cp %{dep:../../runtime/python/melange_runtime/stdio.py} dist/melange_runtime/stdio.py
      prefix=$(ocamlfind query melange)
      export MELANGELIB=\"$prefix/melange:$prefix/js/melange\"
      tmp=$(mktemp -d)

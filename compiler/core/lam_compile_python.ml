@@ -20,23 +20,91 @@
 
 open Import
 
-module Ffi = Melange_ffi.External_ffi_types.External_spec
+let prefer_loc primary fallback =
+  if Location.is_none primary then fallback else primary
 
-let unsupported lam =
-  let buf = Buffer.create 128 in
-  let fmt = Format.formatter_of_buffer buf in
-  Format.fprintf fmt
-    "melpy: this Lam is not lowered by the M1 Python backend:@\n%a@."
-    Lam_print.lambda lam;
-  failwith (Buffer.contents buf)
+let rec find_loc lam =
+  match lam with
+  | Lam.Lvar _ | Lam.Lmutvar _ | Lam.Lglobal_module _ | Lam.Lconst _ ->
+      Location.none
+  | Lam.Lprim { loc; _ } -> loc
+  | Lam.Lapply { ap_info = { ap_loc; _ }; _ } -> ap_loc
+  | Lam.Lsend (_, _, _, _, loc) -> loc
+  | Lam.Lfunction { body; _ } | Lam.Lifused (_, body) -> find_loc body
+  | Lam.Llet (_, _, rhs, body)
+  | Lam.Lmutlet (_, rhs, body)
+  | Lam.Lsequence (rhs, body)
+  | Lam.Lwhile (rhs, body)
+  | Lam.Ltrywith (rhs, _, body)
+  | Lam.Lstaticcatch (rhs, _, body) ->
+      prefer_loc (find_loc rhs) (find_loc body)
+  | Lam.Lifthenelse (cond, then_, else_) ->
+      prefer_loc (find_loc cond) (prefer_loc (find_loc then_) (find_loc else_))
+  | Lam.Lfor (_, start, stop, _, body) ->
+      prefer_loc (find_loc start)
+        (prefer_loc (find_loc stop) (find_loc body))
+  | Lam.Lassign (_, rhs) -> find_loc rhs
+  | Lam.Lletrec (bindings, body) ->
+      let binding_loc =
+        List.fold_left bindings ~init:Location.none ~f:(fun loc (_, rhs) ->
+            prefer_loc loc (find_loc rhs))
+      in
+      prefer_loc binding_loc (find_loc body)
+  | Lam.Lswitch (scrut, _) | Lam.Lstringswitch (scrut, _, _) -> find_loc scrut
+  | Lam.Lstaticraise (_, args) ->
+      List.fold_left args ~init:Location.none ~f:(fun loc arg ->
+          prefer_loc loc (find_loc arg))
 
-let unsupported_prim primitive =
-  let buf = Buffer.create 64 in
-  let fmt = Format.formatter_of_buffer buf in
-  Format.fprintf fmt
-    "melpy: primitive not lowered by the M1 Python backend: %a@."
-    Lam_print.primitive primitive;
-  failwith (Buffer.contents buf)
+let construct_name = function
+  | Lam.Lvar _ -> "Lvar"
+  | Lam.Lmutvar _ -> "Lmutvar"
+  | Lam.Lglobal_module _ -> "Lglobal_module"
+  | Lam.Lconst _ -> "Lconst"
+  | Lam.Lapply _ -> "Lapply"
+  | Lam.Lfunction _ -> "Lfunction"
+  | Lam.Llet _ -> "Llet"
+  | Lam.Lmutlet _ -> "Lmutlet"
+  | Lam.Lletrec _ -> "Lletrec"
+  | Lam.Lprim _ -> "Lprim"
+  | Lam.Lswitch _ -> "Lswitch"
+  | Lam.Lstringswitch _ -> "Lstringswitch"
+  | Lam.Lstaticraise _ -> "Lstaticraise"
+  | Lam.Lstaticcatch _ -> "Lstaticcatch"
+  | Lam.Ltrywith _ -> "Ltrywith"
+  | Lam.Lifthenelse _ -> "Lifthenelse"
+  | Lam.Lsequence _ -> "Lsequence"
+  | Lam.Lwhile _ -> "Lwhile"
+  | Lam.Lfor _ -> "Lfor"
+  | Lam.Lassign _ -> "Lassign"
+  | Lam.Lsend _ -> "Lsend"
+  | Lam.Lifused _ -> "Lifused"
+
+let first_word text =
+  let length = String.length text in
+  let rec stop i =
+    if i = length || text.[i] = ' ' || text.[i] = '\n' then i else stop (i + 1)
+  in
+  let n = stop 0 in
+  if n = 0 then "primitive" else String.sub text ~pos:0 ~len:n
+
+let primitive_name primitive =
+  match primitive with
+  | Lam_primitive.Pmakeblock (_, _, Asttypes.Mutable) -> "makemutable"
+  | Lam_primitive.Pmakeblock (_, _, Asttypes.Immutable) -> "makeblock"
+  | other ->
+      let buf = Buffer.create 48 in
+      let fmt = Format.formatter_of_buffer buf in
+      Lam_print.primitive fmt other;
+      Format.pp_print_flush fmt ();
+      first_word (Buffer.contents buf)
+
+let unsupported_at loc name =
+  Location.raise_errorf ~loc "melange-python: unsupported construct %s" name
+
+let unsupported lam = unsupported_at (find_loc lam) (construct_name lam)
+
+let unsupported_prim ~loc primitive =
+  unsupported_at loc (primitive_name primitive)
 
 let py_ident id =
   let raw = Ident.name id ^ "_" ^ string_of_int (Ident.stamp id) in
@@ -71,12 +139,6 @@ let const = function
   | Lam.Constant.Const_some _ ->
       Py.Unit
 
-let console_log = function
-  | Ffi.Js_call { name = "log"; scopes; _ } | Ffi.Js_send { name = "log"; scopes; _ }
-    ->
-      List.exists scopes ~f:(fun scope -> scope = "console")
-  | _ -> false
-
 let rec lower_expr lam =
   match lam with
   | Lam.Lvar id | Lam.Lmutvar id -> ([], Py.Name (py_ident id))
@@ -89,7 +151,7 @@ let rec lower_expr lam =
       let post, second_expr = lower_expr second in
       (pre @ effect_of first_expr @ post, second_expr)
   | Lam.Lifused (_, body) -> lower_expr body
-  | Lam.Lprim { primitive; args; _ } -> lower_prim primitive args
+  | Lam.Lprim { primitive; args; loc } -> lower_prim ~loc primitive args
   | Lam.Lapply _ | Lam.Lfunction _ | Lam.Lletrec _ | Lam.Lswitch _
   | Lam.Lstringswitch _ | Lam.Lstaticraise _ | Lam.Lstaticcatch _
   | Lam.Ltrywith _ | Lam.Lifthenelse _ | Lam.Lwhile _ | Lam.Lfor _
@@ -111,18 +173,15 @@ and lower_args args =
       let rest_stmts, rest_exprs = lower_args rest in
       (stmts @ rest_stmts, expr :: rest_exprs)
 
-and lower_prim primitive args =
+and lower_prim ~loc primitive args =
   match primitive with
-  | Lam_primitive.Pjs_call { ffi; _ } when console_log ffi ->
+  | Lam_primitive.Pjs_call { ffi; _ } when Py_js_ffi_shim.is_console_log ffi ->
       let stmts, exprs = lower_args args in
       (stmts, Py.Runtime ("print_endline", exprs))
   | Lam_primitive.Pccall { prim_name = "log" } ->
       let stmts, exprs = lower_args args in
       (stmts, Py.Runtime ("print_endline", exprs))
-  | Lam_primitive.Pmakeblock _ ->
-      let stmts, _exprs = lower_args args in
-      (stmts, Py.Unit)
-  | _ -> unsupported_prim primitive
+  | _ -> unsupported_prim ~loc primitive
 
 let lower_stmts lam =
   let stmts, expr = lower_expr lam in
@@ -134,8 +193,7 @@ let lower_group = function
       let stmts, expr = lower_expr rhs in
       stmts @ [ Py.Assign (py_ident id, expr) ]
   | Lam_group.Recursive _ ->
-      failwith
-        "melpy: recursive bindings are not lowered by the M1 Python backend"
+      unsupported_at Location.none "Lletrec"
 
 let dump_groups groups =
   match Sys.getenv_opt "MELPY_DUMP_LAM" with
@@ -147,12 +205,6 @@ let dump_groups groups =
 let emit ~output_prefix groups =
   dump_groups groups;
   let program = List.concat (List.map groups ~f:lower_group) in
-  let program =
-    match program with
-    | [] ->
-        failwith "melpy: Python backend produced an empty module"
-    | program -> program
-  in
   let program = Py_pass_scope.apply program in
   let program = Py_pass_tco.apply program in
   if not !Clflags.dont_write_files then
