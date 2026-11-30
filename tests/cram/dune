@@ -1,0 +1,5 @@
+(cram
+ (deps
+  %{bin:melpy}
+  ../../test/hello/dist
+  (source_tree ../../runtime/python/melange_runtime)))

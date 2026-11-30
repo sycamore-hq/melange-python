@@ -1,0 +1,3 @@
+# Repo-root paths of tracked .js/.mjs/.cjs files that are allowed.
+# This tree does not vendor Melange's generated compiler/jscomp/test/dist files.
+# Blank lines and lines starting with # are ignored.
