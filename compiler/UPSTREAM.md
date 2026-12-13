@@ -577,3 +577,13 @@ Each alias definition is visited once per check while every instantiation's
 arguments are inspected. Small-stack object, polymorphic-variant and rectypes
 regressions cover implementations/interfaces and JS-only payloads in cycles.
 The rebase preserves NAT-797's raw-Python lowering, lexical limits and goldens.
+
+NAT-804 adds MELANGE_PYTHON branches in jscomp/stdlib/array.cppo.ml
+(array append), stdlib.cppo.ml/.mli (Math, NaN, classification, string
+conversion/concatenation and console), float.cppo.ml/.mli (Math),
+sys.cppo.ml (config, environment and OS type), printexc.cppo.ml (exception
+fields), random.cppo.ml (entropy and private seed digest), and
+camlinternalOO.cppo.ml (object allocation, excluded from M5 selection).
+Every JavaScript branch retains its original text. Plain upstream Domain,
+Lazy and CamlinternalLazy are unchanged; isolated Python replacements live
+under stdlib-py/overrides with the original notices.

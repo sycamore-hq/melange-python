@@ -13,11 +13,15 @@
 (*                                                                        *)
 (**************************************************************************)
 
+#ifdef MELANGE_PYTHON
+external new_object_tag_block : int -> Obj.t = "caml_oo_new_object_tag_block"
+#else
 let new_object_tag_block  : int -> Obj.t = [%raw{|function(size){
   var v = new Array(size)
   v.TAG = 248 // tag
   return v
 }|}]
+#endif
 
 (**** Object representation ****)
 

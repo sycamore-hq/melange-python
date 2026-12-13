@@ -2,6 +2,8 @@
 # Python Stdlib status
 
 This is the **planned M5 target**, not the current M4 implementation status.
+NAT-804 removes JavaScript fragments from both preprocessed source kinds; its
+[primitive handoff](../stdlib-py/PRIMITIVES.md) records remaining runtime calls.
 NAT-803 adds an isolated [interface bootstrap](../stdlib-py/README.md) for all
 45 selected units. Implementations still use temporary prelude shims; NAT-812
 removes them. Interface builds do not mark a module compiled.
@@ -85,7 +87,7 @@ owns import verification; these test issues add no Stdlib source modules.
 | Printexc | [printexc.cppo.ml](../compiler/jscomp/stdlib/printexc.cppo.ml), [printexc.mli](../compiler/jscomp/stdlib/printexc.mli) | partial | [NAT-812] | yes | Bootstrap names/printers and Fun.protect hooks: NAT-812 replaces Printf-based location/error text with direct Python/OCaml text, removes Array/Buffer trace-formatting paths, returns an empty opaque backtrace token and re-raises the same exception for raise_with_backtrace. Native trace introspection excluded; NAT-804 replaces JS forms. |
 | Printf | [printf.ml](../compiler/jscomp/stdlib/printf.ml), [printf.mli](../compiler/jscomp/stdlib/printf.mli) | supported | [NAT-814] | yes | Formatting implementation; needs NAT-810 numeric text and NAT-809 channel output. |
 | Queue | [queue.ml](../compiler/jscomp/stdlib/queue.ml), [queue.mli](../compiler/jscomp/stdlib/queue.mli) | supported | [NAT-813] | yes | Container or labelled facade; hashing needs NAT-807 and single-domain dependencies below. |
-| Random | [random.cppo.ml](../compiler/jscomp/stdlib/random.cppo.ml), [random.cppo.mli](../compiler/jscomp/stdlib/random.cppo.mli) | partial | [NAT-813] | yes | Hashtbl dependency: NAT-804 replaces Math.random seed acquisition; NAT-813 replaces Digest.string inside full_init with Python hashlib MD5 over OCaml bytes (same seed mixing), eliminating Digest/In_channel imports. No cryptographic or domain-splitting guarantee. |
+| Random | [random.cppo.ml](../compiler/jscomp/stdlib/random.cppo.ml), [random.cppo.mli](../compiler/jscomp/stdlib/random.cppo.mli) | partial | [NAT-813] | yes | Hashtbl dependency: NAT-804 replaces Math.random seed acquisition; NAT-804 replaces Digest.string inside full_init with private caml_random_seed_digest (MD5 over OCaml bytes, same seed mixing); NAT-813 verifies the runtime helper without Digest/In_channel imports. No cryptographic or domain-splitting guarantee. |
 | Repr | [repr.ml](../compiler/jscomp/stdlib/repr.ml), [repr.mli](../compiler/jscomp/stdlib/repr.mli) | unsupported | [NAT-801] | no | Comparison facade is outside the selected NAT-812 prelude list; equivalent selected operators live in Stdlib, with no separate M5 Repr port/test owner. |
 | Result | [result.ml](../compiler/jscomp/stdlib/result.ml), [result.mli](../compiler/jscomp/stdlib/result.mli) | supported | [NAT-812] | yes | Required prelude; runtime dependencies land before compilation. |
 | Scanf | [scanf.ml](../compiler/jscomp/stdlib/scanf.ml), [scanf.mli](../compiler/jscomp/stdlib/scanf.mli) | unsupported | [NAT-801] | no | Input scanning exceeds NAT-814 Printf/Format scope and needs unselected input primitives. |

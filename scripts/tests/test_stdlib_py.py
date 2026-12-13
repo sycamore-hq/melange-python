@@ -33,7 +33,7 @@ def test_selected_interfaces_and_committed_rules(tmp_path):
             assert 'module List = List' in text
             assert 'module Obj =' not in text
             assert 'module Marshal =' not in text
-            assert 'val string_of_int : int -> string' in text
+            assert 'external string_of_int : int -> string = "caml_string_of_int"' in text
             assert '"String"' not in text
     subprocess.run([sys.executable, str(ROOT / 'scripts/gen_py_rules.py'),
                     'stdlib-py', '--stdlib', '--check'], cwd=ROOT, check=True)
@@ -48,7 +48,9 @@ def test_source_locations_and_lazy_aliases(tmp_path):
             assert '"<stdin>"' not in text
             original = stdlib.source(stem, ext)
             if original:
-                assert f"compiler/jscomp/stdlib/{original}" in text
+                override = ROOT / "stdlib-py/overrides" / f"{stem}.{ext}"
+                expected = override.relative_to(ROOT).as_posix() if override.exists() else f"compiler/jscomp/stdlib/{original}"
+                assert expected in text
     text = (tmp_path / 'stdlib.mli').read_text()
     for stem in stdlib.selected():
         unit = stem[0].upper() + stem[1:]
@@ -90,7 +92,7 @@ def source_locations(text):
 def test_exact_declaration_locations_and_excluded_attributes(tmp_path):
     for stem, declaration, expected in (
         ('domain', 'val before_first_spawn :', 58),
-        ('stdlib', 'module Domain = Domain', 1531),
+        ('stdlib', 'module Domain = Domain', next(i for i, line in enumerate((stdlib.UPSTREAM / 'stdlib.cppo.mli').read_text().splitlines(), 1) if line.startswith('module Domain '))),
     ):
         target = tmp_path / (stem + '.mli')
         stdlib.prepare(stem, 'mli', target)
@@ -116,3 +118,43 @@ def test_copy_sandbox_source_paths_survive_teardown(tmp_path):
         assert filename == 'compiler/jscomp/stdlib/domain.mli'
         assert (ROOT / filename).is_file()
         assert '.sandbox' not in filename
+
+def test_all_selected_sources_have_only_target_neutral_primitives(tmp_path):
+    import re
+    assert len(stdlib.selected()) == 45
+    for stem in stdlib.selected():
+        for ext in ('ml', 'mli'):
+            path = tmp_path / f'{stem}.{ext}'
+            stdlib.prepare(stem, ext, path)
+            text = path.read_text()
+            # Deliberately scan comments too: JS syntax must not linger anywhere.
+            assert not re.search(
+                r'\[%{1,2}\s*(?:mel\.)?(?:raw|external)\b|'
+                r'\{(?:js|j)\||\[@{1,3}\s*(?:mel\.[\w.]+|u)\b|'
+                r'\bJs\.|##', text), path.name
+            # Every external must be an OCaml builtin or named runtime primitive.
+            declarations = re.findall(
+                r'\bexternal\s+.*?=\s*"([^"]*)"', text, re.S)
+            assert all(p.startswith(('%', 'caml_')) for p in declarations), (
+                path.name, declarations)
+
+
+def test_clean_interface_sandboxes(tmp_path):
+    for mode in ('symlink', 'copy'):
+        subprocess.run(
+            ['dune', 'build', '-j', '1', '--build-dir', str(tmp_path / mode),
+             '--sandbox=' + mode, '@stdlib-py/cmi'],
+            cwd=ROOT, check=True, capture_output=True, text=True)
+
+
+def test_upstream_js_branches_unchanged():
+    import hashlib
+    import json
+    hashes = json.loads((ROOT / 'stdlib-py/js-branch-sha256.json').read_text())
+    for name, expected in hashes.items():
+        text = subprocess.check_output(
+            ['cppo', '-n', '-D', 'MELANGE', '-D', 'MELANGE_RELEASE_BUILD',
+             '-V', 'OCAML:5.3.0', str(ROOT / name)], text=True)
+        # cppo condition boundaries may add blank lines, never JS source text.
+        normalized = '\n'.join(line for line in text.splitlines() if line.strip())
+        assert hashlib.sha256(normalized.encode()).hexdigest() == expected, name

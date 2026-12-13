@@ -1,4 +1,6 @@
+#ifndef MELANGE_PYTHON
 [@@@mel.config { flags = [|"--mel-no-cross-module-opt"; |]}]
+#endif
 (**************************************************************************)
 (*                                                                        *)
 (*                                 OCaml                                  *)
@@ -39,7 +41,11 @@ let executable_name = get_executable_name()
 
 #ifdef MELANGE
 let runtime_executable = executable_name
+#ifdef MELANGE_PYTHON
+external get_os_type : unit -> string = "caml_sys_os_type"
+#else
 external get_os_type : unit -> string = "#os_type"
+#endif
 let os_type = get_os_type ()
 #else
 let runtime_executable =
@@ -82,11 +88,15 @@ external getenv: string -> string = "caml_sys_getenv"
 
 
 #ifdef MELANGE
+#ifdef MELANGE_PYTHON
+external getenv_opt : string -> string option = "caml_sys_getenv_opt"
+#else
 external getEnv : 'a -> string -> string option = "" [@@mel.get_index]
 let getenv_opt s =
     match [%external process ] with
     | None -> None
     | Some x -> getEnv x##env s
+#endif
 #else
 external getenv_opt: string -> string option = "caml_sys_getenv_opt"
 #endif

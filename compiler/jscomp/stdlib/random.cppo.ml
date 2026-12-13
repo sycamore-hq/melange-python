@@ -26,9 +26,17 @@
    passes all the Diehard tests.
 *)
 
+#ifdef MELANGE_PYTHON
+external random_seed : unit -> int array = "caml_sys_random_seed"
+#else
 let random_seed: unit -> int array = fun _ ->
   let seed :int = [%raw "Math.floor(Math.random()*0x7fffffff)"] in
   [|seed|]
+#endif
+
+#ifdef MELANGE_PYTHON
+external seed_digest : string -> string = "caml_random_seed_digest"
+#endif
 
 module State = struct
 
@@ -41,7 +49,11 @@ module State = struct
 
 
   let full_init s seed =
+#ifdef MELANGE_PYTHON
+    let combine accu x = seed_digest (accu ^ Int.to_string x) in
+#else
     let combine accu x = Digest.string (accu ^ Int.to_string x) in
+#endif
     let extract d =
       Char.code d.[0] + (Char.code d.[1] lsl 8) + (Char.code d.[2] lsl 16)
       + (Char.code d.[3] lsl 24)

@@ -451,19 +451,39 @@ external ( /. ) : float -> float -> float = "%divfloat"
 *)
 
 #ifdef MELANGE
+#ifdef MELANGE_PYTHON
+external ( ** ) : float -> float -> float = "caml_power_float"
+#else
 external ( ** ) : float -> float -> float =  "pow"  [@@mel.scope "Math"]
+#endif
 (** Exponentiation. *)
 
+#ifdef MELANGE_PYTHON
+external sqrt : float -> float = "caml_sqrt_float"
+#else
 external sqrt : float -> float =  "sqrt"  [@@mel.scope "Math"]
+#endif
 (** Square root. *)
 
+#ifdef MELANGE_PYTHON
+external exp : float -> float = "caml_exp_float"
+#else
 external exp : float -> float =  "exp"  [@@mel.scope "Math"]
+#endif
 (** Exponential. *)
 
+#ifdef MELANGE_PYTHON
+external log : float -> float = "caml_log_float"
+#else
 external log : float -> float =  "log"  [@@mel.scope "Math"]
+#endif
 (** Natural logarithm. *)
 
+#ifdef MELANGE_PYTHON
+external log10 : float -> float = "caml_log10_float"
+#else
 external log10 : float -> float =  "log10"  [@@mel.scope "Math"]
+#endif
 (** Base 10 logarithm. *)
 
 external expm1 : float -> float = "caml_expm1_float" "caml_expm1" [@@unboxed] [@@noalloc]
@@ -472,34 +492,66 @@ external expm1 : float -> float = "caml_expm1_float" "caml_expm1" [@@unboxed] [@
     @since 3.12.0
 *)
 
+#ifdef MELANGE_PYTHON
+external log1p : float -> float = "caml_log1p_float"
+#else
 external log1p : float -> float =  "log1p"  [@@mel.scope "Math"]
+#endif
 (** [log1p x] computes [log(1.0 +. x)] (natural logarithm),
     giving numerically-accurate results even if [x] is close to [0.0].
     @since 3.12.0
 *)
 
+#ifdef MELANGE_PYTHON
+external cos : float -> float = "caml_cos_float"
+#else
 external cos : float -> float =  "cos"  [@@mel.scope "Math"]
+#endif
 (** Cosine.  Argument is in radians. *)
 
+#ifdef MELANGE_PYTHON
+external sin : float -> float = "caml_sin_float"
+#else
 external sin : float -> float =  "sin"  [@@mel.scope "Math"]
+#endif
 (** Sine.  Argument is in radians. *)
 
+#ifdef MELANGE_PYTHON
+external tan : float -> float = "caml_tan_float"
+#else
 external tan : float -> float =  "tan"  [@@mel.scope "Math"]
+#endif
 (** Tangent.  Argument is in radians. *)
 
+#ifdef MELANGE_PYTHON
+external acos : float -> float = "caml_acos_float"
+#else
 external acos : float -> float =  "acos"  [@@mel.scope "Math"]
+#endif
 (** Arc cosine.  The argument must fall within the range [[-1.0, 1.0]].
     Result is in radians and is between [0.0] and [pi]. *)
 
+#ifdef MELANGE_PYTHON
+external asin : float -> float = "caml_asin_float"
+#else
 external asin : float -> float =  "asin"  [@@mel.scope "Math"]
+#endif
 (** Arc sine.  The argument must fall within the range [[-1.0, 1.0]].
     Result is in radians and is between [-pi/2] and [pi/2]. *)
 
+#ifdef MELANGE_PYTHON
+external atan : float -> float = "caml_atan_float"
+#else
 external atan : float -> float =  "atan"  [@@mel.scope "Math"]
+#endif
 (** Arc tangent.
     Result is in radians and is between [-pi/2] and [pi/2]. *)
 
+#ifdef MELANGE_PYTHON
+external atan2 : float -> float -> float = "caml_atan2_float"
+#else
 external atan2 : float -> float -> float =  "atan2"  [@@mel.scope "Math"]
+#endif
 (** [atan2 y x] returns the arc tangent of [y /. x].  The signs of [x]
     and [y] are used to determine the quadrant of the result.
     Result is in radians and is between [-pi] and [pi]. *)
@@ -512,48 +564,84 @@ external hypot : float -> float -> float
   to origin.
   @since 4.00.0  *)
 
+#ifdef MELANGE_PYTHON
+external cosh : float -> float = "caml_cosh_float"
+#else
 external cosh : float -> float =  "cosh"  [@@mel.scope "Math"]
+#endif
 (** Hyperbolic cosine.  Argument is in radians. *)
 
+#ifdef MELANGE_PYTHON
+external sinh : float -> float = "caml_sinh_float"
+#else
 external sinh : float -> float =  "sinh"  [@@mel.scope "Math"]
+#endif
 (** Hyperbolic sine.  Argument is in radians. *)
 
+#ifdef MELANGE_PYTHON
+external tanh : float -> float = "caml_tanh_float"
+#else
 external tanh : float -> float =  "tanh"  [@@mel.scope "Math"]
+#endif
 (** Hyperbolic tangent.  Argument is in radians. *)
 
+#ifdef MELANGE_PYTHON
+external acosh : float -> float = "caml_acosh_float"
+#else
 external acosh : float -> float = "acosh"   [@@mel.scope "Math"]
+#endif
 (** Hyperbolic arc cosine.  The argument must fall within the range
     [[1.0, inf]].
     Result is in radians and is between [0.0] and [inf].
     @since 4.13.0
 *)
 
+#ifdef MELANGE_PYTHON
+external asinh : float -> float = "caml_asinh_float"
+#else
 external asinh : float -> float = "asinh"  [@@mel.scope "Math"]
+#endif
 (** Hyperbolic arc sine.  The argument and result range over the entire
     real line.
     Result is in radians.
     @since 4.13.0
 *)
 
+#ifdef MELANGE_PYTHON
+external atanh : float -> float = "caml_atanh_float"
+#else
 external atanh : float -> float =  "atanh"  [@@mel.scope "Math"]
+#endif
 (** Hyperbolic arc tangent.  The argument must fall within the range
     [[-1.0, 1.0]].
     Result is in radians and ranges over the entire real line.
     @since 4.13.0
 *)
 
+#ifdef MELANGE_PYTHON
+external ceil : float -> float = "caml_ceil_float"
+#else
 external ceil : float -> float =  "ceil"  [@@mel.scope "Math"]
+#endif
 (** Round above to an integer value.
     [ceil f] returns the least integer value greater than or equal to [f].
     The result is returned as a float. *)
 
+#ifdef MELANGE_PYTHON
+external floor : float -> float = "caml_floor_float"
+#else
 external floor : float -> float =  "floor"  [@@mel.scope "Math"]
+#endif
 (** Round below to an integer value.
     [floor f] returns the greatest integer value less than or
     equal to [f].
     The result is returned as a float. *)
 
+#ifdef MELANGE_PYTHON
+external abs_float : float -> float = "%absfloat"
+#else
 external abs_float : float -> float = "abs"  [@@mel.scope "Math"]
+#endif
 (** [abs_float f] returns the absolute value of [f]. *)
 #else
 
@@ -738,7 +826,11 @@ val neg_infinity : float
 (** Negative infinity. *)
 
 #ifdef MELANGE
+#ifdef MELANGE_PYTHON
+val nan : float
+#else
 external nan : float = "NaN"   [@@mel.scope "Number"]
+#endif
 (* we could also use [0.  /. 0.] *)
 #else
 val nan : float
@@ -788,7 +880,11 @@ external classify_float : (float [@unboxed]) -> fpclass =
 *)
 
 #ifdef MELANGE
+#ifdef MELANGE_PYTHON
+external (^) : string -> string -> string = "caml_string_concat"
+#else
 external (^) : string -> string -> string = "#string_append"
+#endif
 #else
 val ( ^ ) : string -> string -> string
 #endif
@@ -843,7 +939,11 @@ val bool_of_string : string -> bool
    [Invalid_argument "bool_of_string"] instead of returning [None]. *)
 
 #ifdef MELANGE
+#ifdef MELANGE_PYTHON
+external string_of_int : int -> string = "caml_string_of_int"
+#else
 external string_of_int : int -> string = "String"
+#endif
 #else
 val string_of_int : int -> string
 #endif
@@ -970,8 +1070,12 @@ val print_float : float -> unit
     can involve a loss of precision. *)
 
 #ifdef MELANGE
+#ifdef MELANGE_PYTHON
+external print_endline : string -> unit = "caml_print_endline"
+#else
 external print_endline : string -> unit = "log"
  [@@mel.scope "console"]
+#endif
 #else
 val print_endline : string -> unit
 #endif
@@ -1006,8 +1110,12 @@ val prerr_float : float -> unit
     can involve a loss of precision. *)
 
 #ifdef MELANGE
+#ifdef MELANGE_PYTHON
+external prerr_endline : string -> unit = "caml_prerr_endline"
+#else
 external prerr_endline : string -> unit = "error"
  [@@mel.scope "console"]
+#endif
 #else
 val prerr_endline : string -> unit
 #endif
