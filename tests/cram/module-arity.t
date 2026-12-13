@@ -100,12 +100,61 @@ Lookup searches Python metadata below -I directories, and never uses JS fallback
   $ python3 -c 'import A; print(A.result)'
   3
 
-Explicit output basenames do not change the metadata unit name.
+Only canonical importable output names publish metadata.
 
   $ rm b.mli
   $ melpy -I . --target python -o out/custom.py b.ml
+  $ test ! -e out/.melange-python-cmj/b.cmj
+  $ melpy -I . --target python -o out/B.py b.ml
   $ test -f out/.melange-python-cmj/b.cmj
-  $ test ! -e out/.melange-python-cmj/custom.cmj
   $ melpy -I . --target python -o out/A.py a.ml
   $ grep 'B.add(1, 2)' out/A.py
       result = B.add(1, 2)
+
+Failed and renamed rebuilds preserve metadata for the surviving canonical module.
+
+  $ cat > b.ml <<'ML'
+  > let f x = let y = x + 1 in fun z -> y + z
+  > ML
+  $ melpy -I . --target python b.ml
+  $ cp B.py saved.py
+  $ cp .melange-python-cmj/b.cmj staged.cmj
+  $ cat > b.ml <<'ML'
+  > let f x z = x + 1 + z
+  > let unsupported x = [|x|]
+  > ML
+  $ melpy -I . --target python b.ml 2> failed.err
+  [2]
+  $ grep -o 'makearray' failed.err
+  makearray
+  $ cmp B.py saved.py
+  $ cmp .melange-python-cmj/b.cmj staged.cmj
+  $ cat > consumer.ml <<'ML'
+  > let value = B.f 1 2
+  > ML
+  $ melpy -I . --target python consumer.ml
+  $ python3 -B -c 'import Consumer; print(Consumer.value)'
+  4
+
+  $ cat > b.ml <<'ML'
+  > let f x z = x + 1 + z
+  > ML
+  $ melpy -I . --target python -o custom.py b.ml
+  $ cmp B.py saved.py
+  $ cmp .melange-python-cmj/b.cmj staged.cmj
+  $ melpy -I . --target python consumer.ml
+  $ python3 -B -c 'import Consumer; print(Consumer.value)'
+  4
+  $ python3 -B -c 'import custom; print(custom.f(1, 2))'
+  4
+  $ melpy -I . --target python -o - b.ml
+  $ cmp .melange-python-cmj/b.cmj staged.cmj
+
+A successful canonical rebuild publishes the new arity with the new program.
+
+  $ melpy -I . --target python -o B.py b.ml
+  $ melpy -I . --target python consumer.ml
+  $ grep 'B.f(1, 2)' Consumer.py
+      value = B.f(1, 2)
+  $ python3 -B -c 'import Consumer; print(Consumer.value)'
+  4

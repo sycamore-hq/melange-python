@@ -237,11 +237,20 @@ let compile ?metadata_name ?(required_globals = []) ~package_info (output_prefix
         (Lam_module_ident.Hash_set.to_list may_required_modules @
          List.map required_globals ~f:(fun id -> Lam_module_ident.of_ml ~dynamic_import:false id)))
       (Lam_coercion.export_map coerced_input) in
-    (if not !Clflags.dont_write_files then
-       Js_cmj_format.to_python_file
-         (match metadata_name with None -> output_prefix | Some name ->
-           Filename.concat (Filename.dirname output_prefix) name) cmj);
     Lam_compile_python.emit ~output_prefix ~exports:meta.exports ~dependencies:may_required_modules ~required_globals groups;
+    (* Publish arities only after the matching importable Python artifact has
+       been emitted successfully. Renamed outputs must not replace a canonical
+       unit's metadata while leaving its previous Python program in place. *)
+    let unit_name = match metadata_name with
+      | Some name -> name
+      | None -> String.capitalize_ascii (Filename.basename output_prefix) in
+    let output_file = match !Clflags.output_name with
+      | Some path -> path
+      | None -> output_prefix ^ ".py" in
+    (if not !Clflags.dont_write_files &&
+        Filename.basename output_file = unit_name ^ ".py" then
+       Js_cmj_format.to_python_file
+         (Filename.concat (Filename.dirname output_file) unit_name) cmj);
     ({
        program = { block = []; exports = []; export_set = Ident.Set.empty };
        modules = [];

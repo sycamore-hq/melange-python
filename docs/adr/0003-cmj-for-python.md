@@ -14,10 +14,19 @@ bodies to leak between targets.
 ## Decision
 
 Write `.melange-python-cmj/<uncapitalized-unit-name>.cmj` next to the emitted
-Python file. The metadata unit name comes from the source basename, independently of an explicit
-`-o` basename. For example, `melpy --target python -o out/custom.py b.ml` writes
-`out/.melange-python-cmj/b.cmj`. The compiler creates the metadata subdirectory;
-the output parent directory must exist. The compiler honors `Clflags.dont_write_files`.
+Python file only when that file has the canonical importable basename
+`<Unit>.py`, where `Unit` is the capitalized OCaml source unit name. Both default
+output and explicit `-o out/B.py b.ml` publish `out/.melange-python-cmj/b.cmj`.
+Renamed outputs such as `-o custom.py`, `-o out/custom.py`, or `-o -` do not
+create or overwrite metadata: they do not replace the `B.py` artifact that
+consumers import. Existing metadata remains bound to the canonical artifact.
+
+Publish metadata after Python lowering, scope and tail-call passes, printing,
+and output emission have succeeded. A failed lowering or output emission leaves
+existing metadata unchanged, so a fresh consumer can still use the surviving
+canonical Python program. The compiler creates the metadata subdirectory;
+the output parent directory must exist. The compiler honors
+`Clflags.dont_write_files`.
 
 The file starts with `MelangePythonCMJ1` and a newline, followed by OCaml Marshal
 of `{ exports : (string * Js_cmj_format.arity) array; pure : bool }`. Export
@@ -58,3 +67,5 @@ for direct cross-unit calls; JS-only dependencies safely lack Python arities.
 The Cram module-arity case checks direct calls, native OCaml output for partial
 and staged applications, sanitized exports, `-I` lookup, missing metadata, and
 byte-for-byte preservation of existing JS metadata with inlining enabled.
+Failed and renamed rebuilds preserve the canonical artifact's metadata; fresh
+consumers still execute against the surviving staged-arity program.
