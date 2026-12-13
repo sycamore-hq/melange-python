@@ -131,8 +131,11 @@ type context = { mutable next_temp : int }
 
 let create_context () = { next_temp = 0 }
 
+(* [py_ident] always ends in a decimal identifier stamp. A trailing underscore
+   keeps generated temporaries disjoint from every source identifier, including
+   user names such as [_mel_tmp], without relying on a reserved-name scan. *)
 let fresh_temp ctx =
-  let name = "_mel_tmp_" ^ string_of_int ctx.next_temp in
+  let name = "_mel_tmp_" ^ string_of_int ctx.next_temp ^ "_" in
   ctx.next_temp <- ctx.next_temp + 1;
   name
 

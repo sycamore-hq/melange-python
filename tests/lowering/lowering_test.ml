@@ -113,3 +113,21 @@ let () =
      [Py.Assign ("result", Py.Tuple args)])
     "assert result == (None, 'value', None)\n" "first\nsecond\nthird\n";
   print_endline "Generated Python argument evaluation tests passed"
+
+let () =
+  let user = Ident.create_local "_mel_tmp" in
+  let context = ctx () in
+  (* Force the old allocator's next result to equal this live user binding,
+     independent of how many identifiers previous tests have allocated. *)
+  context.next_temp <- Melstd.Ident.stamp user;
+  let groups =
+    [ Lam_group.Single (Lam_group.Strict, user,
+        seq (say "init") (str "original"));
+      Lam_group.Nop (log [branch yes
+        (seq (say "effect") (str "joined")) (str "wrong")]);
+      Lam_group.Nop (log [Lam.var user]) ]
+  in
+  let program = List.concat_map (C.lower_group context) groups in
+  run_python (Py.Assign (C.py_ident condition, Py.Bool true) :: program)
+    "" "init\neffect\njoined\noriginal\n";
+  print_endline "Generated temporary namespace collision regression passed"
