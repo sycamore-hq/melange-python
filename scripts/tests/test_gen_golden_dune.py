@@ -30,6 +30,15 @@ def test_generator_sorted_and_deterministic(tmp_path):
     assert first == generator.generate(tmp_path)
     assert first.index('source_tree alpha') < first.index('source_tree zebra')
     assert first.count('dep:run_case.py') == 2
+    # Every case needs direct file dependencies: alias dependencies alone do
+    # not copy their files into the action's Dune sandbox.
+    for rule in first.split('(rule')[1:]:
+        deps, action = rule.split(' (action', 1)
+        assert '(source_tree ../../runtime/python)' in deps
+        for library in generator.LIBRARIES:
+            for extension in ('cmi', 'cmj'):
+                assert f'(glob_files ../../{library}/*.{extension})' in deps
+        assert '--runtime %{workspace_root}/runtime/python' in action
 
 
 def test_case_addition_and_removal_change_include(tmp_path):

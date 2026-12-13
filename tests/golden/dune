@@ -1,19 +1,11 @@
 ; SPDX-License-Identifier: MIT
 (include dune.inc)
 
-; Shared dependencies make the in-tree compiler libraries and runtime available
-; in Dune sandboxes, including when runtime modules are added later.
+; Build library targets before each case. The generated rules also declare the
+; actual library/runtime files directly so Dune copies them into each sandbox.
 (alias
  (name golden-deps)
- (deps
-  run_case.py
-  %{bin:melpy}
-  (alias ../../compiler/project-libs)
-  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
-  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
-  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmi)
-  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmj)
-  (source_tree ../../runtime/python)))
+ (deps (alias ../../compiler/project-libs)))
 
 (rule
  (targets dune.inc.generated)

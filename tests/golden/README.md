@@ -28,7 +28,9 @@ Dune regenerates a temporary include and compares it to the checked-in file on
 `@runtest`; a stale include fails with a diff. The generator sorts cases by name
 and rejects incomplete case directories.
 
-All cases share `run_case.py` and the `golden-deps` alias in `dune`. The generator
+All cases share `run_case.py` and the `golden-deps` build alias in `dune`.
+Each generated case also declares the library CMI/CMJ files and runtime source
+tree as direct dependencies so they are available in Dune copy sandboxes. The generator
 sets the shared in-tree `MELANGELIB` paths and runtime location; the runner sets
 `PYTHONPATH` to that runtime location for `python3`. No installed Melange library
 is queried. Compilation and execution use a temporary directory, keeping build
