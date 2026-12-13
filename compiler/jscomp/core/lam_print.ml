@@ -73,6 +73,7 @@ let primitive ppf (prim : Lam_primitive.t) =
   | Pjs_fn_make i -> fprintf ppf "js_fn_make_%i" i
   | Pjs_fn_method -> fprintf ppf "js_fn_method"
   | Pdebugger -> fprintf ppf "debugger"
+  | Praw_python_code {statement; _} -> fprintf ppf "[raw python %s]" (if statement then "stmt" else "expr")
   | Praw_js_code _ -> fprintf ppf "[raw]"
   | Pjs_typeof -> fprintf ppf "[typeof]"
   | Pnull_to_opt -> fprintf ppf "[null->opt]"

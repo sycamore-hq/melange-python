@@ -175,3 +175,15 @@ let handle_raw_structure ~loc payload =
               exp;
         }
   | None -> Location.raise_errorf ~loc "mel.raw can only be applied to a string"
+
+(* Python payloads never enter Flow. Keep the decoded literal and its location. *)
+let handle_python_raw ~statement ~loc payload =
+  match payload with
+  | PStr [{pstr_desc = Pstr_eval
+      (({pexp_desc = Pexp_constant (Pconst_string (_, _, _)); _} as arg), []); _}] ->
+      Exp.mk ~loc
+        (local_external_apply ~loc
+           ~pval_prim:[if statement then "#py_raw_stmt" else "#py_raw_expr"]
+           ~pval_type:(Typ.arrow Nolabel [%type: string]
+             (if statement then [%type: unit] else Typ.any ())) arg)
+  | _ -> Location.raise_errorf ~loc "py.raw expects exactly one literal string"

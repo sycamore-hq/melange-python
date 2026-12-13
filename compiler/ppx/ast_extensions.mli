@@ -34,3 +34,5 @@ val handle_raw :
   expression
 
 val handle_raw_structure : loc:Location.t -> payload -> structure_item
+
+val handle_python_raw : statement:bool -> loc:Location.t -> payload -> expression

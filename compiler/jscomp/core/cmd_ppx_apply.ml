@@ -48,6 +48,11 @@ let rewrite kind ppxs ast =
 
 let apply_rewriters ?(restore = true) ~tool_name (type a)
     (kind : a Ml_binary.kind) (ast : a) : a =
+  (* Transport the resolved target across the PPX subprocess boundary. *)
+  let target = match !Js_config.emit_target with
+    | Javascript -> "js" | Python -> "python" in
+  Ast_mapper.set_cookie "melange.target"
+    (Ast_helper.Exp.constant (Ast_helper.Const.string target));
   match !Clflags.all_ppx with
   | [] -> ast
   | ppxs -> (

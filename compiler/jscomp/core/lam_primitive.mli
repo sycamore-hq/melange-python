@@ -175,6 +175,8 @@ type t =
   | Psome_not_nest
   | Pfield_computed (* Mostly used in object compilation *)
   | Psetfield_computed
+  (* Append target-specific nodes to preserve existing JS Marshal tags. *)
+  | Praw_python_code of { code : string; statement : bool }
 
 val eq_approx : t -> t -> bool
 val is_relocatable : t -> bool

@@ -881,6 +881,10 @@ and lower_prim ctx ~loc primitive args =
               (stmts, Py.Compare (op, a, b))
           | _ -> assert false)
       | _ -> unsupported_prim ~loc primitive)
+  | Lam_primitive.Praw_python_code _ ->
+      Location.raise_errorf ~loc "py.raw: Python emission is not implemented"
+  | Lam_primitive.Praw_js_code _ ->
+      Location.raise_errorf ~loc "not supported for --target python: mel.raw"
   | Lam_primitive.Pis_poly_var_const ->
       (match args with
        | [arg] -> let pre, expr = lower_expr ctx arg in

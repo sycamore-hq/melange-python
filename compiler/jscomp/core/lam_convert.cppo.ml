@@ -693,7 +693,14 @@ let convert (exports : Ident.Set.t) (lam : Lambda.lambda) :
     | "#is_poly_var_const" ->
         let args = convert_args args in
         Lam.prim ~primitive:Pis_poly_var_const ~args ~loc
+    | ("#py_raw_expr" | "#py_raw_stmt") as name -> (
+        Raw_target.check ~loc name;
+        match convert_args args with
+        | [ Lconst (Const_string { s = code; _ }) ] ->
+            Lam.prim ~primitive:(Praw_python_code {code; statement = name = "#py_raw_stmt"}) ~args:[] ~loc
+        | _ -> Location.raise_errorf ~loc "py.raw expects exactly one literal string")
     | "#raw_expr" -> (
+        Raw_target.check ~loc "#raw_expr";
         let args = convert_args args in
         match args with
         | [ Lconst (Const_string { s = code; _ }) ] ->
@@ -704,6 +711,7 @@ let convert (exports : Ident.Set.t) (lam : Lambda.lambda) :
               ~args:[] ~loc
         | _ -> assert false)
     | "#raw_stmt" -> (
+        Raw_target.check ~loc "#raw_stmt";
         match convert_args args with
         | [ Lconst (Const_string { s = code; _ }) ] ->
             let kind = Melange_ffi.Classify_function.classify_stmt ~loc code in
