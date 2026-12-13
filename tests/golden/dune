@@ -3,6 +3,7 @@
 
 ; Build library targets before each case. The generated rules also declare the
 ; actual library/runtime files directly so Dune copies them into each sandbox.
+; Each directory target installs its runtime with install-python-runtime.py.
 (alias
  (name golden-deps)
  (deps (alias ../../compiler/project-libs)))

@@ -10,8 +10,14 @@
   (glob_files ../../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
   (glob_files ../../../compiler/jscomp/runtime/.js.objs/melange/*.cmi)
   (glob_files ../../../compiler/jscomp/runtime/.js.objs/melange/*.cmj)
-  (source_tree ../../../runtime/python/melange_runtime))
+  melange_runtime ../../../scripts/install-python-runtime.py)
  (action
   (setenv MELANGELIB "../../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../../compiler/jscomp/runtime/.js.objs/melange"
-   (setenv PYTHONPATH ../../../runtime/python
-    (run python3 check.py %{bin:melpy})))) )
+   (run python3 check.py %{bin:melpy}))))
+
+(rule
+ (targets (dir melange_runtime))
+ (deps ../../../scripts/install-python-runtime.py
+       (source_tree ../../../runtime/python/melange_runtime))
+ (action (run python3 %{dep:../../../scripts/install-python-runtime.py}
+              ../../../runtime/python/melange_runtime .)))

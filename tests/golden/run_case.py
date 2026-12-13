@@ -8,7 +8,6 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-import tempfile
 
 
 def validate_metadata(case):
@@ -58,34 +57,33 @@ def compare(case: Path, result: subprocess.CompletedProcess, phase: str) -> bool
     return not problems
 
 
-def run_case(case: Path, melpy: Path, melangelib: str, runtime: Path) -> bool:
+def run_case(case: Path, melpy: Path, melangelib: str, output: Path) -> bool:
     if not (case / 'main.ml').is_file() or not (case / 'expected.stdout').is_file():
         raise ValueError(f'{case.name}: main.ml and expected.stdout are required')
     phase = validate_metadata(case)
     # Dune paths may be relative to its action directory; compilation changes cwd.
     melangelib = os.pathsep.join(str(Path(path).resolve()) for path in melangelib.split(os.pathsep))
     env = dict(os.environ, MELANGELIB=melangelib)
-    with tempfile.TemporaryDirectory(prefix='melpy-golden-') as temporary:
-        work = Path(temporary)
-        shutil.copyfile(case / 'main.ml', work / 'main.ml')
-        compiled = subprocess.run(
-            [str(melpy), '--target', 'python', '-o', 'main.py', 'main.ml'],
-            cwd=work, env=env, capture_output=True,
-        )
-        if phase == 'compile':
-            return compare(case, compiled, 'compile')
-        if compiled.returncode:
-            print(f'{case.name}: compilation failed (exit {compiled.returncode})', file=sys.stderr)
-            sys.stderr.write(compiled.stdout.decode('utf-8', errors='backslashreplace'))
-            sys.stderr.write(compiled.stderr.decode('utf-8', errors='backslashreplace'))
-            return False
-        # Keep the runtime location in one place; do not inherit host PYTHONPATH.
-        env['PYTHONPATH'] = str(runtime)
-        env['PYTHONDONTWRITEBYTECODE'] = '1'
-        result = subprocess.run(
-            ['python3', 'main.py'], cwd=work, env=env, capture_output=True,
-        )
-        return compare(case, result, 'run')
+    env.pop('PYTHONPATH', None)
+    work = output
+    work.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(case / 'main.ml', work / 'main.ml')
+    compiled = subprocess.run(
+        [str(melpy), '--target', 'python', '-o', 'main.py', 'main.ml'],
+        cwd=work, env=env, capture_output=True,
+    )
+    if phase == 'compile':
+        return compare(case, compiled, 'compile')
+    if compiled.returncode:
+        print(f'{case.name}: compilation failed (exit {compiled.returncode})', file=sys.stderr)
+        sys.stderr.write(compiled.stdout.decode('utf-8', errors='backslashreplace'))
+        sys.stderr.write(compiled.stderr.decode('utf-8', errors='backslashreplace'))
+        return False
+    env['PYTHONDONTWRITEBYTECODE'] = '1'
+    result = subprocess.run(
+        ['python3', 'main.py'], cwd=work, env=env, capture_output=True,
+    )
+    return compare(case, result, 'run')
 
 
 def main() -> int:
@@ -93,10 +91,10 @@ def main() -> int:
     parser.add_argument('--case', type=Path, required=True)
     parser.add_argument('--melpy', type=Path, required=True)
     parser.add_argument('--melangelib', required=True)
-    parser.add_argument('--runtime', type=Path, required=True)
+    parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     try:
-        return 0 if run_case(args.case.resolve(), args.melpy.resolve(), args.melangelib, args.runtime.resolve()) else 1
+        return 0 if run_case(args.case.resolve(), args.melpy.resolve(), args.melangelib, args.output.resolve()) else 1
     except (ValueError, OSError) as error:
         print(f'{args.case.name}: {error}', file=sys.stderr)
         return 1

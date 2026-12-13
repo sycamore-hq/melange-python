@@ -1,3 +1,5 @@
+  $ unset PYTHONPATH
+
 A saturated two-argument call uses the exported Python identifier directly.
 
   $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
@@ -11,6 +13,6 @@ A saturated two-argument call uses the exported Python identifier directly.
       result = f(1, 2)
   $ grep -i curry direct.py
   [1]
-  $ PYTHONPATH=../../runtime/python python3 direct.py
+  $ python3 direct.py
   called
   direct 3

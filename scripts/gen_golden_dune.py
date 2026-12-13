@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNTIME = 'runtime/python'
+RUNTIME = 'runtime/python/melange_runtime'
 LIBRARIES = (
     'compiler/jscomp/stdlib/.stdlib.objs/melange',
     'compiler/jscomp/runtime/.js.objs/melange',
@@ -30,16 +30,21 @@ def generate(cases: Path) -> str:
                 raise ValueError(f'{case.name}: missing {required}')
         rules.append(f'''(rule
  (alias runtest)
+ (targets (dir _{case.name}))
  (deps
   (alias golden-deps)
   (source_tree {case.name})
 {library_deps}
+  ../../scripts/install-python-runtime.py
   (source_tree ../../{RUNTIME}))
  (action
-  (run python3 %{{dep:run_case.py}} --case {case.name}
+  (progn
+   (run python3 %{{dep:../../scripts/install-python-runtime.py}}
+    ../../{RUNTIME} _{case.name})
+   (run python3 %{{dep:run_case.py}} --case {case.name}
    --melpy %{{bin:melpy}}
    --melangelib "{melangelib}"
-   --runtime %{{workspace_root}}/{RUNTIME})))
+   --output _{case.name}))))
 ''')
     return '\n'.join(rules)
 

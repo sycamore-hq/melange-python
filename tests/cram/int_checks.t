@@ -1,7 +1,8 @@
+  $ unset PYTHONPATH
+
 Integer division honors the real command-line check flag. The default is checked.
 
   $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
-  $ export PYTHONPATH="$PWD/../../runtime/python"
   $ cat > ints.ml <<'ML'
   > external opaque : 'a -> 'a = "%opaque"
   > let quotient = opaque 1 / opaque 0

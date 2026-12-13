@@ -2,7 +2,8 @@
 (rule
  (alias runtest)
  (deps
-  a.ml b.ml expected.stdout check.py ../../../scripts/init-python-package.py
+  a.ml b.ml expected.stdout check.py ../../../scripts/init-python-package.py ../../../scripts/install-python-runtime.py
+  melange_runtime dist
   (alias ../../../compiler/project-libs)
   (glob_files ../../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
   (glob_files ../../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
@@ -11,5 +12,39 @@
   (source_tree ../../../runtime/python/melange_runtime))
  (action
   (setenv MELANGELIB "../../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../../compiler/jscomp/runtime/.js.objs/melange"
-   (setenv PYTHONPATH ../../../runtime/python
-    (run python3 check.py %{bin:melpy})))) )
+   (run python3 check.py %{bin:melpy}))))
+
+; Runtime directory target for flat compilation/regression output in check.py.
+(rule
+ (targets (dir melange_runtime))
+ (deps ../../../scripts/install-python-runtime.py
+       (source_tree ../../../runtime/python/melange_runtime))
+ (action (run python3 %{dep:../../../scripts/install-python-runtime.py}
+              ../../../runtime/python/melange_runtime .)))
+
+; Persistent output root: dune build tests/packages/two_modules/dist.
+(rule
+ (targets (dir dist))
+ (deps a.ml b.ml main.ml
+  ../../../scripts/install-python-runtime.py ../../../scripts/init-python-package.py
+  (source_tree ../../../runtime/python/melange_runtime)
+  (alias ../../../compiler/project-libs)
+  (glob_files ../../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
+  (glob_files ../../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
+  (glob_files ../../../compiler/jscomp/runtime/.js.objs/melange/*.cmi)
+  (glob_files ../../../compiler/jscomp/runtime/.js.objs/melange/*.cmj))
+ (action
+   (progn
+    (run python3 %{dep:../../../scripts/init-python-package.py} dist)
+    (run python3 %{dep:../../../scripts/install-python-runtime.py}
+     ../../../runtime/python/melange_runtime dist)
+    (run cp b.ml dist/b.ml)
+    (run cp a.ml dist/a.ml)
+    (run cp main.ml dist/main.ml)
+    (bash "set -eu
+     export MELANGELIB=\"$(realpath ../../../compiler/jscomp/stdlib/.stdlib.objs/melange):$(realpath ../../../compiler/jscomp/runtime/.js.objs/melange)\"
+     compiler=$(realpath %{bin:melpy})
+     cd dist
+     \"$compiler\" --target python -I . -o B.py b.ml
+     \"$compiler\" --target python -I . -o A.py a.ml
+     \"$compiler\" --target python -I . -o Main.py main.ml"))))

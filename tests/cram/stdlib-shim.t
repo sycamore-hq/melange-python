@@ -1,3 +1,5 @@
+  $ unset PYTHONPATH
+
 The M2 prelude uses a compiler-owned alias and rejects unsupported fields.
 
   $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
@@ -13,7 +15,7 @@ The M2 prelude uses a compiler-owned alias and rejects unsupported fields.
   $ melpy --target python -o shim.py shim.ml
   $ grep 'from melange_runtime.shim' shim.py | sort -u
       from melange_runtime.shim import Stdlib as _mel_stdlib
-  $ PYTHONPATH=../../runtime/python python3 shim.py
+  $ python3 shim.py
   5
   8
   99
@@ -33,7 +35,7 @@ String calls fail closed despite having the same erased FFI specification.
   > let () = print_endline (string_of_int 42); print_endline ((Sys.opaque_identity f) 43)
   > ML
   $ melpy --target python -o conversions.py conversions.ml
-  $ PYTHONPATH=../../runtime/python python3 conversions.py
+  $ python3 conversions.py
   42
   43
   $ echo 'let s = Js.String.make "abc"' > js_string.ml
@@ -47,7 +49,7 @@ Inlined print_endline preserves bytes with strict ASCII stdout encoding.
   > let () = print_endline "\255"
   > ML
   $ melpy --target python -o raw.py raw.ml
-  $ PYTHONIOENCODING=ascii:strict PYTHONPATH=../../runtime/python python3 raw.py | od -An -t x1
+  $ PYTHONIOENCODING=ascii:strict python3 raw.py | od -An -t x1
    ff 0a
   $ cat > user_string.ml <<'ML'
   > (* SPDX-License-Identifier: MIT *)

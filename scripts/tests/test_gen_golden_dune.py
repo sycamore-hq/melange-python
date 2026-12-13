@@ -34,11 +34,12 @@ def test_generator_sorted_and_deterministic(tmp_path):
     # not copy their files into the action's Dune sandbox.
     for rule in first.split('(rule')[1:]:
         deps, action = rule.split(' (action', 1)
-        assert '(source_tree ../../runtime/python)' in deps
+        assert '(source_tree ../../runtime/python/melange_runtime)' in deps
         for library in generator.LIBRARIES:
             for extension in ('cmi', 'cmj'):
                 assert f'(glob_files ../../{library}/*.{extension})' in deps
-        assert '--runtime %{workspace_root}/runtime/python' in action
+        assert 'install-python-runtime.py' in action
+        assert '--output _' in action
 
 
 def test_case_addition_and_removal_change_include(tmp_path):
@@ -100,7 +101,7 @@ def harness(tmp_path):
         compiler.chmod(0o755)
         return subprocess.run(
             [sys.executable, str(RUNNER), '--case', str(case), '--melpy', str(compiler),
-             '--melangelib', 'in-tree-libs', '--runtime', str(runtime)],
+             '--melangelib', 'in-tree-libs', '--output', str(runtime)],
             cwd=tmp_path, capture_output=True, text=True,
         )
 
@@ -109,7 +110,7 @@ def harness(tmp_path):
 
 def test_runtime_import_and_default_expectations(harness):
     case, run = harness
-    result = run('from fixture_runtime import MESSAGE\nprint(MESSAGE)\n')
+    result = run('import os\nassert "PYTHONPATH" not in os.environ\nfrom fixture_runtime import MESSAGE\nprint(MESSAGE)\n')
     assert result.returncode == 0, result.stderr
     assert not list(case.glob('*.py'))
 

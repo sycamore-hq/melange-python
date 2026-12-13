@@ -1,3 +1,5 @@
+  $ unset PYTHONPATH
+
 SPDX-License-Identifier: MIT
 
 Python rejects JavaScript constructor layouts before matching erases metadata.
@@ -141,5 +143,5 @@ Ordinary parameterized aliases still compile and dispatch correctly.
   > ML
   $ melpy --target js -o layout.js layout.ml
   $ melpy --target python -o layout.py layout.ml
-  $ PYTHONPATH=../../runtime/python python3 layout.py
+  $ python3 layout.py
   alias
