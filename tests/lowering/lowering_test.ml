@@ -3,7 +3,7 @@
 open Melangelib
 module C = Lam_compile_python
 let ctx = C.create_context
-let str s = Lam.const (Lam.Constant.Const_pointer s)
+let str s = Lam.const (Lam.Constant.Const_string { s; unicode = false })
 let condition = Ident.create_local "condition"
 let yes = Lam.var condition
 let log args =
@@ -419,3 +419,15 @@ let () =
   check_pair [Py.Assign (l,closure);Py.Assign (r,closure)] false;
   check_pair [Py.Assign (l,closure);Py.Assign (r,Py.Name l)] true;
   print_endline "Physical equality and inequality lowering passed"
+
+let () =
+  let tag name = Lam.const (Lam.Constant.Const_pointer name) in
+  check "constant polyvariant retains distinct runtime category"
+    (value (tag "Tag") = ([], Py.Runtime ("caml_polyvar.poly_tag", [Py.Str "Tag"])));
+  execute (prim (Pintcomp Ceq) [tag "TagaByhPYOm";tag "TageaMIUBgY"])
+    "assert result is True\n";
+  execute (prim (Pintcomp Cne) [tag "TagaByhPYOm";tag "TageaMIUBgY"])
+    "assert result is False\n";
+  execute (prim (Pintcomp Ceq) [tag "Tag";str "Tag"])
+    "assert result is False\n";
+  print_endline "Constant polyvariant physical equality lowering passed"

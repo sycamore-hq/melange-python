@@ -154,7 +154,9 @@ let continue k expr =
   | Discard -> effect_of expr
 
 let const = function
-  | Lam.Constant.Const_string { s; _ } | Lam.Constant.Const_pointer s -> Py.Str s
+  | Lam.Constant.Const_string { s; _ } -> Py.Str s
+  | Lam.Constant.Const_pointer name ->
+      Py.Runtime ("caml_polyvar.poly_tag", [Py.Str name])
   | Lam.Constant.Const_int { i; _ } -> Py.Int (Int32.to_int i)
   | Lam.Constant.Const_char c -> Py.Int (Char.code c)
   | Lam.Constant.Const_float lit -> Py.Num lit

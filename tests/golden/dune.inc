@@ -229,6 +229,22 @@
  (alias runtest)
  (deps
   (alias golden-deps)
+  (source_tree polyvariant_physical_equal)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmj)
+  (source_tree ../../runtime/python))
+ (action
+  (run python3 %{dep:run_case.py} --case polyvariant_physical_equal
+   --melpy %{bin:melpy}
+   --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
+   --runtime %{workspace_root}/runtime/python)))
+
+(rule
+ (alias runtest)
+ (deps
+  (alias golden-deps)
   (source_tree reserved_names)
   (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
   (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)

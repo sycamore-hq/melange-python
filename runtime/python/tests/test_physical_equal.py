@@ -67,3 +67,43 @@ def test_cyclic_blocks_do_not_recurse():
     left["contents"], right["contents"] = left, right
     assert caml_phys.equal(left, left)
     assert not caml_phys.equal(left, right)
+
+
+def test_constant_polyvariant_hash_collision():
+    from melange_runtime.caml_polyvar import _PolyTag, hash_variant
+
+    left, right = _PolyTag("TagaByhPYOm"), _PolyTag("TageaMIUBgY")
+    assert str(left) != str(right)
+    assert left.ocaml_hash == right.ocaml_hash == hash_variant("TagaByhPYOm")
+    assert caml_phys.equal(left, right)
+    assert not caml_phys.not_equal(left, right)
+
+
+def test_constant_polyvariants_do_not_depend_on_interning():
+    from melange_runtime.caml_polyvar import _PolyTag
+
+    left, right = _PolyTag("foo_" + str(1)), _PolyTag("foo_1")
+    assert left is not right
+    assert caml_phys.equal(left, right)
+    assert not caml_phys.not_equal(left, right)
+    assert not caml_phys.equal(left, _PolyTag("foo_2"))
+    assert caml_phys.not_equal(left, _PolyTag("foo_2"))
+
+
+def test_constant_polyvariants_are_distinct_from_plain_strings():
+    from melange_runtime.caml_polyvar import _PolyTag
+
+    tag, text = _PolyTag("x"), str("x")
+    for left, right in [(tag, text), (text, tag)]:
+        assert not caml_phys.equal(left, right)
+        assert caml_phys.not_equal(left, right)
+
+
+def test_variant_hash_uses_signed_ocaml_bytes():
+    from melange_runtime.caml_polyvar import hash_variant
+
+    assert hash_variant("") == 0
+    assert hash_variant("A") == 65
+    assert hash_variant("Success") == 94326179
+    assert hash_variant("TagaByhPYOm") == -520514415
+    assert hash_variant("TageaMIUBgY") == -520514415

@@ -48,7 +48,7 @@ let () =
   (* Exercise lowering, the scope pass, and actual printed Python together. *)
   let exported = id "len" in
   let ctx = C.create_context ~exports:[exported] () in
-  let str x = Lam.const (Lam.Constant.Const_pointer x) in
+  let str x = Lam.const (Lam.Constant.Const_string { s = x; unicode = false }) in
   let bindings = exported :: locals in
   let program = List.concat_map (fun x ->
     C.lower_group ctx (Lam_group.Single (Lam_group.Strict, x, str (Ident.name x)))) bindings in
