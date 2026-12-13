@@ -70,3 +70,11 @@ let () =
   print_endline (hx (float_of_string "0x1p\t-3") (-1) '-');
   (try ignore (float_of_string " 0x1p 3") with Failure s -> print_endline s);
   print_endline (string_of_bool (sign (fma 0. infinity (float_of_string "nan"))))
+
+let () =
+  print_endline (ff "%lf" 1.);
+  print_endline (ff "%+.2le" 1.5);
+  print_endline (ff "%lg" 1.5);
+  print_endline (ff "%lE" 1.5);
+  print_endline (ff "%lG" 1.5);
+  print_endline (ff "%lF" 1.5)

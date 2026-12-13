@@ -84,7 +84,7 @@ def test_non_ascii_and_raw_bytes(function, text):
         function(text)
 
 
-@pytest.mark.parametrize("pattern", ["%nf", "%lf", "%Lf", "%llf", "%hf"])
+@pytest.mark.parametrize("pattern", ["%nf", "%Lf", "%llf", "%hf"])
 def test_float_rejects_integer_length_modifiers(pattern):
     with pytest.raises(CamlError) as error:
         caml_format.format_float(pattern, 1.)

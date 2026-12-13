@@ -170,8 +170,10 @@ def ldexp(a, exponent):
 def _fma_fallback(a, b, c):
     """One binary64 rounding after exact multiplication and addition."""
     from fractions import Fraction
-    # Propagate native operand NaNs before evaluating an invalid product.
-    # The pinned OCaml runtime selects the first NaN in argument order.
+    # Coordinator decision (NAT-810): use OCaml 5.3 bytecode's first NaN
+    # in argument order. IEEE 754 does not specify mixed-NaN selection;
+    # ocamlopt can differ. Single-NaN signs remain exact. Select before
+    # evaluating an invalid zero-times-infinity product.
     for operand in (a, b, c):
         if math.isnan(operand):
             return operand + 0.0
@@ -194,7 +196,7 @@ def _fma_fallback(a, b, c):
 
 
 def fma(a, b, c):
-    # Python/libm can select a different operand when several are NaNs.
+    # Keep the bytecode/first-NaN rule on both Python implementations.
     if any(map(math.isnan, (a, b, c))):
         return _fma_fallback(a, b, c)
     native = getattr(math, "fma", None)

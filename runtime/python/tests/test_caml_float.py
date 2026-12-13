@@ -1,5 +1,11 @@
 # SPDX-License-Identifier: MIT
-"""OCaml 5.3 references; command and native generator in test_caml_format.py."""
+"""OCaml 5.3 bytecode references; generator command in test_caml_format.py.
+
+Coordinator decision (NAT-810): multiple NaNs propagate the first NaN operand
+in argument order, matching the ocaml bytecode oracle. IEEE 754 leaves this
+selection unspecified and ocamlopt can differ. Single-NaN signs, including
+zero-times-infinity with a NaN addend, are checked exactly on both Pythons.
+"""
 import math
 import pytest
 from melange_runtime import caml_float

@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: MIT
 """Regenerate: TMPDIR="$HOME/.cache/opam-tmp" python3 runtime/python/tests/generate_numeric_references.py
 Runs: opam exec -- ocaml -noinit <temporary-reference.ml> (OCaml 5.3.0).
+Coordinator decision (NAT-810): use the ocaml bytecode oracle's first NaN
+operand in argument order for mixed-NaN FMA. IEEE 754 leaves selection among
+multiple NaNs unspecified; ocamlopt can differ. Single-NaN signs remain exact.
 Int32 is the native oracle for ADR 0002's 32-bit int/nativeint.
 """
 import json
@@ -75,7 +78,8 @@ hex_inputs += [
 ]
 for s in hex_inputs:
     add("format", "float_of_string", [s], f'float_of_string {q(s)}', "float")
-for fmt in ["%g","%.12g","%e","%E","%f","%F","%G","%+012.3f","%#12.0g","%-12.3e"]:
+for fmt in ["%g","%.12g","%e","%E","%f","%F","%G","%+012.3f","%#12.0g","%-12.3e",
+            "%lf","%+.2le","%lg","%lE","%lG","%lF","%la","%lA"]:
     for value in ["0.","-0.","1.","1.23456789","infinity","neg_infinity","nan"]:
         add("format","format_float",[fmt, value],f'ff {q(fmt)} ({value})')
 for value in ["0.","-0.","1.","1.5","0x1.fffffffffffffp+0","0x1p-1074","infinity","neg_infinity","nan"]:

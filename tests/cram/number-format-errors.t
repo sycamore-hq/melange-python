@@ -10,7 +10,7 @@ These unchecked C printf formats must not be executed by the native runtime.
   > let run pattern =
   >   try print_endline (format pattern 1.)
   >   with Invalid_argument _ -> print_endline "caught Invalid_argument"
-  > let () = run "%nf"; run "%lf"; run "%Lf"
+  > let () = run "%nf"; run "%Lf"; run "%llf"
   > ML
   $ melpy --target python -o invalid_format.py invalid_format.ml
   $ python3 invalid_format.py

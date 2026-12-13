@@ -143,7 +143,7 @@ def float_of_string(s):
 
 
 def _format_spec(fmt, conversions, name, *, integer=False):
-    length = r"(?:[lnL])?" if integer else ""
+    length = r"(?:[lnL])?" if integer else "l?"
     pattern = r'%([-+ #0]*)([0-9]*)(?:\.([0-9]*))?' + length + '([' + conversions + '])'
     match = re.fullmatch(pattern, fmt)
     if match is None:
@@ -225,6 +225,9 @@ def _hex_float(n, precision, alternate):
 
 def format_float(fmt, n):
     flags, width, precision, conversion = _format_spec(fmt, "eEfFgGaA", "format_float")
+    # C99 printf treats lowercase l on double conversions as a no-op.
+    # Validate first so repeated or unsupported modifiers remain invalid.
+    fmt = fmt.replace("l", "")
     if not math.isfinite(n):
         text = "nan" if math.isnan(n) else "inf"
         if conversion.isupper():
