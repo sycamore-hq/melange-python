@@ -7,9 +7,11 @@ import shutil
 import subprocess
 import sys
 
-for variable in ('MELANGELIB', 'PYTHONPATH'):
-    os.environ[variable] = os.pathsep.join(
-        str(Path(p).resolve()) for p in os.environ[variable].split(os.pathsep))
+os.environ["MELANGELIB"] = os.pathsep.join(
+    str(Path(p).resolve()) for p in os.environ["MELANGELIB"].split(os.pathsep))
+os.environ.pop("PYTHONPATH", None)
+runtime = Path("melange_runtime").resolve()
+installer = Path("../../../scripts/install-python-runtime.py").resolve()
 compiler = str(Path(sys.argv[1]).resolve())
 
 
@@ -20,6 +22,7 @@ def run(*args):
 def case(name, sources, probe, interfaces=None, flags=(), native_omit=()):
     root = Path.cwd()
     Path(name).mkdir()
+    run(sys.executable, str(installer), str(runtime), name)
     os.chdir(name)
     interfaces = interfaces or {}
     for unit, source in sources.items():
@@ -345,4 +348,28 @@ case('alias_to_duplicate_namespace', {
     'a': 'let () = print_int Other.Saved.x\n',
 }, """import Other, B
 assert Other.Saved is B
+""")
+
+case('constraint_hides_last_alias', {
+    'b': 'let x = 42\n',
+    'origin': 'module Sub = struct module M = B let x = 1 let y = 2 end\nmodule Outer = struct module S = Sub end\n',
+    'thin': 'module S : sig val x : int val y : int end = Origin.Sub\nmodule Outer : sig module S : sig val x : int val y : int end end = Origin.Outer\nmodule Same = Origin.Sub\nmodule Id (X : module type of Origin.Sub) = X\nmodule Passed = Id (Origin.Sub)\n',
+    'a': 'let () = print_int Thin.S.x; print_newline (); print_int Thin.Outer.S.y; print_newline (); print_int Origin.Sub.M.x\n',
+}, """import os
+assert 'PYTHONPATH' not in os.environ
+import Origin, Thin
+assert Thin.S.__all__ == ['x', 'y']
+assert Thin.Outer.S.__all__ == ['x', 'y']
+assert Thin.S.__melange_export_names == {'x': 'x', 'y': 'y'}
+for view in (Thin.S, Thin.Outer.S):
+    assert view.x == 1 and view.y == 2
+    try:
+        view.M
+    except AttributeError:
+        pass
+    else:
+        raise AssertionError('hidden module alias leaked')
+assert Origin.Sub.M.x == Origin.Outer.S.M.x == 42
+assert Origin.Sub.__all__ == ['M', 'x', 'y']
+assert Thin.Same is Thin.Passed is Origin.Sub
 """)

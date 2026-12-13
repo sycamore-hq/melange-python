@@ -1012,11 +1012,8 @@ let render ~typing_env ~signature ~exports ~dependencies ~required_globals group
     let path = Env.normalize_module_path None env path in
     (Py.Str name, Py.Tuple [Py.Lambda {params = []; body = path_expr scope path};
       Py.Bool (required path)]) in
-  let rec needs_completion env sg =
-    let env = Env.add_signature sg env in
-    List.exists (List.filter_map sg ~f:(field env))
-    ~f:(fun (_, alias, nested) -> alias <> None ||
-      match nested with Some sg -> needs_completion env sg | None -> false) in
+  (* An alias-free destination can still hide aliases on its source object.
+     Complete every concrete public signature; runtime reuses exact matches. *)
   let rec nested_spec env scope sg =
     let env = Env.add_signature sg env in
     let parameter = fresh_temp ctx in
@@ -1039,14 +1036,14 @@ let render ~typing_env ~signature ~exports ~dependencies ~required_globals group
         Option.map alias ~f:(alias_entry env scope (Py_ident.name names id))));
       Py.Dict (List.filter_map fields ~f:(fun (id, alias, nested) ->
         match alias, nested with
-        | None, Some sg when needs_completion env sg ->
+        | None, Some sg ->
             Some (Py.Str (Py_ident.name names id), nested_spec env scope sg)
         | _ -> None))]} in
   let aliases = List.filter_map fields ~f:(fun (_, export, alias, _) ->
     Option.map alias ~f:(alias_entry typing_env root_scope (binding_name ctx export))) in
   let nested = List.filter_map fields ~f:(fun (_, export, alias, nested) ->
     match alias, nested with
-    | None, Some sg when needs_completion typing_env sg ->
+    | None, Some sg ->
         Some (Py.Str (binding_name ctx export), nested_spec typing_env root_scope sg)
     | _ -> None) in
   let completion = if aliases = [] && nested = [] then [] else [

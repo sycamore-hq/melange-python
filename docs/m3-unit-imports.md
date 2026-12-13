@@ -170,3 +170,8 @@ and signatures where the alias precedes the exception.
 5.3.0 and checks direct Python calls, star imports, alias-only files, transitive
 and constrained aliases, nested paths, sanitized-name collisions, initialization,
 and filtered/shadowed includes under `@runtest`.
+
+Signature completion traverses alias-free destination signatures too: hiding the
+last alias still requires a view, including within nested modules. The package
+regressions run with `PYTHONPATH` unset and use the Dune-installed runtime copied
+into each output root by `scripts/install-python-runtime.py`.
