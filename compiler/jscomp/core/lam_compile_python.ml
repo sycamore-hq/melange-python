@@ -127,6 +127,7 @@ type static_exit = { exit_id : int; flag : string; params : string list }
 
 type context = { mutable next_temp : int; names : Py_ident.t;
   mutable recursive_functions : string list; mutable current_self : Ident.t option;
+  mutable modules : (string * string) list; mutable module_fields : (string * Py_ident.t) list;
   mutable exits : static_exit list; mutable scopes : scope list; mutable arities : (Ident.t * int) list }
 let new_scope () = { locals = []; writes = [] }
 let declare ctx name =
@@ -145,9 +146,54 @@ let rec contains_function = function
       !found
 
 let create_context ?(exports = []) () =
-  { next_temp = 0; names = Py_ident.create ~exports; scopes = [new_scope ()]; arities = []; recursive_functions = []; current_self = None; exits = [] }
+  { next_temp = 0; modules = []; module_fields = []; names = Py_ident.create ~exports; scopes = [new_scope ()]; arities = []; recursive_functions = []; current_self = None; exits = [] }
 
 let binding_name ctx id = Py_ident.name ctx.names id
+
+(* Unit aliases occupy the reserved namespace when a source export or a Python
+   builtin would otherwise be shadowed. Keyword module paths are handled by
+   the scope pass through __import__. *)
+let module_name ctx id =
+  let name = Ident.name id in
+  if name = "Stdlib" then "_mel_stdlib" else
+  match List.assoc_opt name ctx.modules with
+  | Some alias -> alias
+  | None ->
+      let alias = if Py_ident.is_reserved name
+          || List.exists ctx.names ~f:(fun (_, bound) -> bound = name)
+        then "_mel_unit_" ^ Py_ident.sanitize name else name in
+      ctx.modules <- (name, alias) :: ctx.modules;
+      alias
+
+(* Reconstruct the export allocator from the dependency's runtime signature,
+   including all sibling names: sanitizing a field in isolation loses collisions
+   such as x' / x_prime and class / class_. No Python cmj metadata is needed. *)
+let module_field ctx id name =
+  let unit_name = Ident.name id in
+  let names = match List.assoc_opt unit_name ctx.module_fields with
+    | Some names -> names
+    | None ->
+        let md = Env.find_module (Path.Pident id) Env.empty in
+        let signature = match md.Types.md_type with
+          | Types.Mty_signature signature -> signature
+          | _ -> unsupported_at Location.none ("module signature " ^ unit_name) in
+        let exports = List.filter_map signature ~f:(function
+          | Types.Sig_value (_, {val_kind = Types.Val_prim _; _}, _) -> None
+          | Types.Sig_value (id, _, _) | Types.Sig_typext (id, _, _, _)
+          | Types.Sig_module (id, Types.Mp_present, _, _, _)
+          | Types.Sig_class (id, _, _, _) -> Some id
+          | _ -> None) in
+        let names = Py_ident.create ~exports in
+        ctx.module_fields <- (unit_name, names) :: ctx.module_fields;
+        names in
+  match List.find_opt names ~f:(fun (id, _) -> Ident.name id = name) with
+  | Some (_, name) -> name
+  | None -> unsupported_at Location.none (unit_name ^ "." ^ name)
+
+let module_imports ctx =
+  List.map (List.sort ~cmp:(fun (a, _) (b, _) -> String.compare a b) ctx.modules)
+    ~f:(fun (name, alias) -> Py.Import [(name,
+      if name = alias then None else Some alias)])
 
 (* Compiler temporaries are disjoint from source exports and locals. *)
 let fresh_temp ctx =
@@ -402,7 +448,13 @@ and lower_expr ctx lam =
           then Py.Call (fn, args) else curry_call fn args)
       | [] -> assert false)
   | Lam.Lvar id | Lam.Lmutvar id -> ([], Py.Name (binding_name ctx id))
-  | Lam.Lglobal_module _ -> ([], Py.Unit)
+  | Lam.Lglobal_module {id; dynamic_import = false} ->
+      let name = module_name ctx id in
+      let pre = if Ident.name id = "Stdlib" then
+        [Py.ImportFrom {module_ = "melange_runtime.shim";
+          names = [("Stdlib", Some "_mel_stdlib")]}] else [] in
+      (pre, Py.Name name)
+  | Lam.Lglobal_module _ -> unsupported lam
   | Lam.Lconst constant -> ([], const constant)
   | Lam.Lmutlet (id, rhs, body) ->
       declare ctx (binding_name ctx id);
@@ -675,6 +727,12 @@ and lower_prim ctx ~loc primitive args =
       ([Py.ImportFrom {module_ = "melange_runtime.shim";
           names = [("Stdlib", Some "_mel_stdlib")]}],
        Py.Attr (Py.Name "_mel_stdlib", member))
+  | Lam_primitive.Pfield (_, Fld_module {name}) ->
+      (match args with
+       | [Lam.Lglobal_module {id; dynamic_import = false}] ->
+           let field = module_field ctx id name in
+           ([], Py.Attr (Py.Name (module_name ctx id), field))
+       | _ -> unsupported_prim ~loc primitive)
   | Lam_primitive.Pfield (i, info) ->
       (match args with
       | [arg] ->
@@ -835,10 +893,14 @@ let dump_groups groups =
           Format.eprintf "%a@." Lam_group.pp_group group)
   | _ -> ()
 
-let emit ~output_prefix ~exports groups =
+let emit ~output_prefix ~exports ~dependencies groups =
   dump_groups groups;
   let ctx = create_context ~exports () in
   let program = List.concat (List.map groups ~f:(lower_group ctx)) in
+  Lam_module_ident.Hash_set.iter dependencies ~f:(fun dep ->
+    if Ident.name dep.id <> "Stdlib" && not (Lam_compile_env.is_pure_module dep)
+    then ignore (module_name ctx dep.id));
+  let program = module_imports ctx @ program in
   (* A try suite retains module scope, unlike a main() function. Snapshot the
      entry-point flag before any OCaml binding runs; imports re-raise unchanged.
      Keep future directives outside the suite (and before generated imports). *)
