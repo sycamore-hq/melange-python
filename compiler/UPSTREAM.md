@@ -524,3 +524,8 @@ NAT-799 review corrections gate the canonical constructor binding on the
 internal `MELANGE_INTERNAL_PY_LIBRARY=1` build flag set by lib/py/dune, rather
 than the constructor name alone. Generated modules carry a reserved origin
 marker so callback recursion exhaustion can retain Stack_overflow.
+
+NAT-799 recursion-origin review corrections use a runtime sentinel by identity,
+and scan all traceback frames except the executing FFI guard itself. This
+preserves callback OCaml recursion through Python stdlib helpers, without
+reclassifying nested foreign recursion or a Python module's boolean marker.

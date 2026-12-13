@@ -274,8 +274,9 @@ def test_foreign_message_is_canonical(message, expected):
 
 
 @pytest.mark.parametrize("namespace, ocaml_origin", [
-    ({"__melange_compiled__": True}, True),
-    ({"__name__": "melange_runtime.curry"}, True),
+    ({"__melange_compiled__": exn.COMPILED_MODULE_MARKER}, True),
+    ({"__melange_compiled__": True}, False),
+    ({"__name__": "melange_runtime.curry"}, False),
     ({"__name__": "melange_runtime.caml_ffi"}, False),
     ({"__name__": "foreign"}, False),
 ])
@@ -289,3 +290,26 @@ def test_recursion_origin(namespace, ocaml_origin):
     assert (error.value is exn.Stack_overflow) is ocaml_origin
     if not ocaml_origin:
         assert error.value["MEL_EXN_ID"] is exn.PY_EXN_ERROR_ID
+
+def test_recursion_through_unmarked_helper():
+    helper = {}
+    exec("def helper(): return helper()", helper)
+    namespace = {"__melange_compiled__": exn.COMPILED_MODULE_MARKER,
+                 "helper": helper["helper"]}
+    exec("def callback(): return helper()", namespace)
+    try:
+        namespace["callback"]()
+    except RecursionError as original:
+        error = exn.foreign_error(original)
+    assert error.value is exn.Stack_overflow
+
+
+def test_foreign_recursion_boundary_is_not_origin():
+    foreign = {}
+    exec("def recurse(): return recurse()", foreign)
+    namespace = {"__melange_compiled__": exn.COMPILED_MODULE_MARKER,
+                 "recurse": foreign["recurse"], "exn": exn}
+    exec("def boundary():\n"
+         "    try: recurse()\n"
+         "    except RecursionError as exc: return exn.foreign_error(exc)", namespace)
+    assert namespace["boundary"]().value["MEL_EXN_ID"] is exn.PY_EXN_ERROR_ID

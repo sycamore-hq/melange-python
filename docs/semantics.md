@@ -147,8 +147,12 @@ are evaluated first; CamlError callbacks retain their constructor and payload.
 Foreign RecursionError is wrapped, while ordinary OCaml recursion exhaustion
 remains Stack_overflow. KeyboardInterrupt and SystemExit propagate unchanged.
 
-Generated module globals carry a reserved `__melange_compiled__` marker. At a
+Generated module globals carry a reserved `__melange_compiled__` marker whose
+value is the runtime sentinel `COMPILED_MODULE_MARKER` (checked by identity). At a
 foreign boundary, recursion exhaustion originating in a compiled OCaml frame
-or the OCaml runtime remains `Stack_overflow`, including Python callbacks.
+or its runtime helpers remains `Stack_overflow`, including Python callbacks.
+The classifier scans the traceback for marked OCaml frames after excluding
+the foreign operation’s own guard frame. An inner foreign call converts its
+Python errors before an outer callback guard sees them.
 Recursion originating in foreign Python remains `Py.Exn.Error`. Exception
 messages canonicalize their UTF-8/surrogateescape bytes like other OCaml strings.

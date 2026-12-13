@@ -23,9 +23,14 @@ use the installed local runtime with no PYTHONPATH.
   >     def __setattr__(self, name, value): raise AttributeError("assignment")
   > bad = Bad()
   > PY
+  $ cat > Marked.py <<'PY'
+  > __melange_compiled__ = True
+  > def recurse(): return recurse()
+  > PY
   $ cat > b.ml <<'ML'
   > external parse : string -> int = "value_error" [@@py.module "Foreign"]
   > external callback : (unit -> unit) -> unit = "callback" [@@py.module "Foreign"]
+  > external marked_recurse : unit -> unit = "recurse" [@@py.module "Marked"]
   > external recurse : unit -> unit = "recurse" [@@py.module "Foreign"]
   > external canonical : int -> string -> bool = "canonical" [@@py.module "Foreign"]
   > external message : int -> unit = "message" [@@py.module "Foreign"]
@@ -54,12 +59,17 @@ use the installed local runtime with no PYTHONPATH.
   >   | Py.Exn.Error e -> assert (Py.Exn.name e = name)
   > let rec deep x = 1 + deep (x + 1)
   > let f () = ignore (deep 0)
+  > let rec deep_string s = let n = int_of_string s in n + deep_string s
+  > let f_string () = ignore (deep_string "1")
   > let check g =
   >   try g (); assert false with
   >   | Stack_overflow -> print_endline "Stack_overflow"
   >   | Py.Exn.Error _ -> assert false
   > let () =
   >   check f; check (fun () -> B.callback f);
+  >   check f_string; check (fun () -> B.callback f_string);
+  >   expect "RecursionError" B.marked_recurse;
+  >   expect "RecursionError" (fun () -> B.callback B.recurse);
   >   (try B.message 0; assert false with Py.Exn.Error e -> assert (B.canonical 0 (Py.Exn.message e)));
   >   (try B.message 1; assert false with Py.Exn.Error e -> assert (B.canonical 1 (Py.Exn.message e)));
   >   expect "ValueError" B.fail;
@@ -84,8 +94,10 @@ use the installed local runtime with no PYTHONPATH.
   > let () = B.fail ()
   > ML
   $ melpy --target python -I . -o Uncaught.py uncaught.ml
-  $ env -u PYTHONPATH python3 -m py_compile Py.py B.py A.py Uncaught.py
+  $ env -u PYTHONPATH python3 -m py_compile Py.py B.py A.py Uncaught.py Marked.py Foreign.py
   $ env -u PYTHONPATH python3 A.py
+  Stack_overflow
+  Stack_overflow
   Stack_overflow
   Stack_overflow
   foreign exceptions ok
@@ -118,6 +130,8 @@ status. Reloading the compiled library must never allocate a second ID.
   >     else:
   >         assert False
   > PY
+  Stack_overflow
+  Stack_overflow
   Stack_overflow
   Stack_overflow
   foreign exceptions ok

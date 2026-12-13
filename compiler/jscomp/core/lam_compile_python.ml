@@ -1124,7 +1124,8 @@ let render ~typing_env ~signature ~exports ~dependencies ~required_globals group
     | Py.ImportFrom {module_ = "__future__"; _} -> true | _ -> false) in
   let program = if not has_initialization then program else
     futures @ [
-      Py.Assign ("__melange_compiled__", Py.Bool true);
+      Py.Assign ("__melange_compiled__",
+        Py.Attr (Py.Name "caml_exceptions", "COMPILED_MODULE_MARKER"));
       Py.Assign ("__melange_is_main", Py.Compare (Py.Eq,
         Py.Name "__name__", Py.Str "__main__"));
       Py.Try {body; handlers = [{Py.type_ = Some

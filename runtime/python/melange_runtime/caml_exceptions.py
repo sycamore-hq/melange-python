@@ -75,6 +75,7 @@ def builtin_id(name):
 
 
 PY_EXN_ERROR_ID = create("Py.Exn.Error")
+COMPILED_MODULE_MARKER = object()
 
 
 def foreign_error(exc):
@@ -86,23 +87,25 @@ def foreign_error(exc):
 
 
 def _ocaml_recursion_origin(exc):
-    """Inspect the originating frame, not the OCaml caller of foreign Python."""
+    """Find OCaml evaluation frames after the foreign call's own boundary."""
     tb = exc.__traceback__
     frame = None
+    boundary = sys._getframe(2)  # foreign_error's caller: the FFI guard.
     try:
-        if tb is None:
-            return False
-        while tb.tb_next is not None:
+        while tb is not None:
+            frame = tb.tb_frame
+            # The guard itself is compiled OCaml even for a pure Python
+            # failure. Callback frames further down the traceback are evidence
+            # of OCaml evaluation, including helpers that enter Python stdlib.
+            if (frame is not boundary
+                    and frame.f_globals.get("__melange_compiled__")
+                    is COMPILED_MODULE_MARKER):
+                return True
             tb = tb.tb_next
-        frame = tb.tb_frame
-        namespace = frame.f_globals
-        module = namespace.get("__name__", "")
-        return (namespace.get("__melange_compiled__") is True
-                or (module.startswith("melange_runtime.")
-                    and module != "melange_runtime.caml_ffi"))
+        return False
     finally:
         # Never retain the callback's locals or traceback via inspection.
-        del frame, tb
+        del frame, tb, boundary
 
 
 def python_exception_name(exc):
