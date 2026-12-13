@@ -46,3 +46,36 @@ let () =
   (match min [1; 2] [1; 3] with [_; x] -> print_int x | _ -> ());
   print_newline ();
   (match min [] [1] with [] -> print_endline "empty" | _ -> ())
+
+let option_checks a b =
+  say (min (Sys.opaque_identity a) b == a);
+  say (min (Sys.opaque_identity b) a == a);
+  say (max (Sys.opaque_identity a) b == b);
+  say (max (Sys.opaque_identity b) a == b)
+let poly_name = function `AA -> "AA" | `Z -> "Z"
+let poly_payload = function `AA x -> x | `Z x -> x
+let () =
+  option_checks None (Some 1);
+  option_checks None (Some ());
+  option_checks None (Some None);
+  option_checks (Some None) (Some (Some 1));
+  option_checks (Some None) (Some (Some None));
+  option_checks None (Some (Some None));
+  print_endline (poly_name (min (Sys.opaque_identity `AA) `Z));
+  print_endline (poly_name (min (Sys.opaque_identity `Z) `AA));
+  print_endline (poly_name (max (Sys.opaque_identity `AA) `Z));
+  print_endline (poly_name (max (Sys.opaque_identity `Z) `AA));
+  print_int (poly_payload (min (Sys.opaque_identity (`AA 1)) (`Z 2))); print_newline ();
+  print_int (poly_payload (min (Sys.opaque_identity (`Z 2)) (`AA 1))); print_newline ();
+  print_int (poly_payload (max (Sys.opaque_identity (`AA 1)) (`Z 2))); print_newline ();
+  print_int (poly_payload (max (Sys.opaque_identity (`Z 2)) (`AA 1))); print_newline ();
+  say (min (Sys.opaque_identity `AA) (`Z 1) == `AA);
+  say (min (Sys.opaque_identity (`Z 1)) `AA == `AA);
+  print_endline "\255"
+let () =
+  say (max (Sys.opaque_identity `AA) (`Z 1) == `AA);
+  say (max (Sys.opaque_identity (`Z 1)) `AA == `AA);
+  say (min (Sys.opaque_identity `Long_constructor) `AA == `Long_constructor);
+  say (min (Sys.opaque_identity `AA) `Long_constructor == `Long_constructor);
+  say (max (Sys.opaque_identity `Long_constructor) `AA == `AA);
+  say (max (Sys.opaque_identity `AA) `Long_constructor == `AA)

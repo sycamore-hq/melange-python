@@ -283,3 +283,7 @@ allowlist/tracked mismatches, changed JS bytes, and Git enumeration failure.
 
 NAT-776 adds the MIT runtime `runtime/python/melange_runtime/caml_option.py`,
 list/option golden cases, and runtime/lowering/JS-rejection regression tests.
+
+- `jscomp/core/js_implementation.cppo.ml`: for Python only, preserve the resolved
+  `Stdlib.string_of_int` typed-tree origin before Lambda erases it into the same
+  `String` FFI specification as unsupported `Js.String.make` (NAT-779).

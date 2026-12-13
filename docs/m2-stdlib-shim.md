@@ -47,3 +47,12 @@ Predefined exceptions keep their existing constructor IDs. Exit uses the pinned
 runtime ID `Stdlib.Exit/1` and the runtime nullary cache, so physical identity is
 preserved. Imports use `_mel_stdlib`, within the compiler-reserved namespace;
 source exports with that prefix are renamed by `Py_ident`.
+
+The Python typed-tree pass preserves the normalized global
+`Stdlib.string_of_int` origin as `caml_m2_string_of_int` before Lambda
+translation: its erased String FFI specification is identical to
+`Js.String.make`. Arbitrary String FFI calls remain unsupported. The shared
+`caml_io` writer preserves bytes for both inlined `print_endline` and shim I/O,
+including under `PYTHONIOENCODING=ascii:strict`. Option wrappers order before
+unboxed payloads; polymorphic variants compare signed hashes, with constants
+before payload blocks.

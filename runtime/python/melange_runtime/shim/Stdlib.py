@@ -5,8 +5,10 @@ import builtins as _builtins
 import math as _math
 import sys as _sys
 
-from .. import caml_exceptions as _exceptions, caml_format as _format
+from .. import caml_exceptions as _exceptions, caml_format as _format, caml_io as _io
 from ..caml_block import Block as _Block
+from ..caml_option import NONE as _NONE, SomeBox as _SomeBox
+from ..caml_polyvar import _PolyTag, _PolyBlock
 from ..caml_int32 import to_int32 as _to_int32
 
 __all__ = [
@@ -23,12 +25,7 @@ Exit = _exceptions.nullary(_exit_id)
 
 
 def print_string(s):
-    stream = _sys.stdout
-    if hasattr(stream, "buffer"):
-        stream.flush()
-        stream.buffer.write(s.encode("utf-8", "surrogateescape"))
-    else:
-        stream.write(s)
+    _io.print_string(s)
 
 
 def print_endline(s):
@@ -106,6 +103,28 @@ def _compare(a, b):
         a, b = pending.pop()
         if callable(a) or callable(b):
             invalid_arg("compare: functional value")
+        # Option erasure preserves presence through these ordered wrappers.
+        if a is _NONE or b is _NONE:
+            if a is b:
+                continue
+            return -1 if a is _NONE else 1
+        if type(a) is _SomeBox or type(b) is _SomeBox:
+            if type(a) is not type(b):
+                return -1 if type(a) is _SomeBox else 1
+            if a.depth != b.depth:
+                return (a.depth > b.depth) - (a.depth < b.depth)
+            continue
+        # These subclasses must precede str and Block dispatch. Their names
+        # are metadata; OCaml compares signed constructor hashes.
+        if type(a) is _PolyTag or type(b) is _PolyTag:
+            if type(a) is not type(b):
+                return -1 if type(a) is _PolyTag else 1
+            if a.ocaml_hash != b.ocaml_hash:
+                return (a.ocaml_hash > b.ocaml_hash) - (a.ocaml_hash < b.ocaml_hash)
+            continue
+        if type(a) is _PolyBlock and type(b) is _PolyBlock:
+            pending.extend([(a["VAL"], b["VAL"]), (a.ocaml_hash, b.ocaml_hash)])
+            continue
         if isinstance(a, _Block) != isinstance(b, _Block):
             return 1 if isinstance(a, _Block) else -1
         if isinstance(a, _Block) and isinstance(b, _Block):

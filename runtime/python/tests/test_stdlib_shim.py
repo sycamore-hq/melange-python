@@ -98,3 +98,33 @@ def test_flush(monkeypatch):
     monkeypatch.setattr('sys.stdout', stream)
     s.print_newline(None)
     assert stream.flushed and stream.getvalue() == '\n'
+
+
+@pytest.mark.parametrize('payload', [None, 1])
+def test_option_presence(payload):
+    from melange_runtime.caml_option import NONE, SomeBox, some
+    values = [NONE, SomeBox(0), SomeBox(1), some(payload)]
+    for i, a in enumerate(values):
+        for j, b in enumerate(values):
+            assert s.min(a, b) is (a if i <= j else b)
+            assert s.max(a, b) is (a if i >= j else b)
+    assert s.min(some(some(1)), NONE) == NONE
+    assert s.max(NONE, some(some(1))) == 1
+
+
+def test_polyvariant_hash_order():
+    from melange_runtime.caml_polyvar import poly_tag, poly_block
+    for low, high in [(poly_tag('Z'), poly_tag('AA')),
+                      (poly_tag('AA'), poly_block('Z', 0)),
+                      (poly_block('Z', 9), poly_block('AA', 0)),
+                      (poly_block('Z', 1), poly_block('Z', 2)),
+                      (poly_tag('Long_constructor'), poly_tag('AA'))]:
+        for a, b in [(low, high), (high, low)]:
+            assert s.min(a, b) is low
+            assert s.max(a, b) is high
+
+
+def test_inlined_print_endline_uses_byte_writer(capfdbinary):
+    from melange_runtime.stdio import print_endline
+    print_endline('\udcff')
+    assert capfdbinary.readouterr().out == b'\xff\n'
