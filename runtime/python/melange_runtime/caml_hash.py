@@ -72,7 +72,7 @@ def caml_hash(count, limit, seed, obj):
             n = value.ordinal  # Object_tag hashes the untagged Oid_val
             h = _mix(h, n ^ (n >> 32) ^ (n >> 63))
             count -= 1
-        elif isinstance(value, Exception):
+        elif isinstance(value, BaseException):
             h = _mix(h, 9)  # opaque foreign exceptions may collide
             count -= 1
         elif callable(value):

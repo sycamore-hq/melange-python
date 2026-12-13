@@ -31,22 +31,37 @@ _constructor_ordinals["Stdlib.Exit/1"] = 0
 _next_constructor_ordinal = 1
 
 
+class _ExnId(str):
+    """String-compatible identity; ordinal storage follows the ID's lifetime."""
+    __slots__ = ("_ordinal", "__weakref__")
+
+    def __new__(cls, name, ordinal):
+        value = super().__new__(cls, name)
+        value._ordinal = ordinal
+        return value
+
+
 def constructor_id(exn_id):
-    """Identity ordinal shared by comparison and future exn_slot_id support."""
-    global _next_constructor_ordinal
-    if exn_id not in _constructor_ordinals:
-        _constructor_ordinals[exn_id] = _next_constructor_ordinal
-        _next_constructor_ordinal += 1
+    """Identity ordinal shared by comparison and future exn_slot_id support.
+
+    Dynamic IDs must come from create(), retaining their private ordinal.
+    Only the fixed predefined string IDs need a process-global lookup table.
+    """
+    if isinstance(exn_id, _ExnId):
+        return exn_id._ordinal
     return _constructor_ordinals[exn_id]
 
 
-
 def create(name):
+    global _next_constructor_ordinal
     counter = _ids.get(name, 0) + 1
     _ids[name] = counter
-    exn_id = f"{name}/{counter}"
-    constructor_id(exn_id)
-    return exn_id
+    text = f"{name}/{counter}"
+    ordinal = _constructor_ordinals.get(text)
+    if ordinal is None:
+        ordinal = _next_constructor_ordinal
+        _next_constructor_ordinal += 1
+    return _ExnId(text, ordinal)
 
 
 # Predefined values have process lifetime. Dynamic declarations are shared only

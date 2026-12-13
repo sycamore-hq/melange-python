@@ -380,3 +380,24 @@ let () =
   print_int (hash 10 100 0 a); print_newline ()
 ''',
 }, b'true\n0\ntrue\n333416126\n', entry='Client')
+
+
+regression('local_constructor_lifetime', {
+    'a': '''let[@inline never] fresh () = let exception E in E
+let () =
+  for _i = 1 to 10000 do ignore (Sys.opaque_identity (fresh ())) done
+''',
+}, b'')
+probe = '''import gc, os
+os.chdir('local_constructor_lifetime')
+from melange_runtime import caml_exceptions as exn
+gc.collect()
+baseline = dict(exn._constructor_ordinals)
+ordinal = exn._next_constructor_ordinal
+import A
+gc.collect()
+assert exn._constructor_ordinals == baseline
+assert exn._next_constructor_ordinal >= ordinal + 10000
+'''
+assert run(sys.executable, '-c', probe) == ''
+print('local constructor ordinals: compiled 10000-iteration loop retains no table entries')

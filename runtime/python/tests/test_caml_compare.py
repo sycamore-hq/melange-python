@@ -211,3 +211,28 @@ def test_module_coercion_checks_runtime_layout_not_public_exports():
     assert source.M._mel_runtime_fields == ("i",)
     assert c.caml_equal(source.M, (1,))
     assert caml_hash(10,100,0,source.M) == caml_hash(10,100,0,(1,))
+
+
+@pytest.mark.parametrize("base", [Exception, BaseException])
+def test_callable_foreign_exception_identity(base):
+    from melange_runtime.caml_exceptions import foreign_error
+    from melange_runtime.caml_hash import caml_hash
+
+    class E(base):
+        def __call__(self):
+            raise AssertionError("opaque exception was called")
+
+    a, b = E(), E()
+    x, y = foreign_error(a), foreign_error(b)
+    assert c.caml_equal(x,x)
+    assert not c.caml_equal(x,y)
+    assert c.caml_notequal(x,y)
+    assert c.caml_compare(x,x) == 0
+    order = c.caml_compare(x,y)
+    assert order in (-1,1)
+    assert c.caml_compare(y,x) == -order
+    for seed in (0,42):
+        assert caml_hash(10,100,seed,x) == caml_hash(10,100,seed,foreign_error(a))
+        assert caml_hash(10,100,seed,x) == caml_hash(10,100,seed,x.value)
+        assert isinstance(caml_hash(10,100,seed,y), int)
+        assert caml_hash(10,100,seed,a) == caml_hash(10,100,seed,base())

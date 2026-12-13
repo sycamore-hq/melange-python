@@ -87,7 +87,7 @@ def _category(value):
         return 8
     if isinstance(value, (bytes, bytearray)):
         return 9
-    if isinstance(value, Exception):
+    if isinstance(value, BaseException):
         return 10
     raise TypeError("structural comparison: unsupported OCaml value")
 
@@ -154,7 +154,8 @@ def _compare(a, b, total, *, equality=False):
                     return order
                 continue
             return -1 if type(a) is SomeBox else 1
-        if callable(a) or callable(b):
+        if ((callable(a) and not isinstance(a, BaseException))
+                or (callable(b) and not isinstance(b, BaseException))):
             invalid("compare: functional value")
         a, b = _logical(a), _logical(b)
         category_a, category_b = _category(a), _category(b)
