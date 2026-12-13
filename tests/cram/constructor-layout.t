@@ -83,3 +83,63 @@ Imported type metadata is validated even when this unit declares no variant.
   > ML
   $ reject
   Error: melange-python: unsupported construct mel.tag constructor layout modifier
+
+Instantiated and nested aliases, declaration attributes, and list-like names.
+
+  $ cat > layout.ml <<'ML'
+  > type t = A [@mel.as "foo"] | B | C
+  > type 'a id = 'a
+  > let f (x : t id) = match x with A -> 3 | B -> 8 | C -> 12
+  > ML
+  $ melpy --target js -o layout.js layout.ml
+  $ reject
+  Error: melange-python: unsupported construct mel.as constructor layout modifier
+
+  $ cat > layout.ml <<'ML'
+  > type[@mel.tag "kind"] t = A of int | B of int | C of int
+  > type 'a id = 'a
+  > let f (x : t id) = match x with A n -> n | B n -> n + 1 | C n -> n + 2
+  > ML
+  $ melpy --target js -o layout.js layout.ml
+  $ reject
+  Error: melange-python: unsupported construct mel.tag constructor layout modifier
+
+  $ cat > layout.ml <<'ML'
+  > type[@mel.tag "kind"] t = A | B
+  > let f = function A -> 1 | B -> 2
+  > ML
+  $ melpy --target js -o layout.js layout.ml
+  $ reject
+  Error: melange-python: unsupported construct mel.tag constructor layout modifier
+
+  $ cat > layout.ml <<'ML'
+  > type t = [] [@mel.as "nil"] | (::) of int * t
+  > let f = function [] -> 1 | _ :: _ -> 2
+  > ML
+  $ melpy --target js -o layout.js layout.ml
+  $ reject
+  Error: melange-python: unsupported construct mel.as constructor layout modifier
+
+  $ cat > layout.ml <<'ML'
+  > type t = A [@mel.as 10] | B | C
+  > type 'a id = 'a
+  > type 'a nested = 'a id id
+  > let f (x : t nested id) = match x with A -> 3 | B -> 8 | C -> 12
+  > ML
+  $ melpy --target js -o layout.js layout.ml
+  $ reject
+  Error: melange-python: unsupported construct mel.as constructor layout modifier
+
+Ordinary parameterized aliases still compile and dispatch correctly.
+
+  $ cat > layout.ml <<'ML'
+  > type t = A | B | C
+  > type 'a id = 'a
+  > type 'a nested = 'a id id
+  > let f (x : t nested id) = match x with A -> 3 | B -> 8 | C -> 12
+  > let () = print_endline (if f B = 8 then "alias" else "FAIL")
+  > ML
+  $ melpy --target js -o layout.js layout.ml
+  $ melpy --target python -o layout.py layout.ml
+  $ PYTHONPATH=../../runtime/python python3 layout.py
+  alias

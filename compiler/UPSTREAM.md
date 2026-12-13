@@ -53,8 +53,9 @@ JavaScript paths. No generated JavaScript was added.
 NAT-774 adds a Python-only check in `matching_polyfill.cppo.ml` before
 constructor matching can remove switch metadata (single-constructor field
 reads and two-case comparisons). It rejects `mel.as` and `mel.tag` layouts
-using both constant and block constructor metadata. JavaScript follows the
-original path; `jscomp/core/lam.ml` remains unchanged. The Python lowering
+using both constant and block constructor metadata, explicit declaration and
+constructor attributes, and instantiated type expansion for parameterized
+aliases. JavaScript follows the original path; `jscomp/core/lam.ml` remains unchanged. The Python lowering
 also checks surviving switch metadata.
 
 `BOOTSTRAP-PYTHON.patch` captures the exact pre-import Python backend delta
