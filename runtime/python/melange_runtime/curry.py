@@ -29,7 +29,7 @@ def _arity(f, supplied):
         if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD):
             total += 1
             required += p.default is p.empty
-        elif p.kind == p.VAR_POSITIONAL or (
+        elif p.kind in (p.VAR_POSITIONAL, p.VAR_KEYWORD) or (
             p.kind == p.KEYWORD_ONLY and p.default is p.empty
         ):
             raise TypeError("curry: unsupported variadic or required keyword-only signature")
@@ -41,15 +41,19 @@ def app(f, args):
     args = tuple(args)
     offset = 0
     while True:
+        # Dispatch against the original callable, whose optional positional
+        # capacity is not captured by a partial's remaining required _arity.
+        # Unwrapping also flattens chained partials without recursive calls.
+        if isinstance(f, _Partial):
+            args = f.args + args[offset:]
+            offset = 0
+            f = f.function
+            continue
         count = len(args) - offset
         arity = _arity(f, count)
         if count == arity:
             return f(*args[offset:])
         if count < arity:
-            # Flatten our own partials so long sequences of partial applications
-            # do not build a chain of Python stack frames.
-            if isinstance(f, _Partial):
-                return _Partial(f.function, f.args + args[offset:], arity - count)
             return _Partial(f, args[offset:], arity - count)
         f = f(*args[offset:offset + arity])
         offset += arity

@@ -106,3 +106,44 @@ def test_errors():
         raise ValueError('body error')
     with pytest.raises(ValueError, match='body error'):
         curry._1(raises, 1)
+
+
+def test_builtin_partial_preserves_optional_positional_capacity():
+    p = curry._1(pow, 2)
+    assert p._arity == 1
+    assert curry._1(p, 3) == 8
+    assert curry._2(p, 3, 5) == 3
+    assert p(3) == 8
+    assert p(3, 5) == 3
+    assert p._arity == 1
+
+
+def test_chained_partial_preserves_optional_positional_capacity():
+    def f(a, b, c, d=10, e=100):
+        return a + b + c + d + e
+    p = curry._1(f, 1)
+    assert p._arity == 2
+    q = curry._1(p, 2)
+    assert q._arity == 1
+    assert curry._1(q, 3) == q(3) == 116
+    assert curry._2(q, 3, 4) == q(3, 4) == 110
+    assert curry._3(q, 3, 4, 5) == q(3, 4, 5) == 15
+    assert curry.app(curry.app(q, []), [3, 4, 5]) == 15
+    assert q._arity == 1
+
+
+def test_fixed_arity_partial_over_application():
+    f = generated(2, lambda a, b: generated(1, lambda c: a + b + c))
+    p = curry._1(f, 1)
+    assert p._arity == 1
+    assert curry._2(p, 2, 3) == p(2, 3) == 6
+    # A returned Curry partial must also be unwrapped during iterative dispatch.
+    outer = generated(1, lambda x: p)
+    assert curry._3(outer, 0, 2, 3) == 6
+
+
+def test_keyword_variadic_signature_is_rejected():
+    def g(x, **kwargs):
+        return x
+    with pytest.raises(TypeError, match='unsupported variadic'):
+        curry._1(g, 1)
