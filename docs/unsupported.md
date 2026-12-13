@@ -60,3 +60,11 @@ primitives and modules before trusting a persistent unit named `Js`; a separate
 user `js.ml` remains ordinary OCaml. Missing Stdlib under `-nostdlib
 -nopervasives` is a failed shim identity match. Python diagnostic location
 fallbacks do not modify JavaScript ASTs or CMI data.
+
+Signature validation includes constrained abstract-type parameters and complete
+class/class-type declarations. In this pin, type privacy and the default
+unboxed setting are flags; type-bearing fields are walked through Btype.
+For Python implementations, target validation runs before inferred CMI/CMT
+publication. A target rejection writes no new interface or annotation, does
+not save a partial CMT, and preserves existing CMI/CMT bytes. `Py.Exn` remains
+a supported Python API.

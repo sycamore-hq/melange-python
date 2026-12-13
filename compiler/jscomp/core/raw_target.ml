@@ -141,6 +141,14 @@ let check_type_expr ~loc env ty =
       Btype.iter_type_expr visit ty) in
   visit ty
 
+(* The pin's private/unboxed-default fields are flags, not type expressions.
+   Btype covers parameters (including constraints), manifests, constructor
+   payloads, class parameters/new types, arrows, methods and instance fields. *)
+let declaration_iterator ~loc env =
+  {Btype.type_iterators_without_type_expr with
+    it_type_expr = (fun _ ty -> check_type_expr ~loc env ty);
+    it_path = (fun path -> if js_type env path then reject ~loc (Path.name path))}
+
 let rec check_module_type ?(seen = []) ~check_ffi ~loc env = function
   | Types.Mty_signature sg -> check_signature ~seen ~check_ffi ~loc env sg
   | Mty_functor (param, result) ->
@@ -167,16 +175,22 @@ and check_signature ?(seen = []) ~check_ffi ~loc env sg =
     | Sig_type (_, decl, _, _) ->
         if js_uid decl.type_uid then
           reject ~loc (Hashtbl.find (Lazy.force runtime_uids) decl.type_uid);
-        Option.iter decl.type_manifest ~f:(check_type_expr ~loc env);
-        Btype.iter_type_expr_kind (check_type_expr ~loc env) decl.type_kind
+        let it = declaration_iterator ~loc env in
+        it.it_type_declaration it decl
     | Sig_typext (_, ext, _, _) ->
-        Btype.iter_type_expr_cstr_args (check_type_expr ~loc env) ext.ext_args;
-        Option.iter ext.ext_ret_type ~f:(check_type_expr ~loc env)
+        let it = declaration_iterator ~loc env in
+        it.it_extension_constructor it ext
     | Sig_module (id, _, decl, _, _) ->
         if not (Py_js_ffi_shim.is_stdlib_signature_module (Ident.name id) decl) then
           check_module_type ~seen ~check_ffi ~loc env decl.md_type
     | Sig_modtype (_, decl, _) -> Option.iter decl.mtd_type ~f:(check_module_type ~seen ~check_ffi ~loc env)
-    | _ -> ())
+    | Sig_class (_, decl, _, _) ->
+        let it = declaration_iterator ~loc env in
+        it.it_class_declaration it decl
+    | Sig_class_type (_, decl, _, _) ->
+        let it = declaration_iterator ~loc env in
+        it.it_class_type_declaration it decl;
+        it.it_type_declaration it decl.clty_hash_type)
 
 let typed_iterator ~check_ffi =
   let python = !Js_config.emit_target = Python in
@@ -233,7 +247,8 @@ let check_published ~check_ffi ~loc env sg =
       | Sig_typext (_, desc, _, _) -> desc.ext_loc
       | Sig_module (_, _, desc, _, _) -> desc.md_loc
       | Sig_modtype (_, desc, _) -> desc.mtd_loc
-      | _ -> loc in
+      | Sig_class (_, desc, _, _) -> desc.cty_loc
+      | Sig_class_type (_, desc, _, _) -> desc.clty_loc in
     let loc = if not declared.loc_ghost && declared.loc_start.pos_cnum >= 0
       && declared.loc_start.pos_fname = loc.Location.loc_start.pos_fname
       then declared else loc in

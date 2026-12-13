@@ -3031,6 +3031,10 @@ let gen_annot target annots =
     ~use_summaries:false
     annots
 
+(* Target-specific validation must run before inferred interfaces or binary
+   annotations are published. A rejection must not save a partial annotation. *)
+let validate_implementation = ref (fun (_ : Typedtree.structure) -> ())
+
 let type_implementation target initial_env ast =
   let sourcefile = Unit_info.source_file target in
   let save_cmt target annots initial_env cmi shape =
@@ -3039,6 +3043,7 @@ let type_implementation target initial_env ast =
     gen_annot target annots;
   in
   Cmt_format.clear ();
+  let validation_failed = ref false in
   Misc.try_finally (fun () ->
       Typecore.reset_delayed_checks ();
       Env.reset_required_globals ();
@@ -3046,6 +3051,9 @@ let type_implementation target initial_env ast =
         ignore @@ Warnings.parse_options false "-32-34-37-38-60";
       let (str, sg, names, shape, finalenv) =
         type_structure initial_env ast in
+      validation_failed := true;
+      !validate_implementation str;
+      validation_failed := false;
       let shape =
         let id = Ident.create_persistent @@ Unit_info.modname target in
         Shape.set_uid_if_none shape (Uid.of_compilation_unit_id id)
@@ -3128,11 +3136,12 @@ let type_implementation target initial_env ast =
       end
     )
     ~exceptionally:(fun () ->
+      if not !validation_failed then (
         let annots =
           Cmt_format.Partial_implementation
             (Array.of_list (Cmt_format.get_saved_types ()))
         in
-        save_cmt target annots initial_env None None
+        save_cmt target annots initial_env None None)
       )
 
 let save_signature target tsg initial_env cmi =

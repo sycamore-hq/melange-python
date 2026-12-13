@@ -561,3 +561,12 @@ unavailable Stdlib as a failed identity match. Declaration-location fallback
 runs only on Python. A Cram regression compares JavaScript CMI bytes against
 an independent reconstruction of main's unchanged generated-attribute policy
 and checks dependent-interface CRC compatibility after recompilation.
+
+NAT-802 third-review corrections use Btype's declaration iterators to cover
+constrained parameters and complete class/class-type signatures. A default
+no-op Typemod validation hook runs after typing and before inferred CMI/CMT
+publication. Python installs the target check there; its rejection skips the
+partial-CMT failure path and leaves existing artifacts untouched. JavaScript
+retains the default behavior. The rebase preserves NAT-799's Py.Exn library,
+runtime guards, and golden tests; a positive Py.Exn regression covers both
+source kinds alongside artifact-preservation checks.

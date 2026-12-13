@@ -74,3 +74,7 @@ vendor/melange-compiler-libs/typing/typedecl.mli
 # locations and checks typed/public signatures; imported paths are not repeated.
 # NAT-802 second review: driver location fallback is Python-only; the existing
 # imported driver entry above is retained without adding duplicate paths.
+
+# NAT-802 third review: validate typed structures before CMI/CMT publication.
+vendor/melange-compiler-libs/typing/typemod.ml
+vendor/melange-compiler-libs/typing/typemod.mli

@@ -252,6 +252,9 @@ let after_parsing_impl ppf fname (ast : Parsetree.structure) =
     Env.set_unit_name modulename;
 #endif
     Py_ffi_type_check.install ();
+    Typemod.validate_implementation := (fun structure ->
+      if !Js_config.emit_target = Python then
+        ignore (Raw_target.typed_structure ~check_ffi structure));
     let ({ Typedtree.structure = typedtree; coercion; _ } as implementation) =
 #if OCAML_VERSION >= (5,2,0)
       Typemod.type_implementation unit_info env ast
@@ -275,7 +278,8 @@ let after_parsing_impl ppf fname (ast : Parsetree.structure) =
         Py_js_ffi_shim.preserve_stdlib_primitives typedtree)
       else typedtree
     in
-    let typedtree = Raw_target.typed_structure ~check_ffi typedtree in
+    let typedtree = if !Js_config.emit_target = Python then typedtree
+      else Raw_target.typed_structure ~check_ffi typedtree in
     let typedtree_coercion = (typedtree, coercion) in
     print_if ppf Clflags.dump_typedtree Printtyped.implementation_with_coercion
       implementation;
