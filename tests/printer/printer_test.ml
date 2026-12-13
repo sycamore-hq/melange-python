@@ -692,6 +692,17 @@ let () =
       let path = Filename.concat dir "imports.py" in
       write_file path (Py_dump.render dotted_program);
       check_python "dotted import package identity" path true);
+  execution "debug binding collision"
+    (Py_pass_scope.apply
+       [ Assign ("__debug__", Int 17);
+         Assign ("__debug___", Int 23);
+         assert_equal (n "__debug__") (Int 17);
+         assert_equal (n "__debug___") (Int 23);
+         ImportFrom {module_ = "types"; names = [("SimpleNamespace", None)]};
+         Assign ("debug_object", Call (n "SimpleNamespace", []));
+         Set (TargetAttr (n "debug_object", "__debug__"), Int 29);
+         AugAssign (TargetAttr (n "debug_object", "__debug__"), Add, Int 1);
+         assert_equal (Attr (n "debug_object", "__debug__")) (Int 30) ]);
   execution "keyword collision across nested bindings"
     (Py_pass_scope.apply
        [

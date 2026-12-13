@@ -104,17 +104,7 @@ let unsupported lam = unsupported_at (find_loc lam) (construct_name lam)
 let unsupported_prim ~loc primitive =
   unsupported_at loc (primitive_name primitive)
 
-let py_ident id =
-  let raw = Ident.name id ^ "_" ^ string_of_int (Ident.stamp id) in
-  let buf = Buffer.create (String.length raw) in
-  String.iter raw ~f:(fun c ->
-      match c with
-      | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' -> Buffer.add_char buf c
-      | _ -> Buffer.add_char buf '_');
-  match Buffer.contents buf with
-  | "" -> "mel_id"
-  | s when s.[0] >= '0' && s.[0] <= '9' -> "_" ^ s
-  | s -> s
+let py_ident = Py_ident.local
 
 (* Only expressions known to have no effects may be discarded or put in an
    IfExp. Keep the default conservative as new IR expressions are added. *)
@@ -127,13 +117,14 @@ let effect_of expr = if pure expr then [] else [ Py.Expr expr ]
 
 type continuation = Return | Assign of string | Declare of string | Discard
 
-type context = { mutable next_temp : int }
+type context = { mutable next_temp : int; names : Py_ident.t }
 
-let create_context () = { next_temp = 0 }
+let create_context ?(exports = []) () =
+  { next_temp = 0; names = Py_ident.create ~exports }
 
-(* [py_ident] always ends in a decimal identifier stamp. A trailing underscore
-   keeps generated temporaries disjoint from every source identifier, including
-   user names such as [_mel_tmp], without relying on a reserved-name scan. *)
+let binding_name ctx id = Py_ident.name ctx.names id
+
+(* Compiler temporaries are disjoint from source exports and locals. *)
 let fresh_temp ctx =
   let name = "_mel_tmp_" ^ string_of_int ctx.next_temp ^ "_" in
   ctx.next_temp <- ctx.next_temp + 1;
@@ -168,7 +159,7 @@ let rec lower ctx k lam =
   match lam with
   | Lam.Llet (_, id, rhs, body) | Lam.Lmutlet (id, rhs, body) ->
       let binding =
-        if Lam_hit.hit_variable id body then Declare (py_ident id) else Discard
+        if Lam_hit.hit_variable id body then Declare (binding_name ctx id) else Discard
       in
       let pre = lower ctx binding rhs in
       pre @ lower ctx k body
@@ -187,12 +178,12 @@ let rec lower ctx k lam =
 
 and lower_expr ctx lam =
   match lam with
-  | Lam.Lvar id | Lam.Lmutvar id -> ([], Py.Name (py_ident id))
+  | Lam.Lvar id | Lam.Lmutvar id -> ([], Py.Name (binding_name ctx id))
   | Lam.Lglobal_module _ -> ([], Py.Unit)
   | Lam.Lconst constant -> ([], const constant)
   | Lam.Llet (_, id, rhs, body) | Lam.Lmutlet (id, rhs, body) ->
       let binding =
-        if Lam_hit.hit_variable id body then Declare (py_ident id) else Discard
+        if Lam_hit.hit_variable id body then Declare (binding_name ctx id) else Discard
       in
       let pre = lower ctx binding rhs in
       let post, expr = lower_expr ctx body in
@@ -213,7 +204,7 @@ and lower_expr ctx lam =
                     then_stmts @ continue (Assign tmp) body,
                     else_stmts @ continue (Assign tmp) orelse) ],
           Py.Name tmp )
-  | Lam.Lassign (id, rhs) -> (lower ctx (Assign (py_ident id)) rhs, Py.Unit)
+  | Lam.Lassign (id, rhs) -> (lower ctx (Assign (binding_name ctx id)) rhs, Py.Unit)
   | Lam.Lifused (_, body) -> lower_expr ctx body
   | Lam.Lprim { primitive; args; loc } -> lower_prim ctx ~loc primitive args
   | Lam.Lapply _ | Lam.Lfunction _ | Lam.Lletrec _ | Lam.Lswitch _
@@ -255,7 +246,7 @@ and lower_prim ctx ~loc primitive args =
 
 let lower_group ctx = function
   | Lam_group.Nop lam -> lower ctx Discard lam
-  | Lam_group.Single (_, id, rhs) -> lower ctx (Declare (py_ident id)) rhs
+  | Lam_group.Single (_, id, rhs) -> lower ctx (Declare (binding_name ctx id)) rhs
   | Lam_group.Recursive _ -> unsupported_at Location.none "Lletrec"
 
 let dump_groups groups =
@@ -265,9 +256,9 @@ let dump_groups groups =
           Format.eprintf "%a@." Lam_group.pp_group group)
   | _ -> ()
 
-let emit ~output_prefix groups =
+let emit ~output_prefix ~exports groups =
   dump_groups groups;
-  let ctx = create_context () in
+  let ctx = create_context ~exports () in
   let program = List.concat (List.map groups ~f:(lower_group ctx)) in
   let program = Py_pass_scope.apply program in
   let program = Py_pass_tco.apply program in

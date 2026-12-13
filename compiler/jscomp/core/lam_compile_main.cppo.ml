@@ -1,4 +1,5 @@
 (* Copyright (C) 2015-2016 Bloomberg Finance L.P.
+ * Copyright (C) 2026 Nathan Sculli
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
@@ -224,7 +225,7 @@ let compile ~package_info (output_prefix: string) (lam: Lambda.lambda) =
   in
 #endif
   if !Js_config.emit_target = Python then (
-    Lam_compile_python.emit ~output_prefix groups;
+    Lam_compile_python.emit ~output_prefix ~exports:meta.exports groups;
     ({
        program = { block = []; exports = []; export_set = Ident.Set.empty };
        modules = [];

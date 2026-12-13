@@ -3,5 +3,13 @@
 (copy_files ../../tests/lowering/lowering_test.ml)
 (executable
  (name lowering_test)
+ (modules lowering_test)
+ (libraries melangelib)
+ (flags :standard -open Melange_compiler_libs))
+
+(copy_files ../../tests/lowering/ident_test.ml)
+(test
+ (name ident_test)
+ (modules ident_test)
  (libraries melangelib)
  (flags :standard -open Melange_compiler_libs))
