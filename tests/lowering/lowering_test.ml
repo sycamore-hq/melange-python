@@ -440,3 +440,71 @@ let () =
   execute (prim (Pintcomp Ceq) [tag "Tag";str "Tag"])
     "assert result is False\n";
   print_endline "Constant polyvariant physical equality lowering passed"
+
+(* Blocks are probed directly because optimization can erase their primitives. *)
+let () =
+  let make info args = prim (Pmakeblock (7, info, Asttypes.Mutable)) args in
+  execute (make Lam.Tag_info.Blk_tuple [int 1]) "assert result == (1,)\n";
+  execute (make (Blk_record [|"class";"0";"from"|]) [int 1;int 2;int 3])
+    "assert list(result) == ['class', '0', 'from']\nassert result.ocaml_tag == 7\nassert result.ocaml_fields == ('class', '0', 'from')\nassert result.ocaml_kind == 'fields'\n";
+  let constant = Lam.Constant.Const_block (4, Blk_record [|"from"|],
+      [Lam.Constant.Const_block (0, Blk_tuple, [Lam.Constant.Const_int {i=3l;comment=None}])]) in
+  execute (Lam.const constant)
+    "assert result['from'] == (3,)\nassert result.ocaml_tag == 4\n";
+  let r = Ident.create_local "r" in
+  let record = make (Blk_record [|"z";"a"|]) [int 10;int 20] in
+  let with_record body = Lam.let_ Lam_compat.Strict r record body in
+  List.iter (fun info ->
+    execute (with_record (prim (Pfield (1, info)) [Lam.var r]))
+      "assert result == 20\n")
+    [Lam_compat.Field_dbg_info.Fld_record {name="a";mutable_flag=Asttypes.Mutable};
+     Fld_na ""];
+  execute (prim (Pfield (1,Fld_tuple)) [make Blk_tuple [int 10;int 20]])
+    "assert result == 20\n";
+  List.iter (fun info ->
+    execute (with_record (seq (prim (Psetfield (1,info)) [Lam.var r;int 30])
+      (Lam.var r))) "assert result['a'] == 30\n";
+    execute (with_record (prim (Psetfield (1,info)) [Lam.var r;int 30]))
+      "assert result is None\n";
+    let mutation = prim (Psetfield (1,info))
+      [seq (say "object") (Lam.var r);seq (say "value") (int 30)] in
+    run_python (Py_pass_scope.apply (lower C.Discard (with_record mutation)))
+      "" "object\nvalue\n")
+    [Lam_compat.Set_field_dbg_info.Fld_record_set "a";Fld_set_na];
+  execute (with_record (prim (Pduprecord Record_regular) [Lam.var r]))
+    "assert result.ocaml_tag == 7\nassert result.ocaml_fields == ('z', 'a')\nassert result == {'z': 10, 'a': 20}\n";
+  let ref_ = make (Blk_record [|"contents"|]) [int 2147483647] in
+  List.iter (fun (offset,expected) ->
+    execute (Lam.let_ Lam_compat.Strict r ref_
+      (seq (prim (Poffsetref offset) [Lam.var r]) (Lam.var r)))
+      ("assert result['contents'] == " ^ expected ^ "\n");
+    execute (Lam.let_ Lam_compat.Strict r ref_
+      (prim (Poffsetref offset) [Lam.var r])) "assert result is None\n")
+    [1,"-2147483648";-2,"2147483645"];
+  List.iter (fun tag ->
+    let rejects f = try ignore (f ()); false with Location.Error _ -> true in
+    check "unsupported block fails closed"
+      (rejects (fun () -> value (make tag [])));
+    check "unsupported constant block fails closed"
+      (rejects (fun () -> value (Lam.const (Lam.Constant.Const_block (0,tag,[]))))))
+    [Blk_array;Blk_poly_var;Blk_module [];Blk_module_export;Blk_na "";
+     Blk_class;Blk_extension {exn=false};Blk_record_ext {fields=[||];exn=false};
+     Blk_constructor {name="C";num_nonconst=1;attributes=[]};
+     Blk_record_inlined {name="C";num_nonconst=1;fields=[||];attributes=[]}];
+  let caml_block = Ident.create_local "caml_block"
+  and caml_ref = Ident.create_local "caml_ref" in
+  let context = C.create_context ~exports:[caml_block;caml_ref] () in
+  let program = C.lower context (C.Declare (C.binding_name context caml_block))
+      record @ C.lower context (C.Declare (C.binding_name context caml_ref)) ref_ in
+  run_python (Py_pass_scope.apply program)
+    "assert caml_block_['a'] == 20\nassert caml_ref_['contents'] == 2147483647\n" "";
+  print_endline "Tuple, record, descriptor, copy, offset and rejection lowering passed"
+
+let () =
+  let r = Ident.create_local "boundary" in
+  let cell = prim (Pmakeblock (0,Blk_record [|"contents"|],Asttypes.Mutable))
+      [int (-2147483648)] in
+  execute (Lam.let_ Lam_compat.Strict r cell
+    (seq (prim (Poffsetref (-1)) [Lam.var r]) (Lam.var r)))
+    "assert result['contents'] == 2147483647\n";
+  print_endline "Reference decrement boundary wraparound passed"

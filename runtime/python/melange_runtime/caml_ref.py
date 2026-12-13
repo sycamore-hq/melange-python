@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: MIT
-"""Reference cells, with the block descriptor required by ADR 0002."""
+"""Reference cells share the block descriptor required by ADR 0002."""
+
+from .caml_block import Block as _Block
 
 
-class Block(dict):
-    __slots__ = ("ocaml_tag", "ocaml_fields", "ocaml_kind")
+class Block(_Block):
+    """Compatibility constructor for the original reference-cell helper."""
+    __slots__ = ()
 
     def __init__(self, value):
-        super().__init__(contents=value)
-        self.ocaml_tag = 0
-        self.ocaml_fields = ("contents",)
-        self.ocaml_kind = "fields"
+        super().__init__({"contents": value}, tag=0, fields=("contents",))
 
 
 def make(value):

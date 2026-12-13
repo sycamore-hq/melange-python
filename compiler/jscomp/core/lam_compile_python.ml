@@ -153,7 +153,31 @@ let continue k expr =
   | Assign name | Declare name -> [ Py.Assign (name, expr) ]
   | Discard -> effect_of expr
 
-let const = function
+let block ~loc tag info values =
+  match info with
+  | Lam.Tag_info.Blk_tuple -> Py.Tuple values
+  | Lam.Tag_info.Blk_record fields ->
+      if Array.length fields <> List.length values then
+        unsupported_at loc "Blk_record field count mismatch";
+      Py.Runtime ("caml_block.make",
+        [Py.Int tag; Py.Tuple (List.map (Array.to_list fields) ~f:(fun s -> Py.Str s));
+         Py.Tuple values])
+  | other ->
+      let name, issue = match other with
+        | Blk_constructor _ -> "Blk_constructor", "NAT-774"
+        | Blk_record_inlined _ -> "Blk_record_inlined", "NAT-774"
+        | Blk_extension _ -> "Blk_extension", "NAT-774"
+        | Blk_record_ext _ -> "Blk_record_ext", "NAT-774"
+        | Blk_poly_var -> "Blk_poly_var", "NAT-776"
+        | Blk_array -> "Blk_array", "NAT-777"
+        | Blk_module _ -> "Blk_module", "M3"
+        | Blk_module_export -> "Blk_module_export", "M3"
+        | Blk_class -> "Blk_class", "M3"
+        | Blk_na _ -> "Blk_na", "M3"
+        | Blk_tuple | Blk_record _ -> assert false in
+      unsupported_at loc (name ^ " (reserved for " ^ issue ^ ")")
+
+let rec const = function
   | Lam.Constant.Const_string { s; _ } -> Py.Str s
   | Lam.Constant.Const_pointer name ->
       Py.Runtime ("caml_polyvar.poly_tag", [Py.Str name])
@@ -163,10 +187,11 @@ let const = function
   | Lam.Constant.Const_int64 i -> Py.Num (Int64.to_string i)
   | Lam.Constant.Const_js_true -> Py.Bool true
   | Lam.Constant.Const_js_false -> Py.Bool false
+  | Lam.Constant.Const_block (tag, info, values) ->
+      block ~loc:Location.none tag info (List.map values ~f:const)
   | Lam.Constant.Const_js_null
   | Lam.Constant.Const_js_undefined _
   | Lam.Constant.Const_module_alias
-  | Lam.Constant.Const_block _
   | Lam.Constant.Const_float_array _
   | Lam.Constant.Const_some _ ->
       Py.Unit
@@ -385,26 +410,43 @@ and lower_prim ctx ~loc primitive args =
           | fn :: args -> (pre, curry_call fn args)
           | [] -> assert false)
       | [] -> unsupported_prim ~loc primitive)
-  | Lam_primitive.Pmakeblock (_, Lam.Tag_info.Blk_record fields, Asttypes.Mutable)
-    when Array.to_list fields = ["contents"] ->
+  | Lam_primitive.Pmakeblock (tag, info, _) ->
+      let pre, values = lower_args ctx args in
+      (pre, block ~loc tag info values)
+  | Lam_primitive.Pfield (i, info) ->
       (match args with
-      | [_] -> let pre, args = lower_args ctx args in
-          (pre, Py.Runtime ("caml_ref.make", args))
+      | [arg] ->
+          let pre, obj = lower_expr ctx arg in
+          let expr = match info with
+            | Lam_compat.Field_dbg_info.Fld_tuple -> Py.Subscript (obj, Py.Int i)
+            | Fld_record {name; _} -> Py.Subscript (obj, Py.Str name)
+            | Fld_na _ -> Py.Runtime ("caml_block.field", [obj; Py.Int i])
+            | _ -> unsupported_prim ~loc primitive in
+          (pre, expr)
       | _ -> unsupported_prim ~loc primitive)
-  | Lam_primitive.Pfield (0, Lam_compat.Field_dbg_info.Fld_record {name = "contents"; _}) ->
+  | Lam_primitive.Psetfield (i, info) ->
+      let key = match info with
+        | Lam_compat.Set_field_dbg_info.Fld_record_set name -> Some name
+        | Fld_set_na -> None
+        | _ -> unsupported_prim ~loc primitive in
       (match args with
-      | [arg] -> let pre, arg = lower_expr ctx arg in
-          (pre, Py.Subscript (arg, Py.Str "contents"))
-      | _ -> unsupported_prim ~loc primitive)
-  | Lam_primitive.Psetfield (0, Lam_compat.Set_field_dbg_info.Fld_record_set "contents") ->
-      (match args with
-      | [_; _] -> let pre, args = lower_args ctx args in
-          (match args with
-          | [cell; value] ->
-              let saved = fresh_temp ctx in
-              (pre @ [Py.Assign (saved, cell);
-                Py.Set (Py.TargetSubscript (Py.Name saved, Py.Str "contents"), value)], Py.Unit)
+      | [_; _] ->
+          let pre, values = lower_args ctx args in
+          (match values with
+          | [obj; value] ->
+              (* A call evaluates the object before the value, unlike Python's
+                 subscription assignment, whose RHS executes first. *)
+              let key = match key with Some name -> Py.Str name | None -> Py.Int i in
+              let fn = match info with
+                | Fld_record_set _ -> "caml_block.set_named"
+                | _ -> "caml_block.set_field" in
+              (pre @ [Py.Expr (Py.Runtime (fn, [obj; key; value]))], Py.Unit)
           | _ -> assert false)
+      | _ -> unsupported_prim ~loc primitive)
+  | Lam_primitive.Pduprecord Lam_primitive.Record_representation.Record_regular ->
+      (match args with
+      | [arg] -> let pre, obj = lower_expr ctx arg in
+          (pre, Py.Runtime ("caml_block.duplicate", [obj]))
       | _ -> unsupported_prim ~loc primitive)
   | Lam_primitive.Poffsetref n ->
       (match args with
