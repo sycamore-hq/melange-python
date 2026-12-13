@@ -78,47 +78,99 @@ def _spec_key(module, spec):
     # agree. Compare their normalized module paths without resolving any alias.
     names, exports, fields, aliases, children = spec(module)
     return (tuple(sorted(names.items())), tuple(exports), tuple(sorted(fields.items())),
-            tuple(sorted((name, eager, path) for name, (_, eager, path) in aliases.items())),
+            tuple(sorted((name, path) for name, (_, _, path) in aliases.items())),
             tuple(sorted((name, _spec_key(module, child)) for name, child in children.items())))
 
 
-def _complete(module, spec, pending, memo):
+def _extent(key):
+    _, exports, _, _, children = key
+    return len(exports) + sum(_extent(child) for _, child in children)
+
+
+def _plan(module, spec, plans):
+    key = _spec_key(module, spec)
+    previous = plans.get(id(module))
+    if previous is None or _extent(key) > _extent(previous[1]):
+        plans[id(module)] = (module, key)
+    _, _, fields, _, children = spec(module)
+    old_names = module.__melange_export_names
+    namespace = vars(module)
+    for name, child in children.items():
+        attribute = old_names.get(fields[name])
+        if attribute in namespace:
+            _plan(namespace[attribute], child, plans)
+
+
+def _additive(module, spec, plans):
+    if isinstance(module, ModuleType) and module.__name__ == 'melange_runtime.shim.Stdlib':
+        return True
+    key = _spec_key(module, spec)
+    namespace = vars(module)
+    if not isinstance(module, _Module):
+        return _same_signature(module, spec)
+    if '_mel_published_spec' in namespace:
+        return namespace['_mel_published_spec'] == key
+    # Consider every export before publishing anything. A narrow view processed
+    # first must not seal a raw object whose full signature still has aliases.
+    if plans.get(id(module), (None, None))[1] != key:
+        return False
+    _, _, fields, aliases, children = spec(module)
+    existing = {name for name in namespace
+                if not name.startswith('_mel_')
+                and name not in ('__melange_export_names', '__all__')}
+    old_names = module.__melange_export_names
+    if not existing.issubset(fields) or existing.intersection(aliases):
+        return False
+    if any(old_names.get(raw) != name or name not in namespace
+           for name, raw in fields.items()):
+        return False
+    return all(_additive(namespace[name], child, plans)
+               for name, child in children.items())
+
+
+def _complete(module, spec, pending, memo, plans):
     # The temporary prelude implements a supported subset of the real Stdlib
     # signature. Keep that deliberate lookup boundary until M5 replaces it.
     if isinstance(module, ModuleType) and module.__name__ == 'melange_runtime.shim.Stdlib':
         return module
-    key = (id(module), _spec_key(module, spec))
+    signature = _spec_key(module, spec)
+    key = (id(module), signature)
     if key in memo:
         return memo[key][1]
-    # An already published exact-signature module needs no completion. This
-    # preserves canonical identity through pass-through module expressions.
-    if _same_signature(module, spec):
+    published = vars(module).get('_mel_published_spec')
+    if ((isinstance(module, _Module) and published == signature)
+            or (not isinstance(module, _Module) and _same_signature(module, spec))):
         memo[key] = (module, module)
         return module
-    # A constrained signature is a view, never permission to modify the source
-    # module. Bind resolver closures to the new view before completing children.
-    view = _Module()
-    # Keep the raw object alive with its view for this pass, preventing id reuse.
-    memo[key] = (module, view)
+    # Enrich local raw objects only when every existing field survives unchanged.
+    # Captured first-class values then retain their identity. Constraints on a
+    # sealed object, and any narrowing/renaming, always receive a fresh view.
+    view = module if _additive(module, spec, plans) else _Module()
+    memo[key] = (module, view)  # Strong source reference prevents id reuse.
     names, exports, runtime_fields, aliases, children = spec(view)
     old_names = module.__melange_export_names
-    view.__dict__.update({name: getattr(module, old_names[raw])
-                          for name, raw in runtime_fields.items()})
+    values = {name: getattr(module, old_names[raw])
+              for name, raw in runtime_fields.items()}
+    view.__dict__.update(values)
     view.__melange_export_names = names
     view.__all__ = exports
+    view._mel_published_spec = signature
     _install(view.__dict__, aliases, pending)
     for name, child in children.items():
-        setattr(view, name, _complete(getattr(view, name), child, pending, memo))
+        setattr(view, name, _complete(getattr(view, name), child, pending, memo, plans))
     return view
 
 
 def complete_unit(namespace, aliases, children):
     pending = []
     memo = {}
+    plans = {}
+    for name, child in children.items():
+        _plan(namespace[name], child, plans)
     namespace['__getattr__'] = lambda name: _resolve(namespace, name)
     _install(namespace, aliases, pending)
     for name, child in children.items():
-        namespace[name] = _complete(namespace[name], child, pending, memo)
+        namespace[name] = _complete(namespace[name], child, pending, memo, plans)
     for target, name in pending:
         if name not in target:
             _resolve(target, name)

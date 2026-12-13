@@ -396,3 +396,17 @@ case('same_unit_nested_identity', {
 assert Local.R is Local.Orig is Local.Same
 assert Local.R.Own.x == Local.R.M.x == 42
 """)
+
+for interface in (False, True):
+    case('packed_identity' + ('_narrow_first' if interface else ''), {
+        'b': 'let x = 42\n',
+        'local': 'module Orig = struct module M = B let x = 1 end\nmodule Id (X : module type of Orig) = X\nmodule R = Id (Orig)\nmodule Same = Orig\nmodule type S = module type of Orig\nlet packed = (module R : S)\nmodule Narrow : sig val x : int end = Orig\n',
+        'consumer': 'let same = Local.packed == (module Local.Orig : Local.S)\nlet () = print_endline (string_of_bool same)\n',
+        'a': 'let () = assert Consumer.same\n',
+    }, """import Local
+assert Local.packed is Local.Orig is Local.R is Local.Same
+assert Local.packed.M.x == 42
+assert Local.Narrow is not Local.Orig
+assert Local.Narrow.__all__ == ['x'] and Local.Narrow.x == 1
+assert not hasattr(Local.Narrow, 'M')
+""", interfaces={'local': 'module Narrow : sig val x : int end\nmodule Orig : sig module M = B val x : int end\nmodule R : module type of Orig\nmodule Same = Orig\nmodule type S = module type of Orig\nval packed : (module S)\n'} if interface else None)

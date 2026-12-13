@@ -181,3 +181,11 @@ public signature, including alias target paths and nested signatures. The memo
 retains each raw object until completion finishes, so its identity cannot be
 reused during the pass. Same-unit pass-through exports share one completed view;
 a different constraint still gets an isolated view without modifying the source.
+
+Publication enriches an unsealed local module in place only for an additive
+completion that keeps every existing field and child identity. It seals the
+result with its normalized signature, preserving first-class values captured
+before publication. Completion plans all public views first, so an earlier
+narrow export cannot claim the shared raw object. Narrowing, renaming, and
+constraints on sealed modules use isolated views; exact sealed signatures reuse
+the published object.
