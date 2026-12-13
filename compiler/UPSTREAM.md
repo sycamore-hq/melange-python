@@ -477,3 +477,13 @@ from NAT-796 are retained for both AST kinds, with the interface output channel
 also closed explicitly. Python-attribute preflight shares NAT-796's Before
 instrumentation and signature lint hooks; generated JS-only handlers also use
 the common resolver. NAT-796 raw tagging and raw target validation are preserved.
+
+NAT-795 receiver-alias correction removes syntactic operand-count checks from
+`ppx/py_attributes.ml`. Receiver shapes remain tagged in the provisional PPX
+payload; the typed finalizer checks missing operands, unit receivers, and setter
+operand/result requirements after expanding aliases. Whole send/get/set aliases
+and setter-tail aliases therefore reach type resolution. Published-CMI probes
+compare them byte-for-byte with canonical declarations in implementations and
+interfaces, including mel.send. A getter's one-operand shape also remains stable
+for an explicit callable result versus an aliased callable result. Invalid
+missing-operand declarations and invalid setter results remain source errors.

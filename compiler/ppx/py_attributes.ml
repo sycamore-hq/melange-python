@@ -128,12 +128,9 @@ let parse ~loc typ attrs ~pval_name ~prim_name =
   | None -> ()
   | Some op ->
       if Option.is_some !module_name then fail op "cannot be combined with py.module";
-      (match args with
-      | [] -> fail op "expected a receiver argument"
-      | _ -> ());
-      if op = "py.get" && List.length args <> 1 then fail op "expected exactly one receiver argument";
-      if op = "py.set" && List.length args <> 2
-      then fail op "expected receiver and value arguments with a unit result");
+      (* Operand counts and result types require resolved aliases. The typed
+         finalizer validates them before publishing any primitive metadata. *)
+      ());
   let specs = List.mapi args ~f:(fun i (label, ty) ->
     let arg_label = match label with
       | Nolabel -> A.Arg_label.Arg_empty

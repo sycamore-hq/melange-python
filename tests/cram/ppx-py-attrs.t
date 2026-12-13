@@ -134,11 +134,11 @@ Malformed arguments retain Python attribute names in located errors.
   1 | external f : unit -> int = "f" [@@py.get]
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Error: py.get: unit receiver is not supported
-  $ reject 'external f : int -> int -> int = "f" [@@py.get]'
-  File "bad.ml", line 1, characters 0-47:
-  1 | external f : int -> int -> int = "f" [@@py.get]
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Error: py.get: expected exactly one receiver argument
+  $ reject 'external f : int = "f" [@@py.get]'
+  File "bad.ml", line 1, characters 0-33:
+  1 | external f : int = "f" [@@py.get]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Error: py.get: expected a receiver argument
   $ reject 'external f : int -> int -> int = "f" [@@py.set]'
   File "bad.ml", line 1, characters 0-47:
   1 | external f : int -> int -> int = "f" [@@py.set]
@@ -514,3 +514,116 @@ types in implementations and interfaces, including labelled/optional unit.
   $ payload get_callable 'type fn = int -> int external f : int -> fn = "f" [@@py.get]'
   published FFI payloads match
   arity=1 params=[value] result=identity operation=get
+
+Receiver-operation operand counts resolve aliases before CMI publication.
+Each payload helper compares an implementation CMI with its interface CMI.
+
+  $ payload direct_send 'external f : int -> int -> int = "f" [@@py.send]'
+  published FFI payloads match
+  arity=2 params=[value,value] result=identity operation=send
+  $ payload alias_send 'type fn = int -> int -> int external f : fn = "f" [@@py.send]'
+  published FFI payloads match
+  arity=2 params=[value,value] result=identity operation=send
+  $ "$PROBE" --compare direct_send.cmi alias_send.cmi
+  published FFI payloads match
+  $ payload direct_get 'external f : int -> int = "f" [@@py.get]'
+  published FFI payloads match
+  arity=1 params=[value] result=identity operation=get
+  $ payload alias_get 'type fn = int -> int external f : fn = "f" [@@py.get]'
+  published FFI payloads match
+  arity=1 params=[value] result=identity operation=get
+  $ "$PROBE" --compare direct_get.cmi alias_get.cmi
+  published FFI payloads match
+  $ payload direct_set 'external f : int -> int -> unit = "f" [@@py.set]'
+  published FFI payloads match
+  arity=2 params=[value,value] result=unit operation=set
+  $ payload alias_set_tail 'type fn = int -> unit external f : int -> fn = "f" [@@py.set]'
+  published FFI payloads match
+  arity=2 params=[value,value] result=unit operation=set
+  $ payload alias_set_whole 'type fn = int -> int -> unit external f : fn = "f" [@@py.set]'
+  published FFI payloads match
+  arity=2 params=[value,value] result=unit operation=set
+  $ "$PROBE" --compare direct_set.cmi alias_set_tail.cmi
+  published FFI payloads match
+  $ "$PROBE" --compare direct_set.cmi alias_set_whole.cmi
+  published FFI payloads match
+  $ payload direct_melsend 'external f : int -> int -> int = "f" [@@mel.send]'
+  published FFI payloads match
+  arity=2 params=[value,value] result=identity operation=send
+  $ payload alias_melsend 'type fn = int -> int -> int external f : fn = "f" [@@mel.send]'
+  published FFI payloads match
+  arity=2 params=[value,value] result=identity operation=send
+  $ "$PROBE" --compare direct_melsend.cmi alias_melsend.cmi
+  published FFI payloads match
+
+A callable-valued getter has one receiver with either an explicit function
+result or an alias, so both must publish the same one-operand specification.
+
+  $ payload get_callable_explicit 'external f : int -> (int -> int) = "f" [@@py.get]'
+  published FFI payloads match
+  arity=1 params=[value] result=identity operation=get
+  $ "$PROBE" --compare get_callable.cmi get_callable_explicit.cmi
+  published FFI payloads match
+
+Genuinely missing operands and invalid setter results still fail in both kinds.
+
+  $ check_types 'external bad : int = "h" [@@py.send]'
+  File "resolved.ml", line 1, characters 0-36:
+  1 | external bad : int = "h" [@@py.send]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Error: py.send: expected a receiver argument
+  File "resolved.mli", line 1, characters 0-36:
+  1 | external bad : int = "h" [@@py.send]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Error: py.send: expected a receiver argument
+  [2]
+  $ check_types 'external bad : int = "h" [@@mel.send]'
+  File "resolved.ml", line 1, characters 0-37:
+  1 | external bad : int = "h" [@@mel.send]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Error: py.send: expected a receiver argument
+  File "resolved.mli", line 1, characters 0-37:
+  1 | external bad : int = "h" [@@mel.send]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Error: py.send: expected a receiver argument
+  [2]
+  $ check_types 'external bad : int = "h" [@@py.get]'
+  File "resolved.ml", line 1, characters 0-35:
+  1 | external bad : int = "h" [@@py.get]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Error: py.get: expected a receiver argument
+  File "resolved.mli", line 1, characters 0-35:
+  1 | external bad : int = "h" [@@py.get]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Error: py.get: expected a receiver argument
+  [2]
+  $ check_types 'external bad : int = "h" [@@py.set]'
+  File "resolved.ml", line 1, characters 0-35:
+  1 | external bad : int = "h" [@@py.set]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Error: py.set: expected a receiver argument
+  File "resolved.mli", line 1, characters 0-35:
+  1 | external bad : int = "h" [@@py.set]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Error: py.set: expected a receiver argument
+  [2]
+  $ check_types 'external bad : int -> unit = "h" [@@py.set]'
+  File "resolved.ml", line 1, characters 0-43:
+  1 | external bad : int -> unit = "h" [@@py.set]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Error: py.set: expected receiver and value arguments with a unit result
+  File "resolved.mli", line 1, characters 0-43:
+  1 | external bad : int -> unit = "h" [@@py.set]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Error: py.set: expected receiver and value arguments with a unit result
+  [2]
+  $ check_types 'type fn = int -> unit external bad : int -> int -> fn = "h" [@@py.set]'
+  File "resolved.ml", line 1, characters 22-70:
+  1 | type fn = int -> unit external bad : int -> int -> fn = "h" [@@py.set]
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Error: py.set: expected receiver and value arguments with a unit result
+  File "resolved.mli", line 1, characters 22-70:
+  1 | type fn = int -> unit external bad : int -> int -> fn = "h" [@@py.set]
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Error: py.set: expected receiver and value arguments with a unit result
+  [2]
