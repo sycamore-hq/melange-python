@@ -203,17 +203,19 @@ let module_imports ctx =
     not (valid_module_identifier name) || Py_ident.is_hard_keyword name in
   let imports = List.map (List.sort ~cmp:(fun (a, _) (b, _) -> String.compare a b) ctx.modules)
     ~f:(fun (name, alias) ->
+      let sibling = Py.Call (Py.Name "_mel_import_module",
+        [Py.Str ("." ^ name); Py.Name "__package__"]) in
       if not (needs_importlib name) then
         let names = [(name, if name = alias then None else Some alias)] in
         Py.If (Py.Name "__package__",
-          [Py.ImportFrom {module_ = "."; names}], [Py.Import names])
+          [Py.Assign (alias, sibling)], [Py.Import names])
       else Py.Assign (alias, Py.IfExp {
         test = Py.Name "__package__";
-        body = Py.Call (Py.Name "_mel_import_module",
-          [Py.Str ("." ^ name); Py.Name "__package__"]);
+        body = sibling;
         orelse = Py.Call (Py.Name "_mel_import_module", [Py.Str name])})) in
-  if List.exists ctx.modules ~f:(fun (name, _) -> needs_importlib name)
-  then Py.ImportFrom {module_ = "importlib";
+  (* Always load packaged units by qualified identity: a package initializer
+     may already define an attribute with the sibling's name. *)
+  if ctx.modules <> [] then Py.ImportFrom {module_ = "importlib";
     names = [("import_module", Some "_mel_import_module")]} :: imports
   else imports
 

@@ -42,6 +42,20 @@ assert subprocess.check_output([sys.executable, '-c', probe],
                                cwd=package_parent, env=package_env) == output
 assert subprocess.check_output([sys.executable, '-m', 'pkg.A'],
                                cwd=package_parent, env=package_env) == output
+# Preserve custom initialization, but load the sibling module rather than its
+# namesake package attribute. Each fresh interpreter must initialize B once.
+marker = package_parent / 'pkg/__init__.py'
+marker.write_text('B = None\n')
+run(sys.executable, '../../../scripts/init-python-package.py', str(marker.parent))
+assert marker.read_text() == 'B = None\n'
+probe = ('import sys; import pkg.A; '
+         'assert pkg.A.B is sys.modules["pkg.B"]; '
+         'import pkg.B; assert pkg.A.B is pkg.B; '
+         'assert "B" not in sys.modules')
+assert subprocess.check_output([sys.executable, '-c', probe],
+                               cwd=package_parent, env=package_env) == output
+assert subprocess.check_output([sys.executable, '-m', 'pkg.A'],
+                               cwd=package_parent, env=package_env) == output
 # Flat script and module execution continue to resolve top-level siblings.
 assert subprocess.check_output([sys.executable, '-m', 'A']) == output
 
