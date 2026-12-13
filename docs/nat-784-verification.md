@@ -7,10 +7,10 @@ creating that directory. The local virtualenv uses CPython 3.14.8.
 
 | Command | Observed result |
 | --- | --- |
-| `make test` | `dune build @runtest` succeeds, including all 50 M2 golden cases and the package regression; `496 passed in 17.54s` for runtime/script pytest |
+| `make test` | `dune build @runtest` succeeds, including all 50 M2 golden cases and the package regression; `496 passed in 18.32s` for runtime/script pytest |
 | `make crosscheck-native` | `native summary: total=50, passed=47, excluded=3, failed=0, audited=0` |
-| `uv run --no-project --python 3.12 --with pytest python -m pytest -q runtime/python/tests scripts/tests` | `496 passed in 17.36s` |
-| `.venv/bin/pytest -q runtime/python/tests scripts/tests` | `496 passed in 17.86s` |
+| `uv run --no-project --python 3.12 --with pytest python -m pytest -q runtime/python/tests scripts/tests` | `496 passed in 17.67s` |
+| `.venv/bin/pytest -q runtime/python/tests scripts/tests` | `496 passed in 18.24s` |
 | `make test-upstream-smoke` | `js smoke: ok` |
 | `make check-no-js` | `check-upstream: ok (2947 unchanged imported files)` and `check-no-js: ok` |
 | `git diff --check` | No output; exit 0 |
@@ -27,6 +27,8 @@ apostrophe: Python stdout matches native OCaml 5.3.0 byte-for-byte
 alias_initialization: Python stdout matches native OCaml 5.3.0 byte-for-byte
 nested_alias: Python stdout matches native OCaml 5.3.0 byte-for-byte
 nested_collision: Python stdout matches native OCaml 5.3.0 byte-for-byte
+dunder_exports: Python stdout matches native OCaml 5.3.0 byte-for-byte
+OCaml __name__ preserves Python entry-point and imported-module exception behavior
 ```
 
 The shared native crosscheck's three exclusions are the existing intentional
@@ -45,3 +47,15 @@ regressions now pass in the same Dune package rule:
 Every comparison uses raw stdout bytes from generated Python and native OCaml
 5.3.0, with separately compiled `.cmi` files. Module-block runtime tests also
 check that nested module objects keep their identity and values.
+
+The remaining descriptor review finding is fixed in the shared `Py_ident`
+allocator: all sanitized names matching `^__.*__$` are escaped with a `source`
+prefix, with existing deterministic collision resolution. Native comparisons
+cover `B.__dict__`, `B.__class__`, `B.__name__`, `B.__getattr__`, `B.__all__`,
+escaped-name collisions, and `C.M.__dict__`, `C.M.__class__`, `C.M.__name__`,
+`C.M.__repr__` on a SimpleNamespace module block. A separate generated module
+with an OCaml `__name__` binding verifies that execution still uses the entry
+error handler (exit 2) and imports propagate CamlError unchanged.
+
+`dune build @tests/packages/two_modules/runtest --force` also passes and prints
+all native comparison messages above, using the same TMPDIR/opam wrapper.

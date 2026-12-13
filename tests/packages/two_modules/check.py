@@ -119,3 +119,44 @@ regression('nested_collision', {
          'let () = let module N = C.M in print_int N.x_prime; print_newline (); '
          'print_int C.Reordered.y; print_newline (); print_int C.Reordered.x_prime\n',
 }, b'42\n24\n42')
+
+# Data-model descriptors must never intercept exported OCaml bindings, on
+# either compilation-unit objects or materialized SimpleNamespace modules.
+regression('dunder_exports', {
+    'b': 'let __dict__ = 42\nlet __class__ = 43\nlet __name__ = "x"\n'
+         'let __getattr__ = 44\nlet __all__ = 45\nlet __dict___ = 46\n'
+         'let source__dict__ = 47\n',
+    'c': 'module M = struct let __dict__ = 48 let __class__ = 49 '
+         'let __name__ = "nested" let __repr__ = 50 end\n',
+    'a': 'let () = print_int B.__dict__; print_newline (); '
+         'print_int B.__class__; print_newline (); print_endline B.__name__; '
+         'print_int B.__getattr__; print_newline (); '
+         'print_int B.__all__; print_newline (); '
+         'print_int B.__dict___; print_newline (); '
+         'print_int B.source__dict__; print_newline (); '
+         'print_int C.M.__dict__; print_newline (); '
+         'print_int C.M.__class__; print_newline (); '
+         'print_endline C.M.__name__; print_int C.M.__repr__\n',
+}, b'42\n43\nx\n44\n45\n46\n47\n48\n49\nnested\n50')
+
+# Defining an OCaml __name__ must preserve Python's entry-point identity, both
+# when run as __main__ and imported; also exercise the uncaught-error handler.
+Path('main_dunder').mkdir()
+os.chdir('main_dunder')
+Path('entry.ml').write_text('let __name__ = "x"\nlet () = failwith "dunder entry"\n')
+run(compiler, '--target', 'python', '-I', '.', '-o', 'Entry.py', 'entry.ml')
+source = Path('Entry.py').read_text()
+assert 'source__name__ = "x"' in source, source
+probe = ('import runpy\ntry:\n'
+         '    runpy.run_path("Entry.py", run_name="__main__")\n'
+         'except SystemExit as ex:\n    assert ex.code == 2\n'
+         'else:\n    raise AssertionError("entry-point handler did not run")\n')
+result = subprocess.run([sys.executable, '-c', probe], capture_output=True)
+assert result.returncode == 0, result.stderr
+assert b'Fatal error: exception Failure("dunder entry")' in result.stderr, result.stderr
+probe = ('from melange_runtime.caml_exceptions import CamlError\n'
+         'try:\n    import Entry\nexcept CamlError:\n    pass\n'
+         'else:\n    raise AssertionError("import did not propagate CamlError")\n')
+run(sys.executable, '-c', probe)
+os.chdir('..')
+print('OCaml __name__ preserves Python entry-point and imported-module exception behavior')

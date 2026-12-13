@@ -43,3 +43,11 @@ It also compiles and executes apostrophe unit names, alias-only initialization,
 signature-hidden aliases and restricted/reordered module blocks. Every fixture
 compares stdout byte-for-byte with native OCaml 5.3.0 in a separate directory,
 avoiding mixed compiler interface files.
+
+Source exports whose sanitized names start and end with `__` (at least four
+characters) are prefixed with `source` by the shared export allocator. This
+keeps Python module and SimpleNamespace descriptors such as `__dict__` and
+`__class__`, and module metadata such as `__name__`, separate from OCaml values.
+The usual deterministic collision allocation also protects a literal source
+binding such as `source__dict__`. Direct unit attributes, module-block fields
+and nested export maps all use this same allocation.

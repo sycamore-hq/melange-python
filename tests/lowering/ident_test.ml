@@ -8,7 +8,7 @@ let check label ok = if not ok then failwith label
 let id = Ident.create_local
 let () =
   List.iter (fun raw -> check ("reserved " ^ raw) (I.is_reserved raw))
-    ["__name__"; "__debug__"; "False"; "None"; "True"; "and"; "as"; "assert"; "async"; "await";
+    ["__dict__"; "__class__"; "__repr__"; "__all__"; "__future_descriptor__"; "____"; "__name__"; "__debug__"; "False"; "None"; "True"; "and"; "as"; "assert"; "async"; "await";
      "break"; "class"; "continue"; "def"; "del"; "elif"; "else"; "except";
      "finally"; "for"; "from"; "global"; "if"; "import"; "in"; "is";
      "lambda"; "nonlocal"; "not"; "or"; "pass"; "raise"; "return"; "try";
@@ -22,10 +22,10 @@ let () =
   List.iter (fun (raw, expected) ->
     let x = id raw in
     check ("stable " ^ raw) (I.name (I.create ~exports:[x]) x = expected))
-    ["__debug__", "__debug___"; "foo", "foo"; "x'", "x_prime"; "x''", "x_prime_prime";
+    ["__debug__", "source__debug__"; "foo", "foo"; "x'", "x_prime"; "x''", "x_prime_prime";
      "class", "class_"; "len", "len_"; "_", "__";
      "a-b", "a_x2d_b"; "9x", "n_9x"];
-  let raws = ["__debug__"; "__debug___"; "x'"; "x_prime"; "x_prime_"; "x''"; "class"; "class_";
+  let raws = ["__dict__"; "__dict___"; "source__dict__"; "__debug__"; "__debug___"; "x'"; "x_prime"; "x_prime_"; "x''"; "class"; "class_";
               "len"; "len_"; "a-b"; "a_x2d_b"; "_mel_tmp_0_";
               "__melange_builtins"; "source_mel_tmp_0_"; ""; "empty"] in
   let xs = List.map id raws in
@@ -84,7 +84,7 @@ let () =
   let debug, literal = id "__debug__", id "__debug___" in
   let names = I.create ~exports:[literal; debug] in
   check "debug export collision"
-    (I.name names debug = "__debug___" && I.name names literal = "__debug____");
+    (I.name names debug = "source__debug__" && I.name names literal = "source__debug___");
   check "debug scope collision"
     (Py_pass_scope.apply
        [Py.Assign ("__debug__", Py.Int 1); Py.Assign ("__debug___", Py.Int 2);

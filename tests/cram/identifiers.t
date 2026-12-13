@@ -17,18 +17,18 @@ Export names are stable, and sanitized exports do not overwrite one another.
   from melange_runtime import caml_exceptions
   __melange_is_main = __name__ == "__main__"
   try:
-      __debug___ = "debug export"
-      __debug____ = "literal debug export"
+      source__debug__ = "debug export"
+      source__debug___ = "literal debug export"
       foo = "plain"
       def_ = "keyword"
       len_ = "builtin"
       x_prime = "apostrophe"
       x_prime_ = "literal"
       source_mel_tmp_0_ = "source temporary"
-      __melange_export_names = {"__debug__": "__debug___", "__debug___": "__debug____", "_mel_tmp_0_": "source_mel_tmp_0_", "def": "def_", "foo": "foo", "len": "len_", "x'": "x_prime", "x_prime": "x_prime_"}
+      __melange_export_names = {"__debug__": "source__debug__", "__debug___": "source__debug___", "_mel_tmp_0_": "source_mel_tmp_0_", "def": "def_", "foo": "foo", "len": "len_", "x'": "x_prime", "x_prime": "x_prime_"}
   except caml_exceptions.CamlError as __melange_uncaught:
       if __melange_is_main:
           caml_exceptions.handle_uncaught(__melange_uncaught)
       else:
           raise
-  $ PYTHONPATH=../../runtime/python python3 -c 'import names; assert names.__debug___ == "debug export"; assert names.__debug____ == "literal debug export"; assert names.foo == "plain"; assert names.def_ == "keyword"; assert names.len_ == "builtin"; assert names.x_prime == "apostrophe"; assert names.x_prime_ == "literal"; assert names.source_mel_tmp_0_ == "source temporary"'
+  $ PYTHONPATH=../../runtime/python python3 -c 'import names; assert names.source__debug__ == "debug export"; assert names.source__debug___ == "literal debug export"; assert names.foo == "plain"; assert names.def_ == "keyword"; assert names.len_ == "builtin"; assert names.x_prime == "apostrophe"; assert names.x_prime_ == "literal"; assert names.source_mel_tmp_0_ == "source temporary"'

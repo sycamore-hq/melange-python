@@ -78,7 +78,7 @@ or runtime helpers. A Python caller can still invoke exported functions.
   > import exports
   > from melange_runtime.caml_exceptions import CamlError
   > assert exports.__name__ == 'exports'
-  > assert exports.__name___ == 'source name'
+  > assert exports.source__name__ == 'source name'
   > assert exports.caml_exceptions_ == 7
   > assert exports.f(False) == 7
   > try:

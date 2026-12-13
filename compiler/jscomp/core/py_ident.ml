@@ -27,7 +27,15 @@ let has_prefix prefix s =
   String.length s >= String.length prefix
   && String.sub s 0 (String.length prefix) = prefix
 
+(* Python modules and SimpleNamespace expose data-model attributes that can
+   override source fields or alter interpreter behavior. Escape the whole
+   dunder namespace, including names Python may introduce in the future. *)
+let is_dunder name =
+  let n = String.length name in
+  n >= 4 && has_prefix "__" name && String.sub name (n - 2) 2 = "__"
+
 let is_reserved name =
+  is_dunder name ||
   Py_keywords.is_binding_reserved name
   || has_prefix "caml_" name
   || has_prefix "_mel_" name
@@ -59,7 +67,7 @@ let sanitize raw =
 let export_base raw =
   let name = sanitize raw in
   (* Never allow source exports into compiler-owned namespaces. *)
-  if has_prefix "_mel_" name || has_prefix "__melange_" name then
+  if is_dunder name || has_prefix "_mel_" name || has_prefix "__melange_" name then
     "source" ^ name
   else if is_reserved name then name ^ "_"
   else name
