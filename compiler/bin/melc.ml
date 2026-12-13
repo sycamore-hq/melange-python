@@ -117,8 +117,7 @@ let apply_lazy ~source ~target =
   match ast with
   | Intf ast ->
       let ast: Ppxlib_ast__.Versions.OCaml_current.Ast.Parsetree.signature =
-        let ast = apply ~kind:Ml_binary.Mli ast
-          |> Ast_mapper.add_ppx_context_sig ~tool_name:"melc" in
+        let ast = apply ~kind:Ml_binary.Mli ast in
         let ppxlib_ast: Melange_ast_version.Ast.Parsetree.signature =
           Obj.magic ast
         in
@@ -131,8 +130,7 @@ let apply_lazy ~source ~target =
       close_out oc
   | Impl ast ->
       let ast: Ppxlib_ast__.Versions.OCaml_current.Ast.Parsetree.structure =
-        let ast = apply ~kind:Ml_binary.Ml ast
-          |> Ast_mapper.add_ppx_context_str ~tool_name:"melc" in
+        let ast = apply ~kind:Ml_binary.Ml ast in
         let ppxlib_ast: Melange_ast_version.Ast.Parsetree.structure =
           Obj.magic ast
         in

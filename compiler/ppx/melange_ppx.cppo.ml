@@ -53,6 +53,7 @@ module External = struct
     let rule label =
       let extractor = Ast_pattern.(single_expr_payload (pexp_ident __')) in
       let handler ~ctxt:_ ident =
+        Target_context.require_js ~loc:ident.loc label;
         match ident with
         | { txt = Lident x; loc } ->
             Ast_extensions.handle_external ~loc x
@@ -188,6 +189,7 @@ module Debugger = struct
     let rule label =
       let extractor = Ast_pattern.__' in
       let handler ~ctxt:_ { txt = payload; loc } =
+        Target_context.require_js ~loc label;
         Exp.mk ~loc (Ast_extensions.handle_debugger ~loc payload)
       in
 
@@ -202,6 +204,7 @@ module Re = struct
     let rule label =
       let extractor = Ast_pattern.__' in
       let handler ~ctxt:_ { txt = payload; loc } =
+        Target_context.require_js ~loc label;
         Exp.constraint_ ~loc
           (Ast_extensions.handle_raw ~kind:Raw_re ~loc payload)
           (Typ.constr ~loc { txt = Ast_literal.js_re_id; loc } [])
@@ -218,6 +221,7 @@ module Time = struct
     let rule label =
       let extractor = Ast_pattern.__' in
       let handler ~ctxt:_ { txt = payload; loc } =
+        Target_context.require_js ~loc label;
         match payload with
         | PStr [ { pstr_desc = Pstr_eval (e, _); _ } ] ->
             let locString =
@@ -268,6 +272,7 @@ module Node = struct
     let rule label =
       let extractor = Ast_pattern.__' in
       let handler ~ctxt:_ ({ txt = payload; loc } : payload Location.loc) =
+        Target_context.require_js ~loc label;
         let strip s = match s with "_module" -> "module" | x -> x in
         match Ast_payload.as_ident payload with
         | Some
@@ -315,6 +320,7 @@ module Obj = struct
     let rule label =
       let extractor = Ast_pattern.__' in
       let handler ~ctxt:_ { txt = payload; loc } =
+        Target_context.require_js ~loc label;
         match payload with
         | PStr
             [
@@ -1107,11 +1113,17 @@ let () =
   Driver.add_arg "-alert" (String Ocaml_common.Warnings.parse_alert_option)
     ~doc:"[unused|fragile|redundant|deprecated] Turn off alerting from the PPX";
   Driver.V2.register_transformation "melange"
-    ~instrument:(Driver.Instrument.make Target_context.structure ~position:Before)
+    ~instrument:(Driver.Instrument.make (fun ast ->
+      let ast = Target_context.structure ast in
+      Py_attributes.check#structure ast;
+      ast) ~position:Before)
     (* Instrumentation is implementation-only in ppxlib. Signature lint hooks
        also run before context-free expansion and compose with other drivers.
        Raw handlers recheck syntax introduced after either preflight. *)
-    ~lint_intf:(fun _ sg -> ignore (Target_context.signature sg); [])
+    ~lint_intf:(fun _ sg ->
+      ignore (Target_context.signature sg);
+      Py_attributes.check#signature sg;
+      [])
     ~rules:
       (Raw.rules
       @ [

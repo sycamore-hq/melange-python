@@ -24,7 +24,7 @@ let is_ffi = function
   | _ -> false
 
 let has_ffi attrs =
-  Ppx_target.get ~loc:Location.none () = Python
+  Target_context.get ~loc:Location.none () = Python
   && List.exists ~f:(fun a -> is_ffi a.attr_name.txt) attrs
 
 let identifier s =
@@ -43,7 +43,7 @@ let canonical = function
 let check = object
   inherit Ast_traverse.iter as super
   method! extension (({ txt = name; loc }, _) as ext) =
-    (match Ppx_target.get ~loc () with
+    (match Target_context.get ~loc () with
     | Js when String.starts_with name ~prefix:"py." ->
         Location.raise_errorf ~loc "not supported for --target js: %s" name
     | Python when String.starts_with name ~prefix:"mel." ->
@@ -56,12 +56,12 @@ let check = object
     if name = "mel.internal.ffi" then (
       match Ast_payload.is_single_string a.attr_payload with
       | Some (encoded, _) ->
-          (match Ppx_target.get ~loc (), F.from_string encoded with
+          (match Target_context.get ~loc (), F.from_string encoded with
           | Js, F.Ffi_mel (_, _, Python _) ->
               Location.raise_errorf ~loc "Python FFI is not supported for --target js"
           | _ -> ())
       | None -> ());
-    (match Ppx_target.get ~loc () with
+    (match Target_context.get ~loc () with
     | Js when String.starts_with name ~prefix:"py." ->
         Location.raise_errorf ~loc "not supported for --target js: %s" name
     | Python when String.starts_with name ~prefix:"py." && not (is_ffi name) ->

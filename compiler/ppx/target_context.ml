@@ -16,6 +16,8 @@
 
 open Import
 
+type t = Js | Python
+
 let explicit = ref None
 let resolved = ref "js"
 let context = ref None
@@ -43,7 +45,7 @@ end
 let () =
   Driver.add_arg "--target"
     (Arg.Symbol (["js"; "python"], fun s -> explicit := Some s))
-    ~doc:" Select the raw-code target (js or python)";
+    ~doc:" Select the PPX target (js or python)";
   Driver.Cookies.add_simple_handler "melange.target" Ast_pattern.(estring __)
     ~f:(fun target ->
       context := target;
@@ -60,3 +62,12 @@ let signature sg =
   check ~loc "";
   iterator#signature sg;
   sg
+
+let get ~loc () =
+  check ~loc "";
+  if !resolved = "python" then Python else Js
+
+let require_js ~loc name =
+  match get ~loc () with
+  | Js -> ()
+  | Python -> Location.raise_errorf ~loc "not supported for --target python: %s" name

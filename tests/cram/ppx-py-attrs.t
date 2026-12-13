@@ -38,7 +38,7 @@ fallback are both exercised before any external handling.
   $ melpy --target js --ppx melppx -c -impl python.ast 2>&1 | tail -1
   Error: Python FFI is not supported for --target js
   $ melpy --target python --ppx 'melppx --target js' -c bindings.ml 2>&1 | tail -1
-  Error: PPX target mismatch: explicit --target conflicts with compiler context
+  Error: PPX target mismatch: --target js conflicts with compiler target python
   $ melpy --target python --ppx 'melc --as-ppx' -c bindings.ml
 
 Malformed arguments retain Python attribute names in located errors.
@@ -401,13 +401,13 @@ as-ppx inherits and checks the target for both interfaces and implementations.
   File "bindings.ml", line 2, characters 0-8:
   2 | type obj
       ^^^^^^^^
-  Error: PPX target mismatch: explicit --target conflicts with compiler context
+  Error: PPX target mismatch: --target js conflicts with compiler target python
   [2]
   $ melpy --target python --ppx 'melc --as-ppx --target js' -c interface.mli
   File "interface.mli", line 2, characters 0-8:
   2 | type obj
       ^^^^^^^^
-  Error: PPX target mismatch: explicit --target conflicts with compiler context
+  Error: PPX target mismatch: --target js conflicts with compiler target python
   [2]
 
 Only authenticated Stdlib declarations retain M2 compatibility, including
@@ -453,13 +453,13 @@ Chained as-ppx bridges preserve outgoing target context on both source kinds.
   File "probe.ml", line 1, characters 0-12:
   1 | type t = int
       ^^^^^^^^^^^^
-  Error: PPX target mismatch: explicit --target conflicts with compiler context
+  Error: PPX target mismatch: --target python conflicts with compiler target js
   [2]
   $ melpy --target js --ppx 'melc --as-ppx --target python' --ppx 'melc --as-ppx' --mel-cmi-only probe.mli
   File "probe.mli", line 1, characters 0-12:
   1 | type t = int
       ^^^^^^^^^^^^
-  Error: PPX target mismatch: explicit --target conflicts with compiler context
+  Error: PPX target mismatch: --target python conflicts with compiler target js
   [2]
 
 Setters require unit immediately after operand two, even through an alias to
