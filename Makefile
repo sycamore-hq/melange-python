@@ -10,7 +10,7 @@ endif
 # Project tests, outside the vendored compiler sources.
 test:
 	dune build @runtest
-	$(PYTHON) -m pytest -q runtime/python/tests
+	$(PYTHON) -m pytest -q runtime/python/tests scripts/tests
 
 # JavaScript-target smoke check; full upstream suite execution follows in NAT-845.
 test-upstream:

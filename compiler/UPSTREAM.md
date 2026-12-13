@@ -140,3 +140,35 @@ Stdlib and JS runtime, never an installed Melange package.
    import, including upstream dotfiles and ignored test fixtures, but no
    `_build/`, `.venv/`, or temporary build artifacts. Review and commit the
    complete pin, backend delta, toolchain, and evidence together.
+
+## Coordinator decision after independent review (NAT-753)
+
+**Decision:** Require a stable released OCaml compiler for the project's single
+pinned toolchain across M1–M8, GitHub Actions CI, and the v0.1.0 release.
+Because stable OCaml `5.6.0` is not published in opam-repository
+(`ocaml-base-compiler.5.6.0/opam` returns HTTP 404) and `5.6.0~alpha1` is an
+unstable pre-release (which also sorts `< 5.6.0` in opam version ordering
+against `>= 5.6`), the planned OCaml 5.6 pin is rejected as
+non-reproducible/pre-release and the documented release fallback
+(`OCaml 5.3.0` + Melange `7.0.1-53` commit
+`ddc1436070616766f45e5000b7822c7156c36515` + `melange-compiler-libs` commit
+`7bac456ba90ad3252a9afda6cf304a06bc8baf09`) is formally approved.
+
+**Authority:** Coordinator Brutus, resolving finding 3 from the independent
+codex / gpt-6.2-astra review of `8bb8d9cec0540811c5f5d68b7836af45d5067698`.
+This stable-release requirement makes the toolchain selection explicit for
+local development, CI, and release builds.
+
+**Verification:** The public stable package URL above again returned HTTP 404.
+`opam admin compare-versions '5.6.0~alpha1' '5.6.0'` prints
+`5.6.0~alpha1 < 5.6.0`; the same command with `--lt` exits 0.
+The approved fallback passes `make test`, `make test-upstream`, and
+`make check-no-js` in the `melange-python` switch. Project Cram tests now
+declare in-tree Stdlib/runtime `.cmi` and `.cmj` dependencies and pass a forced
+rerun with a failing `ocamlfind` stub and `OCAMLPATH=/nonexistent`.
+
+The JavaScript guard requires exact equality between tracked JS paths, the
+allowlist, and JS paths in `UPSTREAM-FILES.sha256`; Git enumeration errors
+fail the check. `scripts/tests/test_check_upstream.py`, run by `make test`,
+includes regressions for deleted manifest rows for `.js`, `.mjs`, and `.cjs`,
+allowlist/tracked mismatches, changed JS bytes, and Git enumeration failure.

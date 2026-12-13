@@ -1,6 +1,6 @@
 An empty compilation unit is a Python module that exits 0.
 
-  $ prefix=$(ocamlfind query melange); export MELANGELIB="$prefix/melange:$prefix/js/melange"
+  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
   $ touch empty.ml
   $ melpy --target python -o empty.py empty.ml
   $ python3 empty.py
