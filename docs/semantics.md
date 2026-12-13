@@ -107,3 +107,21 @@ these special cases; comparisons install a native handler using
 `Printexc.to_string`. Constant polymorphic variants print their OCaml tag hash
 and absent options print `0`. Foreign Python messages preserve surrogateescaped
 bytes and escape other lone surrogates so reporting does not fail to encode.
+
+## Evaluation order
+
+OCaml leaves function and functor argument evaluation order unspecified.
+For non-inlined multi-argument calls, Melange Python evaluates arguments
+left-to-right, matching Melange JavaScript. Native OCaml 5.3.0 evaluates them
+right-to-left. Inlined applications retain the let-binding order produced by
+the frontend and Lam passes, so code must not depend on argument effect order.
+Use explicit sequential let bindings when an order is required.
+
+The separate-unit functor regression in
+`tests/packages/functors/evaluation_order` applies
+`F.F (struct let x = print_int 1; 1 end)
+     (struct let x = print_int 2; 2 end)`,
+where `F` prints `3` in its body and returns `A.x + B.x`. Printing the result
+produces `1233` in Python and `2133` in native OCaml 5.3.0. Both follow
+OCaml's unspecified argument order; this difference does not call for changing
+the Python `Lapply` evaluation order.

@@ -41,8 +41,8 @@ callers. Explicit `__all__` also exports source names beginning with `_` while
 excluding dependency modules and runtime imports. An OCaml `__all__` binding
 receives the usual dunder escape and is listed under that escaped name.
 
-Dynamic imports still produce an unsupported-construct diagnostic. Default
-output filenames, full first-class module/functor support and
+Dynamic imports still produce an unsupported-construct diagnostic.
+First-class module support and
 Python `.cmj` arity metadata belong to later module issues.
 
 `tests/packages/two_modules` runs under `make test`. It checks values,
@@ -69,3 +69,44 @@ unsupported raw names raise `AttributeError`. A separately compiled `.mli`
 containing `module M : module type of Stdlib` exercises this lookup contract.
 The `string_of_int` typed-tree rewrite recognizes the original declaration UID
 through such signatures, keeping its distinction from arbitrary String FFI.
+
+## Functors and module values (NAT-789)
+
+Functor lowering uses the existing function and module-block representations.
+A functor is a Python callable, curried through the normal application helpers;
+allocations performed inside its body, such as reference cells and constructed
+`SimpleNamespace` module blocks, are fresh per application. A pass-through
+functor such as `module Id (X : S) = X` returns the existing argument module
+value directly without copying or allocating a new module value. Full and partial
+applications of two-argument functors use the same calling convention as ordinary curried functions. Generative functors
+take the ordinary unit value.
+
+Grouped Lam represents functor results and parameter/result signature coercions
+with `Blk_module fields`. Each block uses `caml_module.make` to allocate a
+`types.SimpleNamespace`, with an export-name map allocated from all sibling
+fields. `Fld_module {name}` accesses use `caml_module.get` for parameters and
+results, so the defining object's map controls keyword, apostrophe and dunder
+collisions. An exact-signature compilation-unit argument remains a Python
+module; the same lookup handles its export map. Signature coercion constructs
+a namespace in the required signature order and excludes hidden result fields.
+
+The grouped Lam dump for `tests/packages/functors` contains named module fields
+for these cases, including nested modules and direct compilation-unit arguments.
+It does not emit `Fld_na` for module access or `Blk_module_export` in a functor
+body. The compilation-unit export block is consumed by grouping before Python
+lowering; it is not a module value needing a positional fallback. First-class
+modules remain outside this issue's scope (NAT-790).
+
+The functor package test runs through Dune `@runtest` and compares Python stdout
+byte-for-byte with native OCaml 5.3.0. It covers full/partial two-argument
+application, separate mutable state across repeated and generative applications,
+cross-unit functors and arguments, a result exported from another unit, includes,
+nested submodules, local functors, parameter/result signature coercion and
+reordering, a result passed to another functor, and export-name collisions.
+Runtime probes also check the namespace representation, signature hiding, and
+raw-name lookup on both compilation-unit modules and functor result namespaces.
+
+Separate-unit regressions also check pass-through functor identity and effectful
+two-argument applications. The latter asserts each target's expected output
+separately because OCaml leaves argument evaluation order unspecified; see
+[Evaluation order](semantics.md#evaluation-order).
