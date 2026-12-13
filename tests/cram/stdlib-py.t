@@ -40,3 +40,13 @@ Building Atomic also installs its implementation dependency and runtime.
 
   $ (cd ../../stdlib-py/dist && env -u PYTHONPATH python3 -c 'import Atomic; assert Atomic.get(Atomic.make(42)) == 42; print("Atomic works")')
   Atomic works
+
+Excluded alias attributes must not attach to the selected Domain alias.
+
+  $ printf 'module D = Stdlib.Domain\n' > domain_alias.ml
+  $ melc --target python -nostdlib -I ../../stdlib-py/dist -alert +unstable -c domain_alias.ml 2> domain-alert.txt
+  $ grep -c 'The Domain interface may change' domain-alert.txt
+  1
+  $ grep -c 'The Effect interface may change' domain-alert.txt
+  0
+  [1]

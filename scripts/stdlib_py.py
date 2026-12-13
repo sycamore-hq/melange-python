@@ -24,6 +24,11 @@ def source(stem, ext):
     return None
 
 
+def preserve_lines(match, replacement):
+    """Keep source locations after changing a declaration's spelling."""
+    return replacement + '\n' * (match[0].count('\n') - replacement.count('\n'))
+
+
 def prepare(stem, ext, target):
     name = source(stem, ext)
     if name is None:
@@ -31,14 +36,25 @@ def prepare(stem, ext, target):
             raise ValueError(f'missing source: {stem}.{ext}')
         Path(target).write_text('(* Std_exit exports no API. *)\n')
         return
-    text = (UPSTREAM / name).read_text()
+    original = (UPSTREAM / name).read_text()
+    stable = f'compiler/jscomp/stdlib/{name}'
+    text = original
     if stem == 'stdlib':
         # Retain the upstream alias expansion before selecting unwrapped units.
         text = subprocess.run(['awk', '-f', str(UPSTREAM / 'expand_module_aliases.awk'),
                                str(UPSTREAM / name)], check=True, text=True,
                               capture_output=True).stdout
-    # A real input path preserves diagnostics; AWK already emits a directive
-    # pointing back to the original Stdlib source.
+        # AWK inserts canonical comments and expands aliases without source
+        # directives. Anchor each declaration and its attributes to the pin.
+        positions = {match[1]: original[:match.start()].count('\n') + 1
+                     for match in re.finditer(r'^[ \t]*module (\w+)\s*=', original, re.M)}
+        def locate_alias(match):
+            line = positions[match[1]]
+            return (f'# {line} "{stable}"\n{match[0]}\n'
+                    f'# {line + 1} "{stable}"')
+        text = re.sub(r'module (\w+) = Stdlib__\w+', locate_alias, text)
+    # cppo still reads a real file; normalize its directives after processing
+    # so paths survive teardown of both copy and symlink sandboxes.
     if stem == 'stdlib':
         with tempfile.NamedTemporaryFile(mode='w', suffix='.' + ext) as expanded:
             expanded.write(text)
@@ -48,21 +64,29 @@ def prepare(stem, ext, target):
     else:
         text = subprocess.run(['cppo', *FLAGS, str(UPSTREAM / name)], text=True,
                               check=True, capture_output=True).stdout
+    text = re.sub(r'^# (\d+) "[^"]*"',
+                  lambda match: f'# {match[1]} "{stable}"', text, flags=re.M)
     if stem == 'stdlib':
         text = text.replace('_\\_', '__')
         selected_names = {s[0].upper() + s[1:] for s in selected()}
-        def alias(match):
-            unit = match[1]
-            return f'module {unit} = {unit}' if unit in selected_names else ''
-        text = re.sub(r'module (\w+) = Stdlib__\w+', alias, text)
+        def alias_block(match):
+            # Drop the canonical comment and all attached attributes together
+            # with an excluded alias. The next alias has its own source anchor.
+            if match[1] not in selected_names:
+                return ''
+            return re.sub(r'module (\w+) = Stdlib__\w+',
+                          lambda alias: f'module {alias[1]} = {alias[1]}', match[0])
+        text = re.sub(r'\(\*\* @canonical Stdlib\.(\w+) \*\).*?(?=\(\*\* @canonical Stdlib\.|\Z)',
+                      alias_block, text, flags=re.S)
     if ext == 'mli':
         # FFI metadata has no role in this interface-only bootstrap.
-        text = re.sub(r'external ([^=]*?)=\s*"[^"]*"\s*\[@@mel\.scope\s+"[^"]*"\]', r'val \1', text)
+        text = re.sub(r'external ([^=]*?)=\s*"[^"]*"\s*\[@@mel\.scope\s+"[^"]*"\]',
+                      lambda match: preserve_lines(match, 'val ' + match[1]), text)
         if stem == 'stdlib':
             text = text.replace('external string_of_int : int -> string = "String"',
                                 'val string_of_int : int -> string')
         if stem == 'domain':
-            text = re.sub(r'^val (spawn|join) :[^\n]*\n', '', text, flags=re.M)
+            text = re.sub(r'^val (spawn|join) :[^\n]*\n', '\n', text, flags=re.M)
         elif stem == 'lazy':
             text = text.split('module Mutexed : sig')[0]
     Path(target).write_text(text)

@@ -48,7 +48,7 @@ def test_source_locations_and_lazy_aliases(tmp_path):
             assert '"<stdin>"' not in text
             original = stdlib.source(stem, ext)
             if original:
-                assert str(stdlib.UPSTREAM / original) in text
+                assert f"compiler/jscomp/stdlib/{original}" in text
     text = (tmp_path / 'stdlib.mli').read_text()
     for stem in stdlib.selected():
         unit = stem[0].upper() + stem[1:]
@@ -57,21 +57,62 @@ def test_source_locations_and_lazy_aliases(tmp_path):
             assert f'module {unit} = {unit}' in text
 
 
-def test_atomic_builds_dependency_and_runtime_from_clean_sandbox():
+def test_atomic_builds_dependency_and_runtime_from_clean_sandbox(tmp_path):
     # A separate Dune build directory proves this single target owns its closure.
     import os
-    import tempfile
-    with tempfile.TemporaryDirectory(prefix='stdlib-build-', dir=ROOT / '_build') as directory:
-        build_dir = Path(directory)
-        subprocess.run(['dune', 'build', '--build-dir', str(build_dir), '--sandbox=symlink',
-                        'stdlib-py/dist/Atomic.py'], cwd=ROOT, check=True,
-                       capture_output=True, text=True)
-        dist = build_dir / 'default/stdlib-py/dist'
-        assert (dist / 'CamlinternalAtomic.py').exists()
-        assert (dist / '.melange-python-cmj/camlinternalAtomic.cmj').exists()
-        assert (dist / 'melange_runtime').is_dir()
-        environment = os.environ.copy()
-        environment.pop('PYTHONPATH', None)
-        subprocess.run([sys.executable, '-c',
-                        'import Atomic; assert Atomic.get(Atomic.make(42)) == 42'],
-                       cwd=dist, env=environment, check=True)
+    build_dir = tmp_path / 'clean-build'
+    subprocess.run(['dune', 'build', '--build-dir', str(build_dir), '--sandbox=symlink',
+                    'stdlib-py/dist/Atomic.py'], cwd=ROOT, check=True,
+                   capture_output=True, text=True)
+    dist = build_dir / 'default/stdlib-py/dist'
+    assert (dist / 'CamlinternalAtomic.py').exists()
+    assert (dist / '.melange-python-cmj/camlinternalAtomic.cmj').exists()
+    assert (dist / 'melange_runtime').is_dir()
+    environment = os.environ.copy()
+    environment.pop('PYTHONPATH', None)
+    subprocess.run([sys.executable, '-c',
+                    'import Atomic; assert Atomic.get(Atomic.make(42)) == 42'],
+                   cwd=dist, env=environment, check=True)
+
+
+def source_locations(text):
+    import re
+    filename, number = None, 1
+    for line in text.splitlines():
+        directive = re.fullmatch(r'# (\d+) "([^"]+)"', line)
+        if directive:
+            number, filename = int(directive[1]), directive[2]
+        else:
+            yield filename, number, line
+            number += 1
+
+
+def test_exact_declaration_locations_and_excluded_attributes(tmp_path):
+    for stem, declaration, expected in (
+        ('domain', 'val before_first_spawn :', 58),
+        ('stdlib', 'module Domain = Domain', 1531),
+    ):
+        target = tmp_path / (stem + '.mli')
+        stdlib.prepare(stem, 'mli', target)
+        text = target.read_text()
+        matches = [(filename, line) for filename, line, code in source_locations(text)
+                   if code.startswith(declaration)]
+        assert matches == [(f'compiler/jscomp/stdlib/{stdlib.source(stem, "mli")}', expected)]
+        if stem == 'stdlib':
+            assert 'The Domain interface may change' in text
+            assert 'The Effect interface may change' not in text
+            assert '@canonical Stdlib.Effect' not in text
+
+
+def test_copy_sandbox_source_paths_survive_teardown(tmp_path):
+    build_dir = tmp_path / 'copy-build'
+    subprocess.run(['dune', 'build', '--build-dir', str(build_dir), '--sandbox=copy',
+                    'stdlib-py/domain.mli'], cwd=ROOT, check=True,
+                   capture_output=True, text=True)
+    output = (build_dir / 'default/stdlib-py/domain.mli').read_text()
+    locations = list(source_locations(output))
+    assert locations
+    for filename, _, _ in locations:
+        assert filename == 'compiler/jscomp/stdlib/domain.mli'
+        assert (ROOT / filename).is_file()
+        assert '.sandbox' not in filename
