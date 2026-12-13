@@ -1,0 +1,37 @@
+<!-- SPDX-License-Identifier: MIT -->
+
+# Melange Python semantics
+
+Melange Python follows the integer widths of Melange's JavaScript target.
+These differ from native 64-bit OCaml, whose `int` has 63 bits and whose
+`nativeint` has 64 bits.
+
+## Integers
+
+`int`, `int32`, and `nativeint` are Python `int` values constrained to signed
+32-bit two's-complement integers: `[-2^31, 2^31 - 1]`. Arithmetic wraps modulo
+`2^32`, including addition, subtraction, negation, and multiplication.
+For example, `2147483647 + 1` is `-2147483648`, and negating `-2147483648`
+returns `-2147483648`. Runtime operations accept Python integers and normalize
+the operands and results to this range.
+
+Integer division truncates toward zero, as in OCaml. The remainder has the
+sign of the dividend, unless it is zero. Thus `-7 / 2` is `-3`, and
+`-7 mod 2` is `-1`. Python's floor division (`//`) and modulo (`%`) do not
+provide these rules for negative operands. The overflow case `min_int / -1`
+wraps to `min_int`, and `min_int mod -1` is `0`.
+
+All shift counts are masked modulo 32 (`n & 31`), including negative counts.
+`lsl` wraps its result to 32 bits. `asr` preserves the sign bit. `lsr` shifts
+zero bits into the unsigned 32-bit representation and wraps the result back
+to signed 32-bit: `-1 lsr 1` is `2147483647`, while `-1 lsr 0` is `-1`.
+Bitwise and, or, xor, and complement also return signed 32-bit values.
+
+`melange_runtime.caml_int32` provides these operations, `to_int32`, and the
+constants `MIN_INT` and `MAX_INT`. Division and remainder by a divisor that
+normalizes to zero raise `CamlDivisionByZero`, a subclass of `ZeroDivisionError`.
+This is one temporary placeholder until NAT-777 installs the OCaml
+`Division_by_zero` exception through the exceptions runtime.
+
+`int64` will use signed 64-bit wraparound, with range `[-2^63, 2^63 - 1]`.
+Its implementation is planned for M5.
