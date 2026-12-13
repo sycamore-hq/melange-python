@@ -157,7 +157,9 @@ let () =
     emit (Lam_primitive.Pisout offset) [int range; int index]
       ("assert type(result) is bool and result is " ^ expected ^ "\n"))
     [0, 3, -1, "True"; 0, 3, 3, "False"; 0, 3, 4, "True";
-     0, -1, -1, "False"; 0, -2, -1, "True";
+     0, -1, -1, "True"; 0, -1, 0, "True"; 0, -2, -1, "True";
+     -1, 2147483647, -2147483648, "False";
+     -1, 2147483646, -2147483648, "True";
      1, 0, -1, "False"; 1, 2147483647, 2147483647, "True"];
   let saved = !Js_config.check_div_by_zero in
   Fun.protect ~finally:(fun () -> Js_config.check_div_by_zero := saved) (fun () ->

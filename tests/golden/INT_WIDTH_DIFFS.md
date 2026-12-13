@@ -34,3 +34,14 @@ explicitly unchecked mode; it is not an ordinary OCaml integer representation.
 
 Nonzero golden arithmetic uses `%opaque` to keep operations visible to the backend
 rather than replacing them with frontend constant-folding results.
+
+Integer operations coerce the exceptional unchecked NaN result as JavaScript
+does: bitwise operators coerce each operand with ToInt32 (`NaN lor 1 = 1`),
+while arithmetic coerces its result (`NaN + 1` becomes integer `0`). ToInt32
+truncates finite floats toward zero and maps NaN and infinities to zero.
+Unchecked remainder itself continues to propagate NaN.
+
+`Pisout off` compares the unsigned adjusted index against a **signed** range:
+`(to_int32(index + off) & 0xFFFFFFFF) > to_int32(range)`. A range of `-1`
+always reports out of range, including index `0`. Lowering tests cover negative
+ranges and a negative offset that wraps the minimum int32 to the maximum.

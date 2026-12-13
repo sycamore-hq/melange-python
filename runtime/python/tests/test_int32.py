@@ -122,3 +122,29 @@ def test_unchecked_zero_matches_javascript(b):
     assert type(i32.div_unchecked(1, b)) is int
     assert i32.div_unchecked(1, b) == 0
     assert math.isnan(i32.mod_unchecked(1, b))
+
+
+@pytest.mark.parametrize("x,expected", [
+    (float('nan'), 0), (float('inf'), 0), (-float('inf'), 0),
+    (3.9, 3), (-3.9, -3), (4294967297.9, 1), (-0.0, 0),
+])
+def test_float_to_int32(x, expected):
+    assert type(i32.to_int32(x)) is int
+    assert i32.to_int32(x) == expected
+
+
+def test_nan_composes_with_integer_operations():
+    import math
+
+    nan = i32.mod_unchecked(1, 0)
+    assert math.isnan(nan)
+    assert i32.lor(nan, 1) == i32.lor(1, nan) == 1
+    assert i32.land(nan, 1) == 0
+    assert i32.lxor(nan, 1) == 1
+    assert i32.lnot(nan) == -1
+    assert i32.lsl(nan, 1) == i32.lsr(nan, 1) == i32.asr(nan, 1) == 0
+    assert i32.lsl(1, nan) == i32.lsr(1, nan) == i32.asr(1, nan) == 1
+    assert i32.add(nan, 1) == i32.sub(nan, 1) == i32.mul(nan, 1) == i32.neg(nan) == 0
+    assert i32.div_unchecked(nan, 2) == i32.div_unchecked(1, nan) == 0
+    assert math.isnan(i32.mod_unchecked(nan, 2))
+    assert math.isnan(i32.mod_unchecked(1, nan))

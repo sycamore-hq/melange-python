@@ -273,7 +273,7 @@ and lower_prim ctx ~loc primitive args =
       (match args with
       | [arg] ->
           let stmts, expr = lower_expr ctx arg in
-          (stmts, Py.Compare (Py.Is, Py.Call (Py.Name "type", [expr]), Py.Name "int"))
+          (stmts, Py.Runtime ("caml_int32.is_int", [expr]))
       | _ -> unsupported_prim ~loc primitive)
   | Lam_primitive.Pisout offset ->
       (match args with
@@ -289,7 +289,7 @@ and lower_prim ctx ~loc primitive args =
               (stmts @ [Py.Assign (r, range); Py.Assign (i, index)],
                Py.Compare (Py.Gt,
                  unsigned (Py.Runtime ("caml_int32.add", [Py.Name i; Py.Int offset])),
-                 unsigned (Py.Name r)))
+                 Py.Runtime ("caml_int32.to_int32", [Py.Name r])))
           | _ -> assert false)
       | _ -> unsupported_prim ~loc primitive)
   | Lam_primitive.Popaque -> (
