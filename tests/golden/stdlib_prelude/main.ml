@@ -79,3 +79,16 @@ let () =
   say (min (Sys.opaque_identity `AA) `Long_constructor == `Long_constructor);
   say (max (Sys.opaque_identity `Long_constructor) `AA == `AA);
   say (max (Sys.opaque_identity `AA) `Long_constructor == `AA)
+
+let () =
+  let f x = x + 1 in
+  let g x = x + 2 in
+  option_checks (Sys.opaque_identity None) (Some f);
+  option_checks (Sys.opaque_identity (Some None)) (Some (Some f));
+  option_checks (Sys.opaque_identity (Some (Some None))) (Some (Some (Some f)));
+  let reached op a b =
+    try print_int ((op (Sys.opaque_identity a) b) 0)
+    with Invalid_argument s -> print_endline s
+  in
+  reached min f g; reached min g f; reached max f g; reached max g f;
+  reached min f f; reached max f f

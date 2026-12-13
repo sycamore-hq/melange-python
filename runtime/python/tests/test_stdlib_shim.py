@@ -128,3 +128,28 @@ def test_inlined_print_endline_uses_byte_writer(capfdbinary):
     from melange_runtime.stdio import print_endline
     print_endline('\udcff')
     assert capfdbinary.readouterr().out == b'\xff\n'
+
+
+@pytest.mark.parametrize('depth', [0, 1, 2])
+def test_option_before_function(depth):
+    from melange_runtime.caml_option import NONE, SomeBox, some
+    f = lambda x: x + 1
+    absent = NONE if depth == 0 else SomeBox(depth - 1)
+    present = some(f)
+    for _ in range(depth):
+        present = some(present)
+    for a, b in [(absent, present), (present, absent)]:
+        assert s.min(a, b) is absent
+        assert s.max(a, b) is present
+
+
+@pytest.mark.parametrize('operation', [s.min, s.max])
+def test_reached_function_comparison(operation):
+    f = lambda x: x + 1
+    g = lambda x: x + 2
+    # Unlike total compare, native min/max reject even the same closure.
+    for a, b in [(f, g), (g, f), (f, f)]:
+        with pytest.raises(caml_exceptions.CamlError) as error:
+            operation(a, b)
+        assert error.value.value == {
+            'MEL_EXN_ID': 'Invalid_argument', '_1': 'compare: functional value'}

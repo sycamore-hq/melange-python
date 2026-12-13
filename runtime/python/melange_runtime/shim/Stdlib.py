@@ -101,8 +101,6 @@ def _compare(a, b):
     pending = [(a, b)]
     while pending:
         a, b = pending.pop()
-        if callable(a) or callable(b):
-            invalid_arg("compare: functional value")
         # Option erasure preserves presence through these ordered wrappers.
         if a is _NONE or b is _NONE:
             if a is b:
@@ -114,6 +112,10 @@ def _compare(a, b):
             if a.depth != b.depth:
                 return (a.depth > b.depth) - (a.depth < b.depth)
             continue
+        # min/max use unordered relational comparison, not total compare:
+        # even an identical closure raises once this pair is reached.
+        if callable(a) or callable(b):
+            invalid_arg("compare: functional value")
         # These subclasses must precede str and Block dispatch. Their names
         # are metadata; OCaml compares signed constructor hashes.
         if type(a) is _PolyTag or type(b) is _PolyTag:
