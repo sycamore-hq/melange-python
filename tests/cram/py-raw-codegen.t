@@ -1,0 +1,7 @@
+SPDX-License-Identifier: MIT
+
+Validate decoded payloads before normalization and execute generated nested suites.
+
+  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ env -u PYTHONPATH python3 check_py_raw.py
+  raw Python lexical, placement, indentation, and execution checks passed

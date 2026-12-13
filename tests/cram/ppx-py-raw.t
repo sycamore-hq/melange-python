@@ -156,15 +156,9 @@ Literal payload and placement errors are located.
   Error: Uninterpreted extension 'py.raw'.
   [2]
 
-Full Python emission fails closed until the NAT-797 printer and containment
-validator are implemented; the tagged Lam node survives preprocessing and typing.
+Full Python emission uses the Python raw printer.
 
   $ melpy -ppx melppx --target python raw.ml
-  File "raw.ml", line 1, characters 19-36:
-  1 | let answer : int = [%py.raw "1 + 2"]
-                         ^^^^^^^^^^^^^^^^^
-  Error: py.raw: Python emission is not implemented
-  [2]
 
 Legacy JS raw in a separately preprocessed AST cannot become Python raw.
 

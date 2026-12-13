@@ -37,6 +37,7 @@ let builtin_call helpers name args =
   Py.Call (builtin_attr helpers name, args)
 
 let rec map_expr_with rename builtin = function
+  | Py.RawExpr _ as e -> e
   | Py.Name name -> Py.Name (rename name)
   | Py.Call (fn, args) ->
       Py.Call
@@ -166,7 +167,7 @@ let rec map_stmt_with rename builtin = function
       Py.ImportFrom { module_; names = List.map (map_alias rename) names }
   | Py.Global xs -> Py.Global (List.map rename xs)
   | Py.Nonlocal xs -> Py.Nonlocal (List.map rename xs)
-  | (Py.Pass | Py.Break | Py.Continue) as stmt -> stmt
+  | (Py.RawStmt _ | Py.Pass | Py.Break | Py.Continue) as stmt -> stmt
 
 and map_block_with rename builtin stmts =
   let builtin_call = builtin_call builtin in

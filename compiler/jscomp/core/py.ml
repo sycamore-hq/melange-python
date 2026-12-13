@@ -49,6 +49,7 @@ type comparison_op =
   | NotIn
 
 type expr =
+  | RawExpr of string
   | Unit
   | Bool of bool
   | Int of int
@@ -77,6 +78,7 @@ type target =
 
 (* AugAssign accepts a single target; tuple unpacking is only valid in Set. *)
 type stmt =
+  | RawStmt of string list
   | Assign of string * expr
   | Set of target * expr
   | AugAssign of target * binary_op * expr

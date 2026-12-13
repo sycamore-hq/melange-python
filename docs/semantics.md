@@ -158,3 +158,10 @@ even when a saved exception or failed future is raised repeatedly. An inner fore
 Python errors before an outer callback guard sees them.
 Recursion originating in foreign Python remains `Py.Exn.Error`. Exception
 messages canonicalize their UTF-8/surrogateescape bytes like other OCaml strings.
+
+## Raw Python
+
+`[%py.raw]` emits a parenthesized Python expression. `[%%py.raw]` executes a
+validated, dedented statement block at its structure execution point, including
+local modules. Raw identifiers use Python names and bypass OCaml renaming.
+Raw code does not wrap Python exceptions at the FFI boundary.
