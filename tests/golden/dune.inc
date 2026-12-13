@@ -5,6 +5,38 @@
  (alias runtest)
  (deps
   (alias golden-deps)
+  (source_tree bank_records)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmj)
+  (source_tree ../../runtime/python))
+ (action
+  (run python3 %{dep:run_case.py} --case bank_records
+   --melpy %{bin:melpy}
+   --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
+   --runtime %{workspace_root}/runtime/python)))
+
+(rule
+ (alias runtest)
+ (deps
+  (alias golden-deps)
+  (source_tree bit_tricks)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmj)
+  (source_tree ../../runtime/python))
+ (action
+  (run python3 %{dep:run_case.py} --case bit_tricks
+   --melpy %{bin:melpy}
+   --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
+   --runtime %{workspace_root}/runtime/python)))
+
+(rule
+ (alias runtest)
+ (deps
+  (alias golden-deps)
   (source_tree bools)
   (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
   (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
@@ -21,6 +53,22 @@
  (alias runtest)
  (deps
   (alias golden-deps)
+  (source_tree calc_rpn)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmj)
+  (source_tree ../../runtime/python))
+ (action
+  (run python3 %{dep:run_case.py} --case calc_rpn
+   --melpy %{bin:melpy}
+   --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
+   --runtime %{workspace_root}/runtime/python)))
+
+(rule
+ (alias runtest)
+ (deps
+  (alias golden-deps)
   (source_tree closures)
   (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
   (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
@@ -29,6 +77,22 @@
   (source_tree ../../runtime/python))
  (action
   (run python3 %{dep:run_case.py} --case closures
+   --melpy %{bin:melpy}
+   --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
+   --runtime %{workspace_root}/runtime/python)))
+
+(rule
+ (alias runtest)
+ (deps
+  (alias golden-deps)
+  (source_tree collatz)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmj)
+  (source_tree ../../runtime/python))
+ (action
+  (run python3 %{dep:run_case.py} --case collatz
    --melpy %{bin:melpy}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --runtime %{workspace_root}/runtime/python)))
@@ -61,6 +125,22 @@
   (source_tree ../../runtime/python))
  (action
   (run python3 %{dep:run_case.py} --case exn_match
+   --melpy %{bin:melpy}
+   --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
+   --runtime %{workspace_root}/runtime/python)))
+
+(rule
+ (alias runtest)
+ (deps
+  (alias golden-deps)
+  (source_tree fizzbuzz)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmj)
+  (source_tree ../../runtime/python))
+ (action
+  (run python3 %{dep:run_case.py} --case fizzbuzz
    --melpy %{bin:melpy}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --runtime %{workspace_root}/runtime/python)))
@@ -445,6 +525,22 @@
   (source_tree ../../runtime/python))
  (action
   (run python3 %{dep:run_case.py} --case stdlib_prelude
+   --melpy %{bin:melpy}
+   --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
+   --runtime %{workspace_root}/runtime/python)))
+
+(rule
+ (alias runtest)
+ (deps
+  (alias golden-deps)
+  (source_tree string_builder)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmj)
+  (source_tree ../../runtime/python))
+ (action
+  (run python3 %{dep:run_case.py} --case string_builder
    --melpy %{bin:melpy}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --runtime %{workspace_root}/runtime/python)))

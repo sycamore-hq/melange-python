@@ -1,0 +1,10 @@
+(8+3)*2 = 22
+20-6/2 = 17
+17 mod 5 = 2
+-17/5 = -3
+-17 mod 5 = -2
+divide zero = error: division by zero
+mod zero = error: division by zero
+missing operand = error: stack underflow
+leftovers = error: unused operands
+empty = error: unused operands

@@ -1,0 +1,11 @@
+start=1, steps=0, peak=1
+start=2, steps=1, peak=2
+start=3, steps=7, peak=16
+start=7, steps=16, peak=52
+start=27, steps=111, peak=9232
+start=97, steps=118, peak=9232
+longest in 1..100:
+start=97, steps=118, peak=9232
+highest in 1..100:
+start=27, steps=111, peak=9232
+total steps=3142

@@ -1,0 +1,9 @@
+0: zero, parity=0, reverse16=0, gray=0, half=0
+1: power=1, parity=1, reverse16=32768, gray=1, half=0
+2: power=2, parity=1, reverse16=16384, gray=3, half=1
+7: bits=3, low=1, parity=1, reverse16=57344, gray=4, half=3
+42: bits=3, low=2, parity=1, reverse16=21504, gray=63, half=21
+255: bits=8, low=1, parity=0, reverse16=65280, gray=128, half=127
+32768: power=32768, parity=1, reverse16=1, gray=49152, half=16384
+65535: bits=16, low=1, parity=0, reverse16=65535, gray=32768, half=32767
+xor swap: 456,123

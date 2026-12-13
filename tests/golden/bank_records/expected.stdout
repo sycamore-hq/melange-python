@@ -1,0 +1,16 @@
+Ada #101: balance=100, entries=0
+deposit 25
+Ada #101: balance=125, entries=1
+withdraw 40
+Ada #101: balance=85, entries=2
+transfer 50 to Bob
+Ada #101: balance=35, entries=3
+rejected
+Ada #101: balance=35, entries=3
+rejected
+Ada #101: balance=35, entries=3
+rejected
+Ada #101: balance=35, entries=3
+Bob #202: balance=80, entries=1
+opening snapshot:
+Ada #101: balance=100, entries=0

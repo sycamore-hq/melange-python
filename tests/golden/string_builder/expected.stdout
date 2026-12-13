@@ -1,0 +1,12 @@
+hello | world | é雪
+reverse: dlrow ,olleh
+vowels: 3
+utf8 bytes: 5
+first byte: 195
+utf8 slice: é
+ascii: ABCDE
+class: empty
+class: greeting
+class: utf8
+class: other
+empty join=[], empty reverse=[]
