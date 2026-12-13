@@ -188,10 +188,14 @@ let module_field ctx id name =
         let exports = List.filter_map signature ~f:(function
           | Types.Sig_value (_, {val_kind = Types.Val_prim _; _}, _) -> None
           | Types.Sig_value (id, _, _) | Types.Sig_typext (id, _, _, _)
-          | Types.Sig_module (id, Types.Mp_present, _, _, _)
+          | Types.Sig_module (id, _, _, _, _)
           | Types.Sig_class (id, _, _, _) -> Some id
           | _ -> None) in
-        let names = Py_ident.create ~exports in
+        let erased = List.filter_map signature ~f:(function
+          | Types.Sig_module (id, Types.Mp_absent, _, _, _) -> Some id
+          | _ -> None) in
+        let names = Py_ident.create ~exports |> List.filter ~f:(fun (id, _) ->
+          not (List.exists erased ~f:(Ident.same id))) in
         ctx.module_fields <- (unit_name, names) :: ctx.module_fields;
         names in
   match List.find_opt names ~f:(fun (id, _) -> Ident.name id = name) with
@@ -219,8 +223,13 @@ let module_imports ctx =
     names = [("import_module", Some "_mel_import_module")]} :: imports
   else imports
 
-let export_name_map names =
-  Py.Dict (List.map names ~f:(fun (id, name) -> Py.Str (Ident.name id), Py.Str name))
+let export_name_map ?(erased = []) names =
+  (* Runtime field lookup must retain the constructor namespace if an erased
+     module alias shares its spelling. Aliases have their own Python attributes
+     and OCaml normalizes their paths before runtime field access. *)
+  let absent, present = List.partition names ~f:(fun (id, _) ->
+    List.exists erased ~f:(Ident.same id)) in
+  Py.Dict (List.map (absent @ present) ~f:(fun (id, name) -> Py.Str (Ident.name id), Py.Str name))
 
 (* Compiler temporaries are disjoint from source exports and locals. *)
 let fresh_temp ctx =
@@ -940,10 +949,113 @@ let dump_groups groups =
           Format.eprintf "%a@." Lam_group.pp_group group)
   | _ -> ()
 
-let render ~exports ~dependencies ~required_globals groups =
+(* OCaml erases aliases (Mp_absent) from the runtime module block, even in
+   ordinary alias-only units. Python callers still need those public fields.
+   Recover only aliases in the final signature, never hidden implementation
+   bindings, and include them in the same public-name allocation as values. *)
+let render ~typing_env ~signature ~exports ~dependencies ~required_globals groups =
+  let rec module_signature env seen mty =
+    match Mtype.scrape env mty with
+    | Types.Mty_signature sg -> Some sg
+    | Types.Mty_alias path when not (List.mem path ~set:seen) ->
+        let md = Env.find_module path env in
+        module_signature env (path :: seen) md.Types.md_type
+    | _ -> None in
+  let field env = function
+    | Types.Sig_value (_, {val_kind = Types.Val_prim _; _}, _) -> None
+    | Types.Sig_value (id, _, _) | Types.Sig_typext (id, _, _, _)
+    | Types.Sig_class (id, _, _, _) -> Some (id, None, None)
+    | Types.Sig_module (id, presence, md, _, _) ->
+        let alias = match presence, md.Types.md_type with
+          | Types.Mp_absent, Types.Mty_alias path -> Some path | _ -> None in
+        let nested = match alias with
+          | Some _ -> None
+          | None -> module_signature env [] md.Types.md_type in
+        Some (id, alias, nested)
+    | _ -> None in
+  let typing_env = Env.add_signature signature typing_env in
+  let fields = List.filter_map signature ~f:(field typing_env) in
+  (* Runtime Lam exports retain signature order, but coercion may rename their
+     identifiers. Consume them by position, keeping erased aliases distinct
+     from runtime items in other OCaml namespaces with the same spelling. *)
+  let remaining = ref exports in
+  let fields = List.map fields ~f:(fun (id, alias, nested) ->
+    match alias with
+    | Some _ -> (id, id, alias, nested)
+    | None -> match !remaining with
+      | export :: rest -> remaining := rest; (id, export, alias, nested)
+      | [] -> unsupported_at Location.none "module signature/export mismatch") in
+  let exports = if signature = [] then exports else
+    List.map fields ~f:(fun (_, export, _, _) -> export) in
   dump_groups groups;
   let ctx = create_context ~exports () in
   let program = List.concat (List.map groups ~f:(lower_group ctx)) in
+  let root_scope = List.map fields ~f:(fun (id, export, _, _) ->
+    (id, Py.Call (Py.Name "getattr", [
+      Py.Name "_mel_module_self"; Py.Str (binding_name ctx export)]))) in
+  let rec path_expr scope = function
+    | Path.Pident id when Ident.global id ->
+        Py.Runtime ("caml_module.import_unit", [Py.Str (Ident.name id); Py.Name "__package__"])
+    | Path.Pident id ->
+        (match List.find_opt scope ~f:(fun (bound, _) -> Ident.same bound id) with
+        | Some (_, expr) -> expr
+        | None -> unsupported_at Location.none ("module alias " ^ Ident.name id))
+    | Path.Pdot (parent, name) ->
+        Py.Runtime ("caml_module.get", [path_expr scope parent; Py.Str name])
+    | Path.Papply _ -> unsupported_at Location.none "functor module alias"
+    | Path.Pextra_ty _ -> unsupported_at Location.none "type module alias" in
+  let rec required = function
+    | Path.Pident id -> List.exists required_globals ~f:(Ident.same id)
+    | Path.Pdot (parent, _) -> required parent
+    | _ -> false in
+  let rec path_key = function
+    | Path.Pident id -> Py.Tuple [Py.Str (if Ident.global id then "unit" else "local");
+        Py.Str (Ident.name id)]
+    | Path.Pdot (parent, name) -> Py.Tuple [Py.Str "field"; path_key parent; Py.Str name]
+    | Path.Papply _ | Path.Pextra_ty _ -> unsupported_at Location.none "module alias key" in
+  let alias_entry env scope name path =
+    let path = Env.normalize_module_path None env path in
+    (Py.Str name, Py.Tuple [Py.Lambda {params = []; body = path_expr scope path};
+      Py.Bool (required path); path_key path]) in
+  (* An alias-free destination can still hide aliases on its source object.
+     Complete every concrete public signature; runtime reuses exact matches. *)
+  let rec nested_spec env scope sg =
+    let env = Env.add_signature sg env in
+    let parameter = fresh_temp ctx in
+    let fields = List.filter_map sg ~f:(field env) in
+    let names = Py_ident.create ~exports:(List.map fields ~f:(fun (id, _, _) -> id)) in
+    (* Nested resolvers receive their own module object. Enclosing resolvers
+       remain closures, preserving lexical identity rather than name lookup. *)
+    let scope = List.map fields ~f:(fun (id, _, _) ->
+      (id, Py.Call (Py.Name "getattr", [Py.Name parameter;
+        Py.Str (Py_ident.name names id)]))) @ scope in
+    Py.Lambda {params = [parameter]; body = Py.Tuple [
+      export_name_map ~erased:(List.filter_map fields ~f:(fun (id, alias, _) ->
+        Option.map alias ~f:(fun _ -> id))) names;
+      Py.List (List.map fields ~f:(fun (id, _, _) -> Py.Str (Py_ident.name names id)));
+      Py.Dict (List.filter_map fields ~f:(fun (id, alias, _) ->
+        match alias with
+        | None -> Some (Py.Str (Py_ident.name names id), Py.Str (Ident.name id))
+        | Some _ -> None));
+      Py.Dict (List.filter_map fields ~f:(fun (id, alias, _) ->
+        Option.map alias ~f:(alias_entry env scope (Py_ident.name names id))));
+      Py.Dict (List.filter_map fields ~f:(fun (id, alias, nested) ->
+        match alias, nested with
+        | None, Some sg ->
+            Some (Py.Str (Py_ident.name names id), nested_spec env scope sg)
+        | _ -> None))]} in
+  let aliases = List.filter_map fields ~f:(fun (_, export, alias, _) ->
+    Option.map alias ~f:(alias_entry typing_env root_scope (binding_name ctx export))) in
+  let nested = List.filter_map fields ~f:(fun (_, export, alias, nested) ->
+    match alias, nested with
+    | None, Some sg ->
+        Some (Py.Str (binding_name ctx export), nested_spec typing_env root_scope sg)
+    | _ -> None) in
+  let completion = if aliases = [] && nested = [] then [] else [
+    Py.Assign ("_mel_module_self", Py.Runtime ("caml_module.current", [
+      Py.Call (Py.Name "globals", [])]));
+    Py.Expr (Py.Runtime ("caml_module.complete_unit", [
+      Py.Call (Py.Name "globals", []); Py.Dict aliases; Py.Dict nested]))] in
   Lam_module_ident.Hash_set.iter dependencies ~f:(fun dep ->
     if Ident.name dep.id <> "Stdlib" && not (Lam_compile_env.is_pure_module dep)
     then ignore (module_name ctx dep.id));
@@ -955,9 +1067,10 @@ let render ~exports ~dependencies ~required_globals groups =
      or shadowed bindings must neither affect public collisions nor enter the
      runtime lookup map. Preserve signature order in Python's star-import API. *)
   let program = module_imports ctx @ program @
-    [Py.Assign ("__melange_export_names", export_name_map ctx.names);
+    [Py.Assign ("__melange_export_names", export_name_map ~erased:(List.filter_map fields
+       ~f:(fun (_, export, alias, _) -> Option.map alias ~f:(fun _ -> export))) ctx.names);
      Py.Assign ("__all__", Py.List (List.map exports ~f:(fun id ->
-       Py.Str (binding_name ctx id))))] in
+       Py.Str (binding_name ctx id))))] @ completion in
   (* A try suite retains module scope, unlike a main() function. Snapshot the
      entry-point flag before any OCaml binding runs; imports re-raise unchanged.
      Keep future directives outside the suite (and before generated imports). *)

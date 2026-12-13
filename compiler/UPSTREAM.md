@@ -336,3 +336,17 @@ optimization. The traversal also checks nested and unused declarations, so
 optimization cannot silently remove an unsupported `module rec`. JavaScript
 compilation retains its existing recursive-module behavior. The upstream-change
 allowlist keeps one path entry for this file and records this additional change.
+
+NAT-788 forwards the final public signature and typing environment from
+`jscomp/core/js_implementation.cppo.ml` through optional arguments in
+`jscomp/core/lam_compile_main.cppo.ml` and its `.mli` to the Python emitter.
+This recovers erased aliases, expands named module types in their lexical
+environment, and keeps same-spelling exception/module exports distinct after
+Lam coercion. The JavaScript emission branch does not consume these arguments.
+
+NAT-788 also changes `vendor/melange-compiler-libs/lambda/lambda.ml` so
+`transl_extension_path` normalizes only the module prefix of a constructor
+path. Normalizing the terminal constructor as a module incorrectly follows an
+unrelated same-name alias (`Dual.M` to `B`) before constructor address lookup.
+This shared frontend correction preserves ordinary paths and is checked with
+native OCaml separate compilation and the pinned upstream JavaScript suite.

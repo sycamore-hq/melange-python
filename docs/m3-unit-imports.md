@@ -130,3 +130,62 @@ types, partial calls, generative exceptions, and keyword/apostrophe/dunder names
 Runtime probes verify exact compilation-unit identity, namespace construction,
 signature hiding, and reordered raw-name lookup. Recursive modules are rejected
 before Lambda optimization; see [unsupported operations](unsupported.md).
+
+NAT-788 checks `open`, `let open`, local `M.(...)`, and `include` through the
+shared frontend. Included fields already appear in the final Lam exports;
+Python publishes their stable names in `__all__` and `__melange_export_names`,
+respecting signature filtering and later shadowing.
+
+OCaml's final signature also contains erased (`Mp_absent`) module aliases.
+Python recovers these aliases from the final public signature and allocates their
+names together with runtime fields in signature order. Runtime export identifiers
+are paired by signature position because coercion may rename them; matching by
+spelling would conflate an exception and a module with the same name.
+
+Required globals still import eagerly. Erased aliases whose targets are absent
+from required globals resolve only on attribute access, using a PEP 562 module
+`__getattr__` and caching the result in module globals. This lets `-no-alias-deps`
+wrapper units import without their targets' Python implementations or side
+effects. Lazy imports use the same package-relative loader rule as eager imports
+and retain Python's canonical module identity. Unknown names raise
+`AttributeError`; failed target imports are not cached.
+
+Materialized nested modules use a `SimpleNamespace` subclass with the same lazy
+alias behavior. Final-signature completion recovers their erased aliases and
+updates export-name allocation when aliases introduce collisions. Named module
+types are expanded in the final typing environment, extended with each nested
+signature. Alias resolvers capture their lexical module objects. A restricted
+signature builds a fresh view and leaves the shared source module untouched.
+Already published objects with matching signatures retain their identity without
+forcing lazy aliases. Hidden aliases stay outside public exports; empty units
+still publish empty export metadata.
+
+Constructor address lookup normalizes only the enclosing module path, keeping
+an exception separate from a same-spelling module alias. Public runtime lookup
+maps prefer the constructor when an erased alias shares its spelling; the alias
+still has its own allocated Python attribute. This also covers nested modules
+and signatures where the alias precedes the exception.
+
+`tests/packages/open_include` compares stdout byte-for-byte with native OCaml
+5.3.0 and checks direct Python calls, star imports, alias-only files, transitive
+and constrained aliases, nested paths, sanitized-name collisions, initialization,
+and filtered/shadowed includes under `@runtest`.
+
+Signature completion traverses alias-free destination signatures too: hiding the
+last alias still requires a view, including within nested modules. The package
+regressions run with `PYTHONPATH` unset and use the Dune-installed runtime copied
+into each output root by `scripts/install-python-runtime.py`.
+
+One export-completion pass memoizes views by raw module identity and normalized
+public signature, including alias target paths and nested signatures. The memo
+retains each raw object until completion finishes, so its identity cannot be
+reused during the pass. Same-unit pass-through exports share one completed view;
+a different constraint still gets an isolated view without modifying the source.
+
+Publication enriches an unsealed local module in place only for an additive
+completion that keeps every existing field and child identity. It seals the
+result with its normalized signature, preserving first-class values captured
+before publication. Completion plans all public views first, so an earlier
+narrow export cannot claim the shared raw object. Narrowing, renaming, and
+constraints on sealed modules use isolated views; exact sealed signatures reuse
+the published object.
