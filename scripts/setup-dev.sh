@@ -13,7 +13,7 @@ fi
 mkdir -p "$HOME/.cache/opam-tmp"
 export TMPDIR="$HOME/.cache/opam-tmp"
 # CI calls this same script: no separately maintained dependency list.
-opam install -y dune.3.24.2 cmdliner.2.1.2 cppo.1.8.0 dune-build-info.3.24.2 ppxlib.0.39.0 menhir.20260209
+opam install -y dune.3.24.2 cmdliner.2.1.2 cppo.1.8.0 dune-build-info.3.24.2 ppxlib.0.39.0 menhir.20260209 reason.3.18.0 merlin.5.6-503
 py=$(command -v python3)
 if [ ! -x .venv/bin/python ]; then
   if command -v uv >/dev/null 2>&1; then

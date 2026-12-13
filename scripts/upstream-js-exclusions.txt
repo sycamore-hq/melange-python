@@ -1,0 +1,10 @@
+# Pinned Melange ddc1436070616766f45e5000b7822c7156c36515, OCaml 5.3.0 / Dune 3.24.2.
+# Format: case.t | concrete upstream toolchain incompatibility (Coordinator NAT-845 decision).
+labeled-tuples.t | OCaml 5.3 parser rejects OCaml 5.4+ labelled tuple syntax (Syntax error).
+ocaml-14200.t | OCaml 5.3 parser rejects +- variance syntax (type_variance expected).
+syntactic-function-arity.t | OCaml 5.3 lambda identifiers differ from upstream's newer-toolchain snapshot.
+unicode-in-regular-strings.t | OCaml 5.3 diagnostic quotes constant and type names, unlike upstream snapshot.
+hidden-deps.t | OCaml 5.3 diagnostic span and CPPO ./ source prefix differ from upstream snapshot.
+flags.t | OCaml 5.3 diagnostic hint indentation and line wrapping differ from upstream snapshot.
+melange-ppx.t | Dune 3.24 displays .melange_src/x.pp.ml instead of x.pp.ml.
+editor-stdlib-gotodef.t | Merlin 5.6-503 with Dune 3.24 cannot locate Melange source definitions.

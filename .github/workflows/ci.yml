@@ -16,11 +16,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.16.0"
+      - name: Install upstream blackbox system dependencies
+        run: sudo apt-get update && sudo apt-get install -y jq tree
       - name: Set up development environment
         run: opam exec -- ./scripts/setup-dev.sh
       - name: Run project tests
         run: opam exec -- make test
-      - name: Check upstream JavaScript target
+      - name: Run pinned upstream JavaScript blackbox suite
         run: opam exec -- make test-upstream
       - name: Check for handwritten JavaScript
         run: opam exec -- make check-no-js

@@ -1,4 +1,4 @@
-.PHONY: test test-upstream check-no-js
+.PHONY: test test-upstream test-upstream-smoke check-no-js
 
 # setup-dev.sh creates .venv when the system Python cannot install pytest.
 ifneq ($(wildcard .venv/bin/python),)
@@ -12,8 +12,12 @@ test:
 	dune build @runtest
 	$(PYTHON) -m pytest -q runtime/python/tests scripts/tests
 
-# JavaScript-target smoke check; full upstream suite execution follows in NAT-845.
+# Full pinned upstream JavaScript blackbox suite, locally and in CI.
 test-upstream:
+	scripts/test-upstream.sh
+
+# Fast local JavaScript-target smoke check.
+test-upstream-smoke:
 	scripts/js-smoke.sh
 
 check-no-js:
