@@ -177,3 +177,26 @@ def test_interface_only_dependencies_in_symlink_sandbox():
         output = ROOT / '_build/default' / package.relative_to(ROOT) / 'dist'
         assert subprocess.check_output([sys.executable, '-m', 'Main'],
                                        cwd=output, env=environment) == b'43\n'
+
+
+@pytest.mark.parametrize('name', ['sqrt', 'raw', 'value_error'])
+def test_ffi_committed_rules(name):
+    package = ROOT / 'tests/ffi' / name
+    options = dict(ppx='melppx', py_library=name == 'value_error')
+    assert gen.generate(package, **options) == (package / 'dune.inc').read_text()
+    command = [sys.executable, str(SCRIPT), str(package), '--ppx', 'melppx', '--check']
+    if options['py_library']:
+        command.append('--py-library')
+    subprocess.run(command, check=True)
+
+
+def test_ppx_and_py_library(tmp_path):
+    source(tmp_path, 'main.ml', 'let () = ()')
+    plain = gen.generate(tmp_path)
+    assert '-ppx' not in plain and 'lib/py' not in plain
+    rules = gen.generate(tmp_path, ppx='melppx', py_library=True)
+    assert '-ppx %{bin:melppx}' in rules
+    assert '(target Py.py)' in rules and '(target Py.cmi)' in rules
+    assert '(target py.cmj)' in rules
+    with pytest.raises(ValueError, match='ppx must be melppx'):
+        gen.generate(tmp_path, ppx='other')

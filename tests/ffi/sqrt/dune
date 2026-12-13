@@ -1,0 +1,12 @@
+; SPDX-License-Identifier: MIT
+(include dune.inc)
+(rule
+ (alias runtest)
+ (deps (alias py) dist/Main.py dist/__init__.py dist/melange_runtime expected.stdout
+ )
+ (action
+  (progn
+   (chdir dist (run python3 -m py_compile Main.py))
+   (with-stdout-to actual.stdout
+    (chdir dist (run env -u PYTHONPATH python3 -m Main)))
+   (diff expected.stdout actual.stdout))))
