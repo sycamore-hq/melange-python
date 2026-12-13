@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Exercise raw containment through the real frontend and generated modules."""
 import os
+import json
 from pathlib import Path
 import subprocess
 
@@ -43,7 +44,7 @@ for token in ['"""a\nb"""', "'''single'''", 'r"""a"""', 'b"""a"""',
 for token in ['"a\\\nb"', 'f"{(\n    42\n)=}"', 't"{(\n    42\n)=}"']:
     for form in [expr, lambda x: stmt('value = ' + x), lambda x: nested('value = ' + x)]:
         reject(form(token), physical)
-for code in ['', '  ', 'x = 1\ny = 2', 'x = 1', '(x = 1)', 'a; b', 'a\nb', 'def f(): pass', 'if True: 1', 'x: int', '(1]', '(1']:
+for code in ['', '  ', 'x = 1\ny = 2', 'x = 1', '(x = 1)', 'a; b', 'a\nb', '1\n2', "'a'\n1", "1\n'b'", 'def f(): pass', 'if True: 1', 'x: int', '(1]', '(1']:
     reject(expr(code))
 for code in ['if True:', 'x = 1\n  x = 2', 'if True:\n\tx = 1',
              'if True:\n    x = 1\n  x = 2']:
@@ -62,9 +63,37 @@ for source, suffix in [('val x : [%py.raw "int"]', 'mli'),
 # The OCaml parser rejects a structure extension in a value slot before PPX.
 assert compile_source('let x = [%%py.raw "x = 1"]').returncode != 0
 
+
+# Review regressions: a payload must never capture generated code or turn the
+# surrounding OCaml function into a generator.
+for code in ['if False: \\', 'x = 1 \\\n', 'x = 1 \\\n   ', 'x = (1', 'x = [1', 'x = {1']:
+    reject(nested(code))
+for code in ['1 + \\', '1 + \\\n', '(1', '[1', '{1']:
+    reject(expr(code))
+for prefix in ['f', 't']:
+    for code in [prefix + '"{(yield 1)}"', prefix + '"{(1]}"',
+                 prefix + '"{1:{(yield 1)}}"', prefix + '"{f\"{(yield 1)}\"}"']:
+        reject(expr(code))
+        reject(nested('value = ' + code))
+reject(expr('(yield 1)'))
+for code in ['def inner(x=(yield 1)): pass',
+             'def inner(x=(yield 1)):\n    pass',
+             'def inner(\n    x=(yield 1)\n):\n    pass',
+             'def inner(x: (yield 1)): pass',
+             'def inner() -> (yield 1): pass',
+             '@(yield 1)\ndef inner(): pass',
+             'def inner(x=f"{(yield 1)}"): pass']:
+    reject(nested(code.replace('\n', '\n')), 'context-escaping statement')
+for ending in ['\n', '\r', '\r\n']:
+    reject(nested(('if (\n    True\n):').replace('\n', '\n').replace('\n', ending)))
+    reject(nested(('x = 1\n  x = 2').replace('\n', '\n').replace('\n', ending)))
+    for prefix in ['', 'f', 't']:
+        reject(expr(prefix + '"a' + ending + 'b"'), physical)
+
 positive = r'''
 [%%py.raw {raw|
   # """ in a comment is data
+  λreturn = 42
   value = "a\nb"
   assert value == chr(97) + chr(10) + chr(98)
   assert "\"\"\"" == '"' * 3
@@ -79,6 +108,11 @@ positive = r'''
 |raw}]
 let text : string = [%py.raw {raw|"a\nb"|raw}]
 let () = assert (text = "a\nb")
+let adjacent : string = [%py.raw {raw|'a'
+'b'|raw}]
+let () = assert (adjacent = "ab")
+let unicode : int = [%py.raw {raw|λreturn|raw}]
+let () = assert (unicode = 42)
 let keyword : int = [%py.raw {raw|dict(value=42)["value"]|raw}]
 let () = assert (keyword = 42)
 let formatted : string = [%py.raw {raw|f"{(42)=}"|raw}]
@@ -111,4 +145,33 @@ subprocess.run(['python3', '-m', 'py_compile', 'Probe.py'], check=True)
 env = dict(os.environ)
 env.pop('PYTHONPATH', None)
 subprocess.run(['python3', 'Probe.py'], env=env, check=True)
+
+for ending in ['\n', '\r\n', '\r']:
+    block = """a = 1
+b = 2
+def add(
+    a, b
+):
+    return a + b
+x = 1 + \\
+    2
+if (
+    True
+):
+    assert add(a, b) == x
+assert f"{(42)=}" == '(42)=42'
+def one_line(x=f"{42}"): return int(x)
+assert one_line() == 42
+def generator():
+    yield f"{(yield 1)}"
+"""
+    for raw_block in [stmt(block.replace('\n', ending)),
+                      '[%%py.raw ' + json.dumps(block.replace('\n', ending)) + ']']:
+        source = ('let run () = let module M = struct\n' + raw_block
+                  + '\nlet value : int = [%py.raw "add(a, b)"]\nend in\n'
+                    'assert (M.value = 3); print_endline "ran"\nlet () = run ()\n')
+        result = compile_source(source)
+        assert result.returncode == 0, result.stderr
+        subprocess.run(['python3', '-m', 'py_compile', 'Probe.py'], check=True)
+        assert subprocess.check_output(['python3', 'Probe.py'], env=env) == b'ran\n'
 print('raw Python lexical, placement, indentation, and execution checks passed')
