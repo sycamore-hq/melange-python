@@ -23,6 +23,8 @@ def test_repository_inventory():
 @pytest.mark.parametrize('mutation,match', [
     (lambda text: text.replace(row('List') + '\n', ''), 'coverage'),
     (lambda text: text.replace(row('List'), row('List') + '\n' + row('List')), 'duplicates'),
+    (lambda text: text.replace(row('List'), row('List') + '\n ' + row('List')), 'noncanonical table row'),
+    (lambda text: text.replace(row('List'), row('List') + '\n' + row('List').strip('|')), 'noncanonical table row'),
     (lambda text: text.replace('| List |', '| StaleModule |'), 'unknown'),
     (lambda text: text.replace(row('Marshal'), row('Marshal').rsplit('|', 2)[0] + '| |'), 'missing reason'),
     (lambda text: text.replace(row('Sys'), row('Sys').rsplit('|', 2)[0] + '| |'), 'missing reason'),

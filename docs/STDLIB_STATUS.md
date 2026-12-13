@@ -34,31 +34,31 @@ owns import verification; these test issues add no Stdlib source modules.
 | Module | Source file(s) | Planned M5 status | Controlling issue | M5 exit (NAT-817) | Rationale / limits |
 | --- | --- | --- | --- | --- | --- |
 | Arg | [arg.ml](../compiler/jscomp/stdlib/arg.ml), [arg.mli](../compiler/jscomp/stdlib/arg.mli) | unsupported | [NAT-801] | no | Command-line parser is outside the selected M5 subset; no port/test owner. |
-| Array | [array.cppo.ml](../compiler/jscomp/stdlib/array.cppo.ml), [array.mli](../compiler/jscomp/stdlib/array.mli) | supported | [NAT-811] | yes | Collection or labelled facade; verify common operations and document non-tail-recursive limits in NAT-811. |
+| Array | [array.cppo.ml](../compiler/jscomp/stdlib/array.cppo.ml), [array.mli](../compiler/jscomp/stdlib/array.mli) | supported | [NAT-811] | yes | NAT-812 compiles this prerequisite early for the prelude/Float dependency closure (order below); NAT-811 owns the complete API/collection verification and recursion limits. |
 | ArrayLabels | [arrayLabels.ml](../compiler/jscomp/stdlib/arrayLabels.ml), [arrayLabels.mli](../compiler/jscomp/stdlib/arrayLabels.mli) | supported | [NAT-811] | yes | Collection or labelled facade; verify common operations and document non-tail-recursive limits in NAT-811. |
-| Atomic | [atomic.cppo.ml](../compiler/jscomp/stdlib/atomic.cppo.ml), [atomic.cppo.mli](../compiler/jscomp/stdlib/atomic.cppo.mli) | stub | [NAT-813] | yes | Sequential cells via CamlinternalAtomic only; no cross-thread atomicity or memory-order guarantees. |
+| Atomic | [atomic.cppo.ml](../compiler/jscomp/stdlib/atomic.cppo.ml), [atomic.cppo.mli](../compiler/jscomp/stdlib/atomic.cppo.mli) | stub | [NAT-812] | yes | Required by Seq and Lazy before NAT-813: sequential make/get/set/exchange/identity-CAS/fetch-add via CamlinternalAtomic; no cross-thread atomicity or memory ordering. |
 | Bool | [bool.cppo.ml](../compiler/jscomp/stdlib/bool.cppo.ml), [bool.mli](../compiler/jscomp/stdlib/bool.mli) | supported | [NAT-812] | yes | Required prelude; runtime dependencies land before compilation. |
-| Buffer | [buffer.ml](../compiler/jscomp/stdlib/buffer.ml), [buffer.mli](../compiler/jscomp/stdlib/buffer.mli) | supported | [NAT-811] | yes | Collection or labelled facade; verify common operations and document non-tail-recursive limits in NAT-811. |
-| Bytes | [bytes.ml](../compiler/jscomp/stdlib/bytes.ml), [bytes.mli](../compiler/jscomp/stdlib/bytes.mli) | supported | [NAT-811] | yes | Collection or labelled facade; verify common operations and document non-tail-recursive limits in NAT-811. |
+| Buffer | [buffer.ml](../compiler/jscomp/stdlib/buffer.ml), [buffer.mli](../compiler/jscomp/stdlib/buffer.mli) | supported | [NAT-811] | yes | NAT-812 compiles this prerequisite early for the prelude/Float dependency closure (order below); NAT-811 owns the complete API/collection verification and recursion limits. |
+| Bytes | [bytes.ml](../compiler/jscomp/stdlib/bytes.ml), [bytes.mli](../compiler/jscomp/stdlib/bytes.mli) | supported | [NAT-811] | yes | NAT-812 compiles this prerequisite early for the prelude/Float dependency closure (order below); NAT-811 owns the complete API/collection verification and recursion limits. |
 | BytesLabels | [bytesLabels.ml](../compiler/jscomp/stdlib/bytesLabels.ml), [bytesLabels.mli](../compiler/jscomp/stdlib/bytesLabels.mli) | supported | [NAT-811] | yes | Collection or labelled facade; verify common operations and document non-tail-recursive limits in NAT-811. |
 | Callback | [callback.ml](../compiler/jscomp/stdlib/callback.ml), [callback.mli](../compiler/jscomp/stdlib/callback.mli) | unsupported | [NAT-801] | no | Native C callback registration has no Python-target embedding contract. |
-| CamlinternalAtomic | [camlinternalAtomic.ml](../compiler/jscomp/stdlib/camlinternalAtomic.ml), [camlinternalAtomic.mli](../compiler/jscomp/stdlib/camlinternalAtomic.mli) | stub | [NAT-812] | yes | Required before Stdlib: sequential mutable cells and identity CAS only. Remove JS-only mel.config for Python; no synchronization guarantees. |
+| CamlinternalAtomic | [camlinternalAtomic.ml](../compiler/jscomp/stdlib/camlinternalAtomic.ml), [camlinternalAtomic.mli](../compiler/jscomp/stdlib/camlinternalAtomic.mli) | stub | [NAT-812] | yes | Compile before Stdlib with -nopervasives; pin uses mutable v cells, %eq, %addint and %ignore. No JS config or domain-token primitive occurs in this module; no synchronization guarantees. |
 | CamlinternalFormat | [camlinternalFormat.cppo.ml](../compiler/jscomp/stdlib/camlinternalFormat.cppo.ml), [camlinternalFormat.mli](../compiler/jscomp/stdlib/camlinternalFormat.mli) | supported | [NAT-814] | yes | Formatting implementation; needs NAT-810 numeric text and NAT-809 channel output. |
-| CamlinternalFormatBasics | [camlinternalFormatBasics.ml](../compiler/jscomp/stdlib/camlinternalFormatBasics.ml), [camlinternalFormatBasics.mli](../compiler/jscomp/stdlib/camlinternalFormatBasics.mli) | supported | [NAT-814] | yes | Formatting implementation; needs NAT-810 numeric text and NAT-809 channel output. |
-| CamlinternalLazy | [camlinternalLazy.ml](../compiler/jscomp/stdlib/camlinternalLazy.ml), [camlinternalLazy.mli](../compiler/jscomp/stdlib/camlinternalLazy.mli) | unsupported | [NAT-801] | no | Upstream lazy forcing inspects Obj tags and uses JS representation casts; no M5 library port/test owner. |
+| CamlinternalFormatBasics | [camlinternalFormatBasics.ml](../compiler/jscomp/stdlib/camlinternalFormatBasics.ml), [camlinternalFormatBasics.mli](../compiler/jscomp/stdlib/camlinternalFormatBasics.mli) | supported | [NAT-812] | yes | Bootstrap format types required before Stdlib (-nopervasives); NAT-812 compiles them first. NAT-814 verifies their use by CamlinternalFormat/Printf/Format. |
+| CamlinternalLazy | [camlinternalLazy.ml](../compiler/jscomp/stdlib/camlinternalLazy.ml), [camlinternalLazy.mli](../compiler/jscomp/stdlib/camlinternalLazy.mli) | partial | [NAT-812] | yes | Required by Lazy: adapt LAZY_DONE/VAL fields and uncurried casts to Python lazy representation; remove this file’s mel.config/mel.as forms. Replace Obj-based indirect with sequential identity; no Obj library dependency or concurrent forcing guarantee. |
 | CamlinternalMod | [camlinternalMod.cppo.ml](../compiler/jscomp/stdlib/camlinternalMod.cppo.ml), [camlinternalMod.cppo.mli](../compiler/jscomp/stdlib/camlinternalMod.cppo.mli) | unsupported | [NAT-801] | no | Recursive-module support uses Obj heap operations and CamlinternalOO dummy classes; outside the selected M5 library subset. |
 | CamlinternalOO | [camlinternalOO.cppo.ml](../compiler/jscomp/stdlib/camlinternalOO.cppo.ml), [camlinternalOO.cppo.mli](../compiler/jscomp/stdlib/camlinternalOO.cppo.mli) | unsupported | [NAT-801] | no | JS object runtime needs NAT-804 preprocessing, but M5 selects no OO library port/tests. |
 | Char | [char.ml](../compiler/jscomp/stdlib/char.ml), [char.mli](../compiler/jscomp/stdlib/char.mli) | supported | [NAT-812] | yes | Required prelude; runtime dependencies land before compilation. |
 | Complex | [complex.ml](../compiler/jscomp/stdlib/complex.ml), [complex.mli](../compiler/jscomp/stdlib/complex.mli) | unsupported | [NAT-801] | no | Complex arithmetic is outside the selected M5 subset; no port/test owner. |
-| Digest | [digest.ml](../compiler/jscomp/stdlib/digest.ml), [digest.mli](../compiler/jscomp/stdlib/digest.mli) | unsupported | [NAT-801] | no | Native digest and file hashing primitives have no selected Python implementation. |
-| Domain | [domain.ml](../compiler/jscomp/stdlib/domain.ml), [domain.mli](../compiler/jscomp/stdlib/domain.mli) | stub | [NAT-813] | yes | Only single-domain DLS and main-domain identity for Hashtbl/Random; replace upstream Js.Promise implementation. No spawning, joining or parallel execution. |
+| Digest | [digest.ml](../compiler/jscomp/stdlib/digest.ml), [digest.mli](../compiler/jscomp/stdlib/digest.mli) | unsupported | [NAT-801] | no | Full digest/file API has no M5 port; NAT-813 uses a private Python MD5 seed-mixing helper inside Random instead of importing Digest or In_channel. |
+| Domain | [domain.ml](../compiler/jscomp/stdlib/domain.ml), [domain.mli](../compiler/jscomp/stdlib/domain.mli) | stub | [NAT-813] | yes | Compile a replacement before Hashtbl and Format: single-domain DLS.new_key/get/set (ignore split_from_parent since no spawn), main-domain identity; at_exit forwards to Stdlib.at_exit, before_first_spawn accepts registration without executing it. Replace Js.Promise spawn/join with explicit unsupported errors; no Fun/List/Queue/Printexc dependency in stub. |
 | Dynarray | [dynarray.cppo.ml](../compiler/jscomp/stdlib/dynarray.cppo.ml), [dynarray.cppo.mli](../compiler/jscomp/stdlib/dynarray.cppo.mli) | unsupported | [NAT-801] | no | Resizable arrays exceed NAT-811 fixed-array scope; no M5 port/test owner. |
 | Either | [either.ml](../compiler/jscomp/stdlib/either.ml), [either.mli](../compiler/jscomp/stdlib/either.mli) | supported | [NAT-812] | yes | Required prelude; runtime dependencies land before compilation. |
 | Ephemeron | [ephemeron.ml](../compiler/jscomp/stdlib/ephemeron.ml), [ephemeron.mli](../compiler/jscomp/stdlib/ephemeron.mli) | unsupported | [NAT-801] | no | OCaml key/data GC reachability does not map to ordinary Python dictionaries. |
 | Filename | [filename.cppo.ml](../compiler/jscomp/stdlib/filename.cppo.ml), [filename.mli](../compiler/jscomp/stdlib/filename.mli) | unsupported | [NAT-801] | no | Platform paths and temporary files exceed the NAT-809 required system subset. |
 | Float | [float.cppo.ml](../compiler/jscomp/stdlib/float.cppo.ml), [float.cppo.mli](../compiler/jscomp/stdlib/float.cppo.mli) | supported | [NAT-812] | yes | Required prelude; runtime dependencies land before compilation. |
-| Format | [format.ml](../compiler/jscomp/stdlib/format.ml), [format.mli](../compiler/jscomp/stdlib/format.mli) | partial | [NAT-814] | yes | Selected formatter operations and vertical-box example from NAT-814; native runtime/channel integrations beyond those operations are not promised. |
-| Fun | [fun.ml](../compiler/jscomp/stdlib/fun.ml), [fun.mli](../compiler/jscomp/stdlib/fun.mli) | supported | [NAT-812] | yes | Required prelude; runtime dependencies land before compilation. |
+| Format | [format.ml](../compiler/jscomp/stdlib/format.ml), [format.mli](../compiler/jscomp/stdlib/format.mli) | partial | [NAT-814] | yes | Build after NAT-813 Domain/Queue/Stack: DLS.new_key/get/set, Domain.at_exit and top-level Domain.before_first_spawn must initialize safely in one domain. Selected formatter operations/vertical-box case; native/concurrent integration excluded. |
+| Fun | [fun.ml](../compiler/jscomp/stdlib/fun.ml), [fun.mli](../compiler/jscomp/stdlib/fun.mli) | supported | [NAT-812] | yes | Compile after reduced bootstrap Printexc (without Printf/Buffer/Array dependency); preserve protect exception behavior. |
 | Gc | [gc.ml](../compiler/jscomp/stdlib/gc.ml), [gc.mli](../compiler/jscomp/stdlib/gc.mli) | unsupported | [NAT-801] | no | OCaml collector controls, statistics, alarms and finalizers cannot expose equivalent Python GC semantics. |
 | Hashtbl | [hashtbl.cppo.ml](../compiler/jscomp/stdlib/hashtbl.cppo.ml), [hashtbl.mli](../compiler/jscomp/stdlib/hashtbl.mli) | supported | [NAT-813] | yes | Container or labelled facade; hashing needs NAT-807 and single-domain dependencies below. |
 | Iarray | [iarray.cppo.ml](../compiler/jscomp/stdlib/iarray.cppo.ml), [iarray.cppo.mli](../compiler/jscomp/stdlib/iarray.cppo.mli) | unsupported | [NAT-801] | no | Immutable arrays exceed NAT-811 selected array operations; no M5 port/test owner. |
@@ -66,9 +66,9 @@ owns import verification; these test issues add no Stdlib source modules.
 | Int | [int.ml](../compiler/jscomp/stdlib/int.ml), [int.mli](../compiler/jscomp/stdlib/int.mli) | supported | [NAT-812] | yes | Required prelude; runtime dependencies land before compilation. |
 | Int32 | [int32.ml](../compiler/jscomp/stdlib/int32.ml), [int32.mli](../compiler/jscomp/stdlib/int32.mli) | supported | [NAT-812] | yes | Numeric prelude dependency; signed-width arithmetic and text need NAT-808 and NAT-810. |
 | Int64 | [int64.ml](../compiler/jscomp/stdlib/int64.ml), [int64.mli](../compiler/jscomp/stdlib/int64.mli) | supported | [NAT-812] | yes | Numeric prelude dependency; signed-width arithmetic and text need NAT-808 and NAT-810. |
-| Lazy | [lazy.ml](../compiler/jscomp/stdlib/lazy.ml), [lazy.mli](../compiler/jscomp/stdlib/lazy.mli) | unsupported | [NAT-801] | no | Lazy module API is outside the selected NAT-812 prelude list; CamlinternalLazy requires unported Obj heap-tag behavior. |
+| Lazy | [lazy.ml](../compiler/jscomp/stdlib/lazy.ml), [lazy.mli](../compiler/jscomp/stdlib/lazy.mli) | partial | [NAT-812] | yes | Required by Seq.memoize: compile with Atomic and adapted CamlinternalLazy before Seq. Preserve from_fun/force, cached exceptions and Undefined; omit Mutexed from Python interface/implementation (native mutex/backtrace primitives). |
 | Lexing | [lexing.cppo.ml](../compiler/jscomp/stdlib/lexing.cppo.ml), [lexing.mli](../compiler/jscomp/stdlib/lexing.mli) | unsupported | [NAT-801] | no | Native lexer-engine primitives are outside the M5 core runtime subset. |
-| List | [list.ml](../compiler/jscomp/stdlib/list.ml), [list.mli](../compiler/jscomp/stdlib/list.mli) | supported | [NAT-811] | yes | Collection or labelled facade; verify common operations and document non-tail-recursive limits in NAT-811. |
+| List | [list.ml](../compiler/jscomp/stdlib/list.ml), [list.mli](../compiler/jscomp/stdlib/list.mli) | supported | [NAT-811] | yes | NAT-812 compiles this prerequisite early for the prelude/Float dependency closure (order below); NAT-811 owns the complete API/collection verification and recursion limits. |
 | ListLabels | [listLabels.ml](../compiler/jscomp/stdlib/listLabels.ml), [listLabels.mli](../compiler/jscomp/stdlib/listLabels.mli) | supported | [NAT-811] | yes | Collection or labelled facade; verify common operations and document non-tail-recursive limits in NAT-811. |
 | Map | [map.ml](../compiler/jscomp/stdlib/map.ml), [map.mli](../compiler/jscomp/stdlib/map.mli) | supported | [NAT-813] | yes | Container or labelled facade; hashing needs NAT-807 and single-domain dependencies below. |
 | Marshal | [marshal.ml](../compiler/jscomp/stdlib/marshal.ml), [marshal.mli](../compiler/jscomp/stdlib/marshal.mli) | unsupported | [NAT-801] | no | OCaml heap/binary serialization and closures are incompatible with Python values; explicitly excluded from release. |
@@ -81,20 +81,20 @@ owns import verification; these test issues add no Stdlib source modules.
 | Pair | [pair.ml](../compiler/jscomp/stdlib/pair.ml), [pair.mli](../compiler/jscomp/stdlib/pair.mli) | supported | [NAT-812] | yes | Required prelude; runtime dependencies land before compilation. |
 | Parsing | [parsing.cppo.ml](../compiler/jscomp/stdlib/parsing.cppo.ml), [parsing.mli](../compiler/jscomp/stdlib/parsing.mli) | unsupported | [NAT-801] | no | Native parser-engine primitives are outside the selected Python runtime. |
 | Pqueue | [pqueue.ml](../compiler/jscomp/stdlib/pqueue.ml), [pqueue.mli](../compiler/jscomp/stdlib/pqueue.mli) | unsupported | [NAT-801] | no | Priority queues exceed the five selected NAT-813 containers; no M5 port/test owner. |
-| Printexc | [printexc.cppo.ml](../compiler/jscomp/stdlib/printexc.cppo.ml), [printexc.mli](../compiler/jscomp/stdlib/printexc.mli) | partial | [NAT-812] | yes | Exception names/printing only; native runtime backtrace introspection is outside the Python representation. JS fragments need NAT-804. |
+| Printexc | [printexc.cppo.ml](../compiler/jscomp/stdlib/printexc.cppo.ml), [printexc.mli](../compiler/jscomp/stdlib/printexc.mli) | partial | [NAT-812] | yes | Bootstrap names/printers and Fun.protect hooks: NAT-812 replaces Printf-based location/error text with direct Python/OCaml text, removes Array/Buffer trace-formatting paths, returns an empty opaque backtrace token and re-raises the same exception for raise_with_backtrace. Native trace introspection excluded; NAT-804 replaces JS forms. |
 | Printf | [printf.ml](../compiler/jscomp/stdlib/printf.ml), [printf.mli](../compiler/jscomp/stdlib/printf.mli) | supported | [NAT-814] | yes | Formatting implementation; needs NAT-810 numeric text and NAT-809 channel output. |
 | Queue | [queue.ml](../compiler/jscomp/stdlib/queue.ml), [queue.mli](../compiler/jscomp/stdlib/queue.mli) | supported | [NAT-813] | yes | Container or labelled facade; hashing needs NAT-807 and single-domain dependencies below. |
-| Random | [random.cppo.ml](../compiler/jscomp/stdlib/random.cppo.ml), [random.cppo.mli](../compiler/jscomp/stdlib/random.cppo.mli) | partial | [NAT-813] | yes | Required for Hashtbl; replace Math.random in NAT-804. Seeded states selected; no cryptographic randomness or native domain splitting promise. |
+| Random | [random.cppo.ml](../compiler/jscomp/stdlib/random.cppo.ml), [random.cppo.mli](../compiler/jscomp/stdlib/random.cppo.mli) | partial | [NAT-813] | yes | Hashtbl dependency: NAT-804 replaces Math.random seed acquisition; NAT-813 replaces Digest.string inside full_init with Python hashlib MD5 over OCaml bytes (same seed mixing), eliminating Digest/In_channel imports. No cryptographic or domain-splitting guarantee. |
 | Repr | [repr.ml](../compiler/jscomp/stdlib/repr.ml), [repr.mli](../compiler/jscomp/stdlib/repr.mli) | unsupported | [NAT-801] | no | Comparison facade is outside the selected NAT-812 prelude list; equivalent selected operators live in Stdlib, with no separate M5 Repr port/test owner. |
 | Result | [result.ml](../compiler/jscomp/stdlib/result.ml), [result.mli](../compiler/jscomp/stdlib/result.mli) | supported | [NAT-812] | yes | Required prelude; runtime dependencies land before compilation. |
 | Scanf | [scanf.ml](../compiler/jscomp/stdlib/scanf.ml), [scanf.mli](../compiler/jscomp/stdlib/scanf.mli) | unsupported | [NAT-801] | no | Input scanning exceeds NAT-814 Printf/Format scope and needs unselected input primitives. |
-| Seq | [seq.ml](../compiler/jscomp/stdlib/seq.ml), [seq.mli](../compiler/jscomp/stdlib/seq.mli) | supported | [NAT-812] | yes | Required prelude; runtime dependencies land before compilation. |
+| Seq | [seq.ml](../compiler/jscomp/stdlib/seq.ml), [seq.mli](../compiler/jscomp/stdlib/seq.mli) | supported | [NAT-812] | yes | Compile only after Either, Lazy/CamlinternalLazy and Atomic/CamlinternalAtomic. memoize needs Lazy.from_fun/force; once needs Atomic.make/exchange. |
 | Set | [set.ml](../compiler/jscomp/stdlib/set.ml), [set.mli](../compiler/jscomp/stdlib/set.mli) | supported | [NAT-813] | yes | Container or labelled facade; hashing needs NAT-807 and single-domain dependencies below. |
 | Stack | [stack.ml](../compiler/jscomp/stdlib/stack.ml), [stack.mli](../compiler/jscomp/stdlib/stack.mli) | supported | [NAT-813] | yes | Container or labelled facade; hashing needs NAT-807 and single-domain dependencies below. |
 | StdLabels | [stdLabels.ml](../compiler/jscomp/stdlib/stdLabels.ml), [stdLabels.mli](../compiler/jscomp/stdlib/stdLabels.mli) | supported | [NAT-811] | yes | Collection or labelled facade; verify common operations and document non-tail-recursive limits in NAT-811. |
 | Std_exit | [std_exit.ml](../compiler/jscomp/stdlib/std_exit.ml), [std_exit.mli](../compiler/jscomp/stdlib/std_exit.mli) | partial | [NAT-812] | yes | Exit-time channel flushing via NAT-809 only; native runtime shutdown hooks are outside scope. |
 | Stdlib | [stdlib.cppo.ml](../compiler/jscomp/stdlib/stdlib.cppo.ml), [stdlib.cppo.mli](../compiler/jscomp/stdlib/stdlib.cppo.mli) | partial | [NAT-812] | yes | Selected prelude API only; Marshal input/output, unsafe heap operations and full native channel APIs remain excluded. Runtime dependencies land before compilation. |
-| String | [string.ml](../compiler/jscomp/stdlib/string.ml), [string.mli](../compiler/jscomp/stdlib/string.mli) | supported | [NAT-811] | yes | Collection or labelled facade; verify common operations and document non-tail-recursive limits in NAT-811. |
+| String | [string.ml](../compiler/jscomp/stdlib/string.ml), [string.mli](../compiler/jscomp/stdlib/string.mli) | supported | [NAT-811] | yes | NAT-812 compiles this prerequisite early for the prelude/Float dependency closure (order below); NAT-811 owns the complete API/collection verification and recursion limits. |
 | StringLabels | [stringLabels.ml](../compiler/jscomp/stdlib/stringLabels.ml), [stringLabels.mli](../compiler/jscomp/stdlib/stringLabels.mli) | supported | [NAT-811] | yes | Collection or labelled facade; verify common operations and document non-tail-recursive limits in NAT-811. |
 | Sys | [sys.cppo.ml](../compiler/jscomp/stdlib/sys.cppo.ml), [sys.cppo.mli](../compiler/jscomp/stdlib/sys.cppo.mli) | stub | [NAT-809] | yes | Only getenv, argv, time, exit, file_exists and required platform constants; signals, process control and other native system operations are outside the selected runtime. |
 | Type | [type.ml](../compiler/jscomp/stdlib/type.ml), [type.mli](../compiler/jscomp/stdlib/type.mli) | unsupported | [NAT-801] | no | Type equality-witness/identifier library is outside the selected M5 subset; no port/test owner. |
@@ -119,23 +119,144 @@ directory or elsewhere in this pinned source tree.
 | Semaphore | unsupported | [NAT-801] | Blocking concurrency primitives are outside the single-threaded runtime contract. |
 | Effect | unsupported | [NAT-801] | Effect handlers and continuation capture/resume need runtime stack support absent from the Python backend; explicitly excluded. |
 
+## Dependency audit and build order
+
+The audit ran `ocamldep -modules` on **both** implementations and interfaces of
+all 68 units. For `.cppo` sources it first ran `cppo -D MELANGE -D
+MELANGE_RELEASE_BUILD -V OCAML:5.3.0`, then restored the escaped predefined
+identifiers as the pinned Dune rules do. The table below is the union for each
+selected unit, intersected with source unit names (plus external `Js`). Local
+functor parameters such as `Args` in Format/Printf are not compilation units.
+All ordinary units also implicitly open Stdlib; CamlinternalAtomic and
+CamlinternalFormatBasics precede it with `-nopervasives`.
+
+These are **pinned-source edges**, not a claim that the current JS sources can
+already compile on Python. Interfaces and runtime dependencies must be treated
+separately. The following target-specific changes close the selected subset:
+
+1. **NAT-803** builds dependency interfaces first with the upstream Stdlib
+   alias-expansion/wrapping rules. Its Python signature and alias list must omit
+   unsupported units, including the absent Effect alias. Supported aliases are
+   signature/type dependencies, not eager initialization of every module in
+   Stdlib. The executable bootstrap prelude needs only CamlinternalFormatBasics,
+   CamlinternalAtomic and runtime operations; do not introduce runtime imports
+   from it back into collections/formatting. NAT-812 preserves this separation
+   when publishing the final prelude. This avoids a Stdlib-to-every-unit cycle.
+2. **NAT-804/NAT-809** supply bootstrap Sys; **NAT-812** supplies reduced
+   Printexc before Fun. Replace its `open Printf`, location `sprintf` calls and
+   error `eprintf` calls with direct Python/OCaml text construction/output;
+   strip Array/Buffer-dependent trace-formatting paths and matching signatures.
+   Keep register_printer/to_string for Fun's top-level printer registration.
+   For Fun.protect, get_raw_backtrace returns an empty opaque token and
+   raise_with_backtrace re-raises the same exception; native trace data is
+   explicitly unavailable. This removes Printexc's Printf/Buffer/Array edges
+   without removing APIs that Fun calls, avoiding a wait for NAT-814.
+3. **NAT-812** compiles sequential CamlinternalAtomic before Stdlib, then Atomic,
+   and a Python CamlinternalLazy/Lazy pair after Sys. CamlinternalLazy's
+   `indirect` becomes identity in a single thread, removing Obj tag inspection;
+   preserve forcing, exception caching and recursive-force Undefined behavior.
+   Lazy.Mutexed is omitted in both source and interface, so its native mutex
+   and raw-backtrace primitives are not required. Either, Lazy and Atomic must
+   exist **before Seq**, not first arrive with NAT-813. Uchar/Char, numeric units,
+   Bool, Unit and Pair follow the prelude; Option and Result follow Seq.
+4. **NAT-812** also builds the prerequisite collection implementations that
+   Float needs: after Seq and Either, build Array and List; after Int/Char/Uchar,
+   build Bytes; then String and Buffer. The audit shows no residual cycle in
+   that order once the bootstrap cuts above are made. Float follows Array/List/
+   Seq. This is prerequisite compilation within the prelude issue, not a promise
+   that the collection verification issue has already passed. **NAT-811** owns
+   complete collection/labelled builds, 20-operation coverage and recursion
+   limits; it reuses the bootstrap artifacts. No NAT-812 work waits on NAT-811.
+5. **NAT-813** builds Mutex and the single-domain replacement, Random, then
+   Hashtbl; List/Seq suffice for Map/Set/Queue/Stack; MoreLabels follows them.
+   The Domain replacement removes its original Js/Fun/List/Printexc/Queue
+   edges in both implementation and interface, including promise-bearing
+   spawn/join signatures; unsupported entry points must not expose Js types. Random's private MD5 helper removes the Digest edge, so there is no
+   transitive requirement for Digest or In_channel.
+6. **NAT-814** runs **after NAT-813**, even though its brief lists only NAT-810
+   and NAT-811 as blockers: Format directly needs Domain, Queue and Stack.
+   CamlinternalFormatBasics was bootstrapped for Stdlib; compile
+   CamlinternalFormat after Buffer/Bytes/Char/Int/String, then Printf, then
+   Format after all its table dependencies. NAT-814 owns final verification
+   of both formatting internals and public formatting APIs. NAT-817 checks
+   every selected import and the ported NAT-816 tests.
+
+No selected target implementation may retain an import of an unsupported unit.
+NAT-803/NAT-805 must re-run dependency/primitive collection after preprocessing;
+a newly surviving edge needs an implementation or an explicit source/interface
+replacement before the dependent module is marked compiled. This plan does not
+claim that a source-level rename alone implements lazy forcing or channel I/O.
+
+| Selected unit | Pinned explicit dependencies (.ml and .mli union) |
+| --- | --- |
+| Array | Seq |
+| ArrayLabels | Array, Seq |
+| Atomic | CamlinternalAtomic |
+| Bool | Stdlib |
+| Buffer | Bytes, Seq, String, Sys, Uchar |
+| Bytes | Char, Int, Seq, Stdlib, Sys, Uchar |
+| BytesLabels | Bytes, Seq, Uchar |
+| CamlinternalAtomic | None |
+| CamlinternalFormat | Buffer, Bytes, CamlinternalFormatBasics, Char, Int, String |
+| CamlinternalFormatBasics | None |
+| CamlinternalLazy | Obj, Sys |
+| Char | None |
+| Domain | Fun, Js, List, Mutex, Printexc, Queue |
+| Either | None |
+| Float | Array, List, Seq, Stdlib |
+| Format | Array, Buffer, Bytes, CamlinternalFormat, CamlinternalFormatBasics, Domain, Either, Int, List, Queue, Seq, Stack, Stdlib, String, Uchar |
+| Fun | Printexc |
+| Hashtbl | Array, Atomic, Domain, Int, Random, Seq |
+| Int | Stdlib, Sys |
+| Int32 | Stdlib, Sys |
+| Int64 | Stdlib |
+| Lazy | Atomic, CamlinternalLazy |
+| List | Either, Seq |
+| ListLabels | Either, List, Seq |
+| Map | List, Seq |
+| MoreLabels | Hashtbl, Map, Seq, Set |
+| Mutex | None |
+| Option | Seq |
+| Pair | None |
+| Printexc | Array, Atomic, Buffer, Printf, Stdlib |
+| Printf | Buffer, CamlinternalFormat, CamlinternalFormatBasics |
+| Queue | Seq |
+| Random | Array, Char, Digest, Int, Int32, Int64, Stdlib, String |
+| Result | Seq |
+| Seq | Atomic, Either, Lazy |
+| Set | List, Seq |
+| Stack | List, Seq |
+| StdLabels | ArrayLabels, BytesLabels, ListLabels, StringLabels |
+| Std_exit | None |
+| Stdlib | Arg, Array, ArrayLabels, Atomic, Bool, Buffer, Bytes, BytesLabels, CamlinternalFormatBasics, Char, Complex, Digest, Domain, Dynarray, Either, Filename, Float, Format, Fun, Gc, Hashtbl, In_channel, Int, Int32, Int64, Lazy, Lexing, List, ListLabels, Map, Marshal, MoreLabels, Mutex, Obj, Oo, Option, Out_channel, Pair, Parsing, Pqueue, Printexc, Printf, Queue, Random, Repr, Result, Scanf, Seq, Set, Stack, StdLabels, String, StringLabels, Sys, Type, Uchar, Unit, Weak |
+| String | Array, Bytes, Char, Int, List, Seq, Stdlib, Uchar |
+| StringLabels | Seq, String, Uchar |
+| Sys | None |
+| Uchar | Char, Stdlib |
+| Unit | None |
+
 ## Limited single-threaded runtime primitives
 
-This planning map is not the generated completeness report. NAT-805 must collect
-actual post-preprocessing `Pccall` names, including units unable to emit Python.
-Names include families and candidate native branches; preprocessing can remove
-calls or replace them with OCaml/Python code. Unresolved calls must be implemented
-by their runtime owner or a separate issue before a module is marked compiled.
+The names in the **pinned spelling** column below were checked against the
+linked source files. A percent-prefixed compiler primitive is distinct from a
+runtime dispatch entry. Only the explicitly labelled **planned runtime** column
+names entries from the M5 issue briefs that do not occur literally in the pin.
+NAT-805 must collect the actual Python-preprocessed `Pccall` names, including
+units unable to emit Python, and account for calls replaced by OCaml/Python.
 
-| Users | Required behavior / candidate primitives | Owner |
+| Users / source evidence | Pinned spelling and required behavior | Planned runtime / owner |
 | --- | --- | --- |
-| String, Bytes, Buffer, Char, Stdlib | Byte-oriented create/get/set/blit/sub/fill and encoded conversions: `caml_create_bytes`, `caml_blit_bytes`, `caml_blit_string`, `caml_bytes_*`, `caml_string_*`, Lam byte loads/stores and checked bounds. | [NAT-806] |
-| Stdlib, Hashtbl, Map, Set | `caml_equal`, `caml_compare`, relational variants, `caml_min`, `caml_max`, `caml_hash`; OCaml field order, NaN/functions and process-stable hashes. | [NAT-807] |
-| Array, labelled arrays, Int64, Random | Array creation/sub/append/concat/blit/fill and Lam get/set; `caml_int64_*` arithmetic, shifts, bit conversions and signed wraparound. | [NAT-808] |
-| Stdlib, Sys, Printf, Format, Std_exit | Python channels: `caml_ml_open_descriptor_in`, `caml_ml_open_descriptor_out`, `caml_ml_output`, `caml_ml_output_*`, `caml_ml_flush`, `caml_ml_out_channels_list`; `caml_sys_getenv`, `caml_sys_argv`, `caml_sys_time`, `caml_sys_exit`, `caml_sys_file_exists`. Output/flush and exit-time flush selected; full input/seek/Marshal channels are not promised. | [NAT-809] |
-| Int, Int32, Int64, Float, Stdlib, formatting internals | `caml_format_int`, `caml_format_float`, width-specific formatting/parsing, `caml_int_of_string`, `caml_float_of_string`; prefixes, separators, negative zero, hex floats and native reference results. | [NAT-810] |
-| CamlinternalAtomic, Atomic, Stdlib, Hashtbl | Sequential make/get/set/exchange/identity-CAS/fetch-add. This pin uses OCaml mutable cells, `%eq` and `%addint`; account for prelude `%atomic_load`/CAS and any surviving `caml_atomic_*` without promising synchronization. | [NAT-805] report; [NAT-812] prelude; [NAT-813] stub |
-| Domain.DLS, Mutex, Hashtbl, Random | One lazy per-key value, main-domain identity, no-op local locks. Any surviving `caml_ml_domain_unique_token` / single-domain hook needs a local identity token, never a spawned domain. Replace this pin's Js.Promise implementation and JS random seeding. | [NAT-805] report; [NAT-804] fragments; [NAT-813] dependencies |
+| [Bytes](../compiler/jscomp/stdlib/bytes.ml), [String](../compiler/jscomp/stdlib/string.ml), Buffer | `caml_create_bytes`, `caml_fill_bytes`, `caml_blit_bytes`, `caml_blit_string`, `caml_bytes_equal`, `caml_string_equal`, `%bytes_safe_get`, `%bytes_safe_set`, `%string_safe_get`, `%bytes_to_string`, `%bytes_of_string`; byte-oriented bounds and encoded conversions. | [NAT-806]; collect remaining width-specific loads/stores in [NAT-805]. |
+| [Stdlib](../compiler/jscomp/stdlib/stdlib.cppo.ml), [Hashtbl](../compiler/jscomp/stdlib/hashtbl.cppo.ml), [String](../compiler/jscomp/stdlib/string.ml) | `%equal`, `%compare`, `caml_hash`, `caml_string_hash`; structural order, NaN/functions and stable hashes. | [NAT-807] plans runtime `caml_equal`, `caml_compare`, `caml_min`, `caml_max`; these are planned dispatch names, not claimed source externals. |
+| [Array](../compiler/jscomp/stdlib/array.cppo.ml), [Int64](../compiler/jscomp/stdlib/int64.ml) | `caml_array_make`, `caml_array_sub`, `caml_array_append` (non-MELANGE branch), `caml_array_concat`, `caml_array_blit`, `%array_safe_get`, `%array_safe_set`; `%int64_add`, `%int64_lsr`, `caml_int64_float_of_bits`; signed-width operations. MELANGE Array append uses a JS send named concat and needs a Python branch. | [NAT-808] array and 64-bit runtime; [NAT-804] target forms; [NAT-805] reports exact calls. |
+| [Stdlib](../compiler/jscomp/stdlib/stdlib.cppo.ml), Printf, Format, Std_exit | `caml_ml_open_descriptor_in`, `caml_ml_open_descriptor_out`, `caml_ml_output`, `caml_ml_output_bytes`, `caml_ml_output_char`, `caml_ml_flush`, `caml_ml_out_channels_list`; Python channels/output/flush and exit-time flushing. Full input/seek/Marshal APIs remain excluded. | [NAT-809]. |
+| [Sys](../compiler/jscomp/stdlib/sys.cppo.ml), Stdlib | `%sys_argv` is the pin's argv primitive; `caml_sys_getenv`, `caml_sys_time`, `caml_sys_file_exists`, `caml_sys_executable_name`, `%backend_type`, `%word_size`, `%int_size`, `%big_endian`, `#os_type` supply selected system values; Stdlib has `caml_sys_exit`. Sys's mel.config/get_index and process external forms need Python replacements. | [NAT-809] plans runtime `caml_sys_argv`: explicitly lower/bridge `%sys_argv` to that entry rather than report it as a source external. [NAT-804] removes JS forms. |
+| [Stdlib](../compiler/jscomp/stdlib/stdlib.cppo.ml), [Int64](../compiler/jscomp/stdlib/int64.ml), numeric/formatting modules | `caml_format_int`, `caml_format_float`, `caml_int_of_string`, `caml_float_of_string`, `caml_int64_format`, `caml_int64_of_string`; bases, separators, negative zero and hex floats. | [NAT-810]. |
+| [CamlinternalAtomic](../compiler/jscomp/stdlib/camlinternalAtomic.ml), [Atomic](../compiler/jscomp/stdlib/atomic.cppo.ml), [Stdlib](../compiler/jscomp/stdlib/stdlib.cppo.ml), Seq | OCaml mutable v cells with `%eq`, `%addint`, `%ignore`; Stdlib uses `%makemutable`, `%atomic_load`, `%atomic_cas`. Sequential make/get/set/exchange/identity-CAS/fetch-add only. No mel.config occurs in CamlinternalAtomic; no domain-token external occurs in Domain. | [NAT-812] compiles both Atomic units before Seq; [NAT-805] records surviving calls. No native atomic runtime family is assumed. |
+| [CamlinternalLazy](../compiler/jscomp/stdlib/camlinternalLazy.ml), [Lazy](../compiler/jscomp/stdlib/lazy.ml), Seq | `%identity` casts, LAZY_DONE/VAL fields, Sys.opaque_identity and `%lazy_force` require Python representation/forcing support. mel.config/mel.as and uncurried forms occur in CamlinternalLazy, not CamlinternalAtomic. Remove Obj-based indirect; omit Lazy.Mutexed's native mutex/backtrace path. | [NAT-804] target forms; [NAT-812] sequential forcing implementation before Seq, preserving cached exceptions/Undefined; [NAT-805] reports primitives. |
+| [Domain](../compiler/jscomp/stdlib/domain.ml), [Format](../compiler/jscomp/stdlib/format.ml), Hashtbl | DLS.new_key/get/set provide one lazily initialized value per key; set must override it. Ignore split_from_parent only because spawn is unsupported. Format registers Domain.at_exit callbacks in formatter initializers: forward registration to Stdlib.at_exit for process-exit flush. Its top-level Domain.before_first_spawn must accept registration at import without running the callback (no spawn will occur). Preserve Format's separate Stdlib.at_exit flush registration. self/main-domain queries return the single-domain identity; no Js.Promise initialization. | [NAT-813] implements stub before Hashtbl and [NAT-814] Format. [NAT-809] exit flushing; [NAT-805] verifies no native domain/token primitives are introduced. |
+| [Printexc](../compiler/jscomp/stdlib/printexc.cppo.ml), [Fun](../compiler/jscomp/stdlib/fun.ml) | `caml_exn_slot_name`, `caml_exn_slot_id`, `caml_get_exception_raw_backtrace`, `%raise_with_backtrace` are pinned spellings. Bootstrap names/printers use Python exception values; raw-backtrace capture returns an empty opaque token, and raising preserves exception identity for Fun.protect. Native trace-formatting APIs are removed. | [NAT-804] JS exception forms; [NAT-812] bootstrap replacement; [NAT-805] reports surviving calls. |
+| [Random](../compiler/jscomp/stdlib/random.cppo.ml) | Math.random raw seed acquisition and Digest.string in State.full_init are real pinned dependencies. Replace the former with Python seed acquisition and the latter with private hashlib MD5 of the same OCaml byte sequence; preserve native seed mixing without importing the excluded Digest module. | [NAT-804] raw fragment; [NAT-813] seed-mixing replacement before Hashtbl. |
 
 No atomic, domain, lock, effect, GC or unsafe heap primitive implies native
 concurrency or heap compatibility. Run [the checker](../scripts/check-stdlib-status.py)

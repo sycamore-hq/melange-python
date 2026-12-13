@@ -11,7 +11,7 @@ SOURCE = Path('compiler/jscomp/stdlib')
 STATUSES = {'supported', 'partial', 'stub', 'unsupported', 'compiled'}
 ISSUES = {801, *range(803, 818)}
 EXCLUSIONS = {'Unix', 'Str', 'Dynlink', 'Thread', 'Condition', 'Semaphore', 'Effect'}
-REQUIRED = set('Stdlib Fun Bool Char Uchar Int Float Option Result Either Unit Pair Seq List Array String Bytes Buffer Hashtbl Map Set Queue Stack Random CamlinternalFormatBasics CamlinternalFormat Printf Format'.split())
+REQUIRED = set('Stdlib Lazy CamlinternalLazy Atomic CamlinternalAtomic Fun Bool Char Uchar Int Float Option Result Either Unit Pair Seq List Array String Bytes Buffer Hashtbl Map Set Queue Stack Random CamlinternalFormatBasics CamlinternalFormat Printf Format'.split())
 
 
 def discover(root):
@@ -33,8 +33,10 @@ def table(document, heading, width):
         raise ValueError(f'missing section: {heading}') from None
     rows = []
     for line in section.splitlines():
-        if not line.startswith('|'):
+        if '|' not in line:
             continue
+        if not line.startswith('|') or not line.endswith('|'):
+            raise ValueError(f'noncanonical table row: {line}')
         cells = [cell.strip() for cell in line.strip('|').split('|')]
         if cells[0] in {'Module', 'Library', '---'}:
             continue
