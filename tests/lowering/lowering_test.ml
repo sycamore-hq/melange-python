@@ -955,3 +955,31 @@ let () =
   check "Recursive eligible function is optimized"
     (Py_pass_tco.apply ~recursive:context.recursive_functions program <> program);
   print_endline "Only Recursive bindings are eligible for self TCO"
+
+let () =
+  let field name = Lam.prim
+      ~primitive:(Lam_primitive.Pfield (0, Fld_module {name}))
+      ~args:[Lam.global_module ~dynamic_import:false (Ident.create_persistent "Stdlib")]
+      ~loc:Location.none in
+  List.iter (fun (source, target) ->
+    check ("Stdlib field " ^ source)
+      (value (field source) =
+       ([Py.ImportFrom {module_ = "melange_runtime.shim";
+          names = [("Stdlib", Some "_mel_stdlib")]}],
+        Py.Attr (Py.Name "_mel_stdlib", target))))
+    ["abs", "abs"; "@", "append"; "Exit", "_exit_id";
+     "max_int", "max_int"; "min_int", "min_int"; "ignore", "ignore"];
+  check "predefined exception path preserved"
+    (value (field "Not_found") =
+      ([], Py.Runtime ("caml_exceptions.builtin_id", [Py.Str "Not_found"])));
+  check "unsupported Stdlib fails closed"
+    (try ignore (value (field "read_line")); false with Location.Error _ -> true);
+  let pre, expression = value (field "abs") in
+  run_python (Py_pass_scope.apply
+    (Py.Assign ("Stdlib", Py.Int 99) :: pre @
+     [Py.Assign ("answer", Py.Call (expression, [Py.Int (-5)]))]))
+    "assert Stdlib == 99\nassert answer == 5\n" "";
+  let alias = Ident.create_local "_mel_stdlib" in
+  let names = Py_ident.create ~exports:[alias] in
+  check "shim alias cannot be a source export"
+    (Py_ident.name names alias <> "_mel_stdlib")

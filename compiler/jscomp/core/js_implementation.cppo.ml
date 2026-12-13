@@ -203,6 +203,11 @@ let after_parsing_impl ppf fname (ast : Parsetree.structure) =
       Typemod.type_implementation fname outputprefix modulename env ast
 #endif
     in
+    let typedtree =
+      if !Js_config.emit_target = Python then
+        Py_js_ffi_shim.preserve_stdlib_string_of_int typedtree
+      else typedtree
+    in
     let typedtree_coercion = (typedtree, coercion) in
     print_if ppf Clflags.dump_typedtree Printtyped.implementation_with_coercion
       implementation;

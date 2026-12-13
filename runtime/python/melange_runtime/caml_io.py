@@ -6,12 +6,17 @@ import sys
 
 
 def print_string(text: str) -> None:
-    sys.stdout.write(text)
+    stream = sys.stdout
+    if hasattr(stream, "buffer"):
+        stream.flush()
+        stream.buffer.write(text.encode("utf-8", "surrogateescape"))
+    else:
+        stream.write(text)
 
 
 def print_endline(text: str) -> None:
-    sys.stdout.write(text)
-    sys.stdout.write("\n")
+    print_string(text)
+    print_string("\n")
     flush()
 
 

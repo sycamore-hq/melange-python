@@ -52,3 +52,7 @@ For exception tracebacks whose paths vary, `expected.stderr.contains` selects a
 required byte substring instead of an exact stderr comparison. Exit status and
 stdout are still checked exactly. See [INT_WIDTH_DIFFS.md](INT_WIDTH_DIFFS.md)
 for integer semantics and cases that intentionally differ from native OCaml.
+
+See [the temporary M2 Stdlib prelude](../../docs/m2-stdlib-shim.md) for permitted
+Stdlib uses and its removal in NAT-812. `stdlib_prelude` is byte-for-byte compared
+with OCaml 5.3.0 output; its integer checks are independent of native word width.

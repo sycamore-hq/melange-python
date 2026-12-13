@@ -14,3 +14,6 @@ jscomp/core/matching_polyfill.cppo.ml
 
 # NAT-776: reject JS null/undefined before they share OCaml option constants.
 jscomp/core/lam_convert.cppo.ml
+
+# NAT-779: preserve typed Stdlib primitive origin for the Python target.
+jscomp/core/js_implementation.cppo.ml

@@ -32,3 +32,26 @@ let is_float_nan = function
   | Ffi.Js_var { name = "NaN"; external_module_name = None;
                  scopes = ["Number"] } -> true
   | _ -> false
+
+(* String FFI specs erase the source type: Stdlib.string_of_int and
+   Js.String.make have identical grouped Lam specs. Preserve the resolved
+   Stdlib origin before Lambda translation instead of recognizing String. *)
+let preserve_stdlib_string_of_int structure =
+  let expr mapper expression =
+    let expression = Tast_mapper.default.expr mapper expression in
+    match expression.Typedtree.exp_desc with
+    | Texp_ident (path, lid, ({Types.val_kind = Val_prim primitive; _} as desc))
+        when primitive.prim_name = "String" ->
+        let path = Env.normalize_value_path None expression.exp_env path in
+        (match path with
+         | Path.Pdot (Path.Pident id, "string_of_int")
+             when Ident.global id && Ident.name id = "Stdlib" ->
+             let primitive = Primitive.simple ~name:"caml_m2_string_of_int"
+                 ~arity:1 ~alloc:true in
+             {expression with exp_desc = Texp_ident
+                 (path, lid, {desc with val_kind = Val_prim primitive})}
+         | _ -> expression)
+    | _ -> expression
+  in
+  let mapper = {Tast_mapper.default with expr} in
+  mapper.structure mapper structure
