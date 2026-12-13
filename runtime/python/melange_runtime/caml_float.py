@@ -7,8 +7,10 @@ from .caml_int32 import to_int32
 def div(a, b):
     if b != 0.0:
         return a / b
-    if a == 0.0 or math.isnan(a):
-        return math.nan
+    if math.isnan(a):
+        return a + 0.0
+    if a == 0.0:
+        return -math.nan
     return math.copysign(math.inf, math.copysign(1.0, a) * math.copysign(1.0, b))
 
 
@@ -43,8 +45,9 @@ def _math(fn, *args):
     try:
         return fn(*args)
     except ValueError:
-        # The pinned Linux OCaml libm returns the negative indefinite NaN.
-        return -math.nan
+        # The pinned libm uses positive domain NaNs for these operations;
+        # other domain errors produce the negative indefinite NaN.
+        return math.nan if fn in (math.acos, math.asin, math.log10) else -math.nan
     except OverflowError:
         return math.inf
 
@@ -167,6 +170,11 @@ def ldexp(a, exponent):
 def _fma_fallback(a, b, c):
     """One binary64 rounding after exact multiplication and addition."""
     from fractions import Fraction
+    # Propagate native operand NaNs before evaluating an invalid product.
+    # The pinned OCaml runtime selects the first NaN in argument order.
+    for operand in (a, b, c):
+        if math.isnan(operand):
+            return operand + 0.0
     if not all(map(math.isfinite, (a, b, c))):
         # An infinite addend dominates a finite exact product, even when
         # separately rounding that product would overflow.
@@ -186,6 +194,9 @@ def _fma_fallback(a, b, c):
 
 
 def fma(a, b, c):
+    # Python/libm can select a different operand when several are NaNs.
+    if any(map(math.isnan, (a, b, c))):
+        return _fma_fallback(a, b, c)
     native = getattr(math, "fma", None)
     if native is None:
         return _fma_fallback(a, b, c)

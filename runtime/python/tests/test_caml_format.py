@@ -24,7 +24,8 @@ def argument(value):
     if not isinstance(value, str):
         return value
     specials = {"infinity": math.inf, "neg_infinity": -math.inf,
-                "nan": math.nan, "-.nan": -math.nan}
+                "nan": math.nan, "-.nan": -math.nan,
+                "qnan": math.nan, "-.qnan": -math.nan}
     if value in specials:
         return specials[value]
     return float.fromhex(value) if "0x" in value.lower() else float(value)
@@ -43,6 +44,9 @@ def check(case, function, args):
         reference = struct.unpack(">d", bytes.fromhex(expected))[0]
         if math.isnan(reference):
             assert math.isnan(actual)
+            assert math.copysign(1., actual) == math.copysign(1., reference)
+            if case["function"] == "float_of_string":
+                assert struct.pack(">d", actual).hex() == expected
         else:
             assert struct.pack(">d", actual).hex() == expected
     elif case["kind"] == "int":
@@ -78,3 +82,10 @@ def test_native_format(case):
 def test_non_ascii_and_raw_bytes(function, text):
     with pytest.raises(CamlError):
         function(text)
+
+
+@pytest.mark.parametrize("pattern", ["%nf", "%lf", "%Lf", "%llf", "%hf"])
+def test_float_rejects_integer_length_modifiers(pattern):
+    with pytest.raises(CamlError) as error:
+        caml_format.format_float(pattern, 1.)
+    assert error.value.value["MEL_EXN_ID"] == "Invalid_argument"

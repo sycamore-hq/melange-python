@@ -4,6 +4,7 @@ Runs: opam exec -- ocaml -noinit <temporary-reference.ml> (OCaml 5.3.0).
 Int32 is the native oracle for ADR 0002's 32-bit int/nativeint.
 """
 import json
+import random
 from pathlib import Path
 import subprocess
 import tempfile
@@ -47,6 +48,33 @@ for s in ["1.0","-0.","-0.0","1e-5","1.5E+3","1_000.5_0","0x1.8p1",
           "0x1.fffffffffffffp+1023","-0x0p0","inf","-infinity","+INF",
           "nan","-nan","+NAN"," 1","1 ","_1","0x_1","","0x1p","é","1e9999"]:
     add("format","float_of_string",[s],f'float_of_string {q(s)}',"float")
+# Native hex parsing has separate bounded-significand and strtod paths.
+for s in [
+    "0x1.00000000000011p-1023", " 0x1.00000000000011p-1023",
+    "0x1p 3", "0x1p\t-3", "0x1p\n+3", " 0x1p 3", " 0x1p3",
+    "0x1p+ 3", "0x1p3 ", "-0X1.Ap 3", "0x1p_ _3",
+    "nan(0x123)", "-nan(0x123)", "+NaN(123)", "nan(0123)",
+    "nan(0)", "nan(foo)", "nan(0129)", "nan(0x)",
+    "nan(18446744073709551615)", "nan(18446744073709551616)",
+    "nan(0x123ffffffffffffffffffff)", "nan(0x8000000000000)",
+]:
+    add("format", "float_of_string", [s], f'float_of_string {q(s)}', "float")
+rng = random.Random(810)
+# Dense subnormal ties and adjacent boundaries, plus long significand tails.
+hex_inputs = [
+    f"{sign}0x1.{tail}p{exp}"
+    for sign in ["", "-"]
+    for exp in [-1022, -1023, -1024, -1074, -1075, -1076]
+    for tail in ["0000000000000", "00000000000010", "00000000000011",
+                 "0000000000000f", "fffffffffffff", "fffffffffffff1"]
+]
+hex_inputs += [
+    f"{rng.choice(['', '-'])}0x{rng.randrange(1, 16):x}."
+    f"{rng.getrandbits(76):019x}p{rng.randint(-1100, -1020)}"
+    for _ in range(400)
+]
+for s in hex_inputs:
+    add("format", "float_of_string", [s], f'float_of_string {q(s)}', "float")
 for fmt in ["%g","%.12g","%e","%E","%f","%F","%G","%+012.3f","%#12.0g","%-12.3e"]:
     for value in ["0.","-0.","1.","1.23456789","infinity","neg_infinity","nan"]:
         add("format","format_float",[fmt, value],f'ff {q(fmt)} ({value})')
@@ -61,10 +89,10 @@ for value in ["-0.", "1.5", "0x1p-1074", "infinity", "nan"]:
         f'Printf.sprintf "%H" ({value})')
 for fn, values in {
     "sqrt":["-1.","-0.","4."], "log":["0.","-1.","infinity"],
-    "log10":["0.","-1."], "log2":["0.","-1.","8."],
+    "log10":["0.","-1.","neg_infinity"], "log2":["0.","-1.","8."],
     "exp":["1000.","neg_infinity"], "exp2":["1024.","-1074."],
     "expm1":["1000.","-0."], "log1p":["-1.","-2.","-0."],
-    "acos":["2.","1."], "asin":["2.","-0."], "acosh":["0.","1."],
+    "acos":["2.","-2.","infinity","neg_infinity","1."], "asin":["2.","-2.","infinity","neg_infinity","-0."], "acosh":["0.","1."],
     "asinh":["neg_infinity","-0."], "atanh":["-1.","1.","2."],
     "cbrt":["-8.","-0."], "sinh":["-1000.","1000."],
     "cosh":["1000."], "tanh":["neg_infinity"], "erf":["infinity"],
@@ -75,6 +103,14 @@ for fn, values in {
 }.items():
     for v in values:
         add("float",fn,[v],f'Float.{("pow" if fn=="power" else fn)} ({v})',"float")
+for fn, value in [
+    ("sqrt", "neg_infinity"), ("log", "neg_infinity"),
+    ("log2", "neg_infinity"), ("log1p", "neg_infinity"),
+    ("acosh", "neg_infinity"), ("atanh", "-2."),
+    ("atanh", "infinity"), ("atanh", "neg_infinity"),
+    ("sin", "neg_infinity"), ("cos", "neg_infinity"), ("tan", "neg_infinity"),
+]:
+    add("float", fn, [value], f"Float.{fn} ({value})", "float")
 for fn, args, expr in [
     ("fmod",["1.","0."],"Float.rem 1. 0."),
     ("power",["-2.","0.5"],"Float.pow (-2.) 0.5"),
@@ -97,15 +133,30 @@ for values in [
     ["-0x1p-1074", "0.5", "-0."], ["0.", "-1.", "-0."],
     ["-0.", "-1.", "-0."], ["1.", "1.", "-1."],
     ["infinity", "1.", "neg_infinity"], ["nan", "0.", "1."],
+    ["0.", "infinity", "nan"], ["0.", "infinity", "-.nan"],
+    ["infinity", "0.", "nan"], ["-.nan", "1.", "nan"],
+    ["nan", "-.nan", "1."], ["1.", "-.nan", "1."],
 ]:
     add("float", "fma", values,
         "Float.fma " + " ".join(f"({v})" for v in values), "float")
+for values in [
+    ["0.", "infinity", "qnan"], ["0.", "infinity", "-.qnan"],
+    ["qnan", "-.qnan", "1."], ["-.qnan", "qnan", "1."],
+    ["-.qnan", "1.", "qnan"], ["1.", "qnan", "-.qnan"],
+]:
+    add("float", "fma", values,
+        "Float.fma " + " ".join(f"({v})" for v in values), "float")
+for values in [["0.", "0."], ["-0.", "0."], ["-.qnan", "0."]]:
+    add("float", "div", values,
+        f"({values[0]}) /. ({values[1]})", "float")
+add("float", "fmod", ["infinity", "1."], "Float.rem infinity 1.", "float")
 for n in [0, 1, -1, -2147483648, 2147483647]:
     add("format", "string_of_int", [n], f"Int32.to_string ({n}l)")
 for v in ["-0.","0.","nan","-.nan","neg_infinity"]:
     add("float","signbit",[v],f'string_of_bool (Float.sign_bit ({v}))',"bool")
 
 header = '''
+let qnan = float_of_string "nan"
 external int32_format : string -> int32 -> string = "caml_int32_format"
 external int64_format : string -> int64 -> string = "caml_int64_format"
 external ff : string -> float -> string = "caml_format_float"

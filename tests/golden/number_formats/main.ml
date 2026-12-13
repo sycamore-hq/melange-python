@@ -57,3 +57,16 @@ let () =
   print_endline (ff "%.6g" (log2 0.5));
   print_endline (ff "%.6g" (trunc 0.5));
   print_endline (ff "%.6g" (round 0.5))
+
+external acos : float -> float = "caml_acos_float"
+external asin : float -> float = "caml_asin_float"
+external log10 : float -> float = "caml_log10_float"
+let () =
+  print_endline (string_of_bool (sign (acos 2.)));
+  print_endline (string_of_bool (sign (asin 2.)));
+  print_endline (string_of_bool (sign (log10 (-1.))));
+  print_endline (hx (float_of_string "0x1.00000000000011p-1023") (-1) '-');
+  print_endline (hx (float_of_string "0x1p 3") (-1) '-');
+  print_endline (hx (float_of_string "0x1p\t-3") (-1) '-');
+  (try ignore (float_of_string " 0x1p 3") with Failure s -> print_endline s);
+  print_endline (string_of_bool (sign (fma 0. infinity (float_of_string "nan"))))
