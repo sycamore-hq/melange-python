@@ -828,6 +828,31 @@
 
 (rule
  (alias runtest)
+ (targets (dir _number_formats))
+ (deps
+  (alias golden-deps)
+  ../../lib/py/Py.py
+  (source_tree number_formats)
+  (glob_files ../../lib/py/*.cmi)
+  (glob_files ../../lib/py/*.cmj)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmj)
+  ../../scripts/install-python-runtime.py
+  (source_tree ../../runtime/python/melange_runtime))
+ (action
+  (progn
+   (run python3 %{dep:../../scripts/install-python-runtime.py}
+    ../../runtime/python/melange_runtime _number_formats)
+   (run python3 %{dep:run_case.py} --case number_formats
+   --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
+   --melangelib "%{workspace_root}/lib/py:%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
+   --output _number_formats))))
+
+(rule
+ (alias runtest)
  (targets (dir _option_chain))
  (deps
   (alias golden-deps)

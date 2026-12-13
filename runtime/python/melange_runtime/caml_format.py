@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: MIT
-"""M2 numeric parsing and single numeric conversion formats."""
+"""OCaml numeric parsing and single numeric conversion formats."""
 import math
 import re
-from .caml_int32 import to_int32
 from .caml_block import Block
 from .caml_exceptions import CamlError
 from .caml_string import invalid
@@ -13,7 +12,7 @@ def _failure(name):
                           fields=("MEL_EXN_ID", "_1")))
 
 
-def int_of_string(s):
+def _int_of_string(s, bits, name):
     try:
         if not s.isascii():
             raise ValueError
@@ -28,19 +27,31 @@ def int_of_string(s):
         digits = (digits[2:] if prefixed else digits).lstrip("0") or "0"
         # Bound meaningful digits before int(), independently of Python's
         # decimal digit limit. Leading zeroes never cause OCaml overflow.
-        if len(digits) > {2: 32, 8: 11, 10: 10, 16: 8}[base]:
+        if len(digits) > {2: bits, 8: (bits + 2) // 3, 10: 20 if bits == 64 else 10, 16: bits // 4}[base]:
             raise ValueError
         n = int(digits, base)
         if raw.startswith("-"):
             n = -n
         if prefixed:
-            if abs(n) > (1 << 32) - 1:
+            if abs(n) > (1 << bits) - 1:
                 raise ValueError
-        elif not -(1 << 31) <= n < (1 << 31):
+        elif not -(1 << (bits - 1)) <= n < (1 << (bits - 1)):
             raise ValueError
-        return to_int32(n)
+        return ((n + (1 << (bits - 1))) % (1 << bits)) - (1 << (bits - 1))
     except ValueError:
-        _failure("int_of_string")
+        _failure(name)
+
+
+def int_of_string(s):
+    return _int_of_string(s, 32, "int_of_string")
+
+
+def int32_of_string(s):
+    return _int_of_string(s, 32, "Int32.of_string")
+
+
+def int64_of_string(s):
+    return _int_of_string(s, 64, "Int64.of_string")
 
 
 def float_of_string(s):
@@ -66,7 +77,7 @@ def float_of_string(s):
 
 
 def _format_spec(fmt, conversions, name):
-    match = re.fullmatch(r'%([-+ #0]*)([0-9]*)(?:\.([0-9]*))?([' + conversions + '])', fmt)
+    match = re.fullmatch(r'%([-+ #0]*)([0-9]*)(?:\.([0-9]*))?(?:[lnL])?([' + conversions + '])', fmt)
     if match is None:
         invalid(name + ": invalid format")
     flags, width, precision, conversion = match.groups()
@@ -88,10 +99,10 @@ def _pad(prefix, digits, flags, width, zero=False):
     return text.rjust(width)
 
 
-def format_int(fmt, n):
+def _format_int(fmt, n, bits):
     flags, width, precision, conversion = _format_spec(fmt, "diuxXo", "format_int")
     signed = conversion in "di"
-    n = to_int32(n) if signed else n & 0xffffffff
+    n = ((n + (1 << (bits - 1))) % (1 << bits)) - (1 << (bits - 1)) if signed else n & ((1 << bits) - 1)
     prefix = _sign(n, flags) if signed else ""
     digits = format(abs(n), {"d": "d", "i": "d", "u": "d", "x": "x", "X": "X", "o": "o"}[conversion])
     if precision == 0 and n == 0:
@@ -103,6 +114,22 @@ def format_int(fmt, n):
         elif conversion in "xX" and n != 0:
             prefix = "0x" if conversion == "x" else "0X"
     return _pad(prefix, digits, flags, width, zero=precision is None)
+
+
+def format_int(fmt, n):
+    return _format_int(fmt, n, 32)
+
+
+int32_format = format_int
+nativeint_format = format_int
+
+
+def int64_format(fmt, n):
+    return _format_int(fmt, n, 64)
+
+
+def string_of_int(n):
+    return format_int("%d", n)
 
 
 def _hex_float(n, precision, alternate):
@@ -147,3 +174,13 @@ def format_float(fmt, n):
 
 def compare(a, b):
     return (a > b) - (a < b)
+
+
+def hexstring_of_float(n, precision, style):
+    """Primitive behind %h; style is the OCaml character '+'/' '/'-'."""
+    style = chr(style) if isinstance(style, int) else style
+    flags = style if style in ("+", " ") else ""
+    if not math.isfinite(n):
+        return _sign(n, flags) + ("nan" if math.isnan(n) else "infinity")
+    return _sign(n, flags) + "0x" + _hex_float(
+        n, None if precision < 0 else precision, False)
