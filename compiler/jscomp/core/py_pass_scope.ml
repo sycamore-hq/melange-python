@@ -73,27 +73,27 @@ let rec map_stmt = function
         {
           name = rename name;
           params = List.map rename params;
-          body = List.map map_stmt body;
+          body = map_block body;
         }
   | Py.If (cond, then_, else_) ->
-      Py.If (map_expr cond, List.map map_stmt then_, List.map map_stmt else_)
+      Py.If (map_expr cond, map_block then_, map_block else_)
   | Py.While { test; body } ->
-      Py.While { test = map_expr test; body = List.map map_stmt body }
+      Py.While { test = map_expr test; body = map_block body }
   | Py.Try { body; handlers; orelse; finalbody } ->
       Py.Try
         {
-          body = List.map map_stmt body;
+          body = map_block body;
           handlers =
             List.map
               (fun (h : Py.handler) ->
                 {
                   Py.type_ = Option.map map_expr h.type_;
                   name = Option.map rename h.name;
-                  body = List.map map_stmt h.body;
+                  body = map_block h.body;
                 })
               handlers;
-          orelse = Option.map (List.map map_stmt) orelse;
-          finalbody = Option.map (List.map map_stmt) finalbody;
+          orelse = Option.map map_block orelse;
+          finalbody = Option.map map_block finalbody;
         }
   | Py.Raise { exc; cause } ->
       Py.Raise
@@ -105,4 +105,26 @@ let rec map_stmt = function
   | Py.Nonlocal xs -> Py.Nonlocal (List.map rename xs)
   | (Py.Pass | Py.Break | Py.Continue) as stmt -> stmt
 
-let apply program = List.map map_stmt program
+and map_block stmts =
+  List.concat_map
+    (function
+      | Py.Import xs
+        when List.exists
+               (fun (path, alias) ->
+                 let root = List.hd (String.split_on_char '.' path) in
+                 alias = None && root <> path && is_keyword root)
+               xs ->
+          (* Importing pkg.sub binds pkg. An alias on pkg.sub would instead
+           bind the submodule. Load the path, then alias the root package.
+           Keep order for mixed import lists and leave external paths intact. *)
+          List.concat_map
+            (fun ((path, alias) as item) ->
+              let root = List.hd (String.split_on_char '.' path) in
+              if alias = None && root <> path && is_keyword root then
+                [ Py.Import [ item ]; Py.Import [ (root, Some (rename root)) ] ]
+              else [ Py.Import [ map_alias item ] ])
+            xs
+      | stmt -> [ map_stmt stmt ])
+    stmts
+
+let apply program = map_block program
