@@ -17,7 +17,7 @@ def run(*args):
     return subprocess.check_output(args)
 
 
-def case(name, sources, probe, interfaces=None, flags=()):
+def case(name, sources, probe, interfaces=None, flags=(), native_omit=()):
     root = Path.cwd()
     Path(name).mkdir()
     os.chdir(name)
@@ -42,7 +42,7 @@ def case(name, sources, probe, interfaces=None, flags=()):
         if unit in interfaces:
             run('ocamlc', '-c', unit + '.mli', *flags)
         run('ocamlc', '-c', unit + '.ml', *flags)
-    run('ocamlc', '-o', 'program', *(u + '.cmo' for u in sources))
+    run('ocamlc', '-o', 'program', *(u + '.cmo' for u in sources if u not in native_omit))
     native = run('./program')
     assert output == native, (name, output, native)
     os.chdir(root)
@@ -163,3 +163,108 @@ assert Aliases.__melange_export_names["M'"] == 'M_prime'
 assert Aliases.__melange_export_names['M_prime'] == 'M_prime_'
 assert Aliases.M_prime.N.f(41) == Aliases.M_prime_.N.f(41) == 42
 ''')
+
+# Unused aliases must neither import missing implementations nor run effects.
+case('lazy_alias_map', {
+    'b': 'let () = print_endline "B"\nlet x = 42\n',
+    'alias_map': 'module B = B\nlet n = 3\n',
+    'a': 'let () = print_endline "M"; print_int Alias_map.n\n',
+}, '''import sys
+import Alias_map
+assert 'B' not in sys.modules
+assert Alias_map.n == 3
+assert 'B' not in vars(Alias_map)
+b = Alias_map.B
+import B
+assert b is B and Alias_map.B is B
+assert vars(Alias_map)['B'] is B
+assert B.x == 42
+from pathlib import Path
+import shutil
+Path('lazy_pkg').mkdir()
+Path('lazy_pkg/__init__.py').touch()
+for unit in ('B', 'Alias_map'):
+    shutil.copyfile(unit + '.py', 'lazy_pkg/' + unit + '.py')
+import lazy_pkg.Alias_map as packaged
+assert 'lazy_pkg.B' not in sys.modules
+assert packaged.B.x == 42
+import lazy_pkg.B as sibling
+assert packaged.B is sibling and sibling is not B
+try:
+    Alias_map.unknown
+except AttributeError:
+    pass
+else:
+    raise AssertionError('unknown alias resolved')
+''', flags=('-no-alias-deps',), native_omit=('b',))
+
+# A wrapper needs only the target interface; its implementation can be absent.
+case('missing_alias_target', {
+    'pkg__foo': 'let x = 42\n',
+    'pkg__': 'module Foo = Pkg__foo\n',
+    'a': 'module W = Pkg__\nlet () = print_endline "wrapper"\n',
+}, '''from pathlib import Path
+Path('Pkg__foo.py').unlink()
+import Pkg__
+assert Pkg__.__all__ == ['Foo']
+assert 'Foo' not in vars(Pkg__)
+''', flags=('-no-alias-deps',), native_omit=('pkg__foo',))
+
+for flags in ((), ('-no-alias-deps',)):
+    case('nested_alias' + ('_lazy' if flags else ''), {
+        'b': 'let () = print_endline "B"\nlet x = 42\n',
+        'nested': '''module Sub = struct
+ module M = B
+ let n = 2
+ module Inner = struct module Again = M end
+ module Own = struct let x = 43 end
+ module Local_alias = Own
+ module Deep = struct module Saved = Own end
+end
+''',
+        'a': 'let () = print_int Nested.Sub.M.x; print_newline (); print_int Nested.Sub.Inner.Again.x\n',
+    }, '''import sys
+import Nested
+''' + ("assert 'B' not in sys.modules\n" if flags else "assert 'B' in sys.modules\n") + '''assert Nested.Sub.n == 2
+assert Nested.Sub.Local_alias is Nested.Sub.Own
+assert Nested.Sub.Deep.Saved is Nested.Sub.Own
+assert Nested.Sub.Deep.Saved.x == 43
+assert Nested.Sub.M.x == Nested.Sub.Inner.Again.x == 42
+import B
+assert Nested.Sub.M is Nested.Sub.Inner.Again is B
+''', flags=flags)
+
+case('exception_module_namespace', {
+    'b': 'let x = 42\n',
+    'dual': 'exception M\nmodule M = B\nlet n = 2\nlet check () = try raise M with M -> n\n',
+    'a': 'let () = print_int Dual.M.x; print_newline (); print_int (Dual.check ())\n',
+}, '''import Dual, B
+assert Dual.__all__ == ['M', 'M_', 'n', 'check'], Dual.__all__
+assert len(set(Dual.__all__)) == len(Dual.__all__)
+assert all(hasattr(Dual, name) for name in Dual.__all__)
+assert all(hasattr(Dual, name) for name in Dual.__melange_export_names.values())
+assert Dual.M_ is B
+ns = {}
+exec('from Dual import *', ns)
+assert set(ns) - {'__builtins__'} == set(Dual.__all__)
+''')
+
+case('nested_namespace_collision', {
+    'b': 'let x = 42\n',
+    'nested': 'module Sub = struct exception M module M = B let n = 2 end\n',
+    'a': 'let () = print_int Nested.Sub.M.x; print_newline (); print_int Nested.Sub.n\n',
+}, """import Nested, B
+assert Nested.Sub.__all__ == ['M', 'M_', 'n']
+assert Nested.Sub.M_ is B
+assert Nested.Sub.M is not B
+assert all(hasattr(Nested.Sub, name) for name in Nested.Sub.__all__)
+""")
+
+case('nested_sanitized_alias_collision', {
+    'b': 'let x = 42\n',
+    'nested': "module Sub = struct module M' = B module M_prime = struct let x = 99 end end\n",
+    'a': "let () = print_int Nested.Sub.M'.x; print_newline (); print_int Nested.Sub.M_prime.x\n",
+}, """import Nested, B
+assert Nested.Sub.M_prime is B
+assert Nested.Sub.M_prime_.x == 99
+""", flags=('-no-alias-deps',))

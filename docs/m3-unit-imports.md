@@ -137,14 +137,26 @@ Python publishes their stable names in `__all__` and `__melange_export_names`,
 respecting signature filtering and later shadowing.
 
 OCaml's final signature also contains erased (`Mp_absent`) module aliases.
-Python recovers these aliases after lowering the runtime bindings, and allocates
-their public names together with the runtime fields in signature order. Alias
-paths resolve to imported units or existing module objects; dotted paths use the
-receiver's export map. This applies with and without `-no-alias-deps`, including
-alias-only units and Dune-style `module B = B` maps. Accessing an alias from Python
-imports its target normally, so Python initializes that dependency once even
-when OCaml could omit that dependency with `-no-alias-deps`. Hidden aliases stay
-outside the public exports. Empty units still publish empty export metadata.
+Python recovers these aliases from the final public signature and allocates their
+names together with runtime fields in signature order. Runtime export identifiers
+are paired by signature position because coercion may rename them; matching by
+spelling would conflate an exception and a module with the same name.
+
+Required globals still import eagerly. Erased aliases whose targets are absent
+from required globals resolve only on attribute access, using a PEP 562 module
+`__getattr__` and caching the result in module globals. This lets `-no-alias-deps`
+wrapper units import without their targets' Python implementations or side
+effects. Lazy imports use the same package-relative loader rule as eager imports
+and retain Python's canonical module identity. Unknown names raise
+`AttributeError`; failed target imports are not cached.
+
+Materialized nested modules use a `SimpleNamespace` subclass with the same lazy
+alias behavior. Final-signature completion recovers their erased aliases and
+updates export-name allocation when aliases introduce collisions. Alias resolvers
+capture the module objects in their lexical scopes, including enclosing local
+submodules. Existing compilation-unit objects retain their defining name map and
+identity through constrained signatures. Hidden aliases stay outside public
+exports; empty units still publish empty export metadata.
 
 `tests/packages/open_include` compares stdout byte-for-byte with native OCaml
 5.3.0 and checks direct Python calls, star imports, alias-only files, transitive

@@ -945,52 +945,92 @@ let dump_groups groups =
    Recover only aliases in the final signature, never hidden implementation
    bindings, and include them in the same public-name allocation as values. *)
 let render ~signature ~exports ~dependencies ~required_globals groups =
-  let aliases = List.filter_map signature ~f:(function
-    | Types.Sig_module (id, Types.Mp_absent,
-        {Types.md_type = Types.Mty_alias path; _}, _, _) -> Some (id, path)
-    | _ -> None) in
-  let exports = if aliases = [] then exports else
-    List.filter_map signature ~f:(fun item ->
-      let id = match item with
-        | Types.Sig_value (id, _, _) | Types.Sig_typext (id, _, _, _)
-        | Types.Sig_module (id, _, _, _, _) | Types.Sig_class (id, _, _, _) -> Some id
-        | _ -> None in
-      Option.bind id ~f:(fun id ->
-        match List.find_opt exports ~f:(fun e -> Ident.name e = Ident.name id) with
-        | Some e -> Some e
-        | None -> if List.exists aliases ~f:(fun (a, _) -> Ident.same a id)
-            then Some id else None)) in
+  let field = function
+    | Types.Sig_value (_, {val_kind = Types.Val_prim _; _}, _) -> None
+    | Types.Sig_value (id, _, _) | Types.Sig_typext (id, _, _, _)
+    | Types.Sig_class (id, _, _, _) -> Some (id, None, None)
+    | Types.Sig_module (id, presence, md, _, _) ->
+        let alias = match presence, md.Types.md_type with
+          | Types.Mp_absent, Types.Mty_alias path -> Some path | _ -> None in
+        let nested = match md.Types.md_type with
+          | Types.Mty_signature sg -> Some sg | _ -> None in
+        Some (id, alias, nested)
+    | _ -> None in
+  let fields = List.filter_map signature ~f:field in
+  (* Runtime Lam exports retain signature order, but coercion may rename their
+     identifiers. Consume them by position, keeping erased aliases distinct
+     from runtime items in other OCaml namespaces with the same spelling. *)
+  let remaining = ref exports in
+  let fields = List.map fields ~f:(fun (id, alias, nested) ->
+    match alias with
+    | Some _ -> (id, id, alias, nested)
+    | None -> match !remaining with
+      | export :: rest -> remaining := rest; (id, export, alias, nested)
+      | [] -> unsupported_at Location.none "module signature/export mismatch") in
+  let exports = if signature = [] then exports else
+    List.map fields ~f:(fun (_, export, _, _) -> export) in
   dump_groups groups;
   let ctx = create_context ~exports () in
   let program = List.concat (List.map groups ~f:(lower_group ctx)) in
-  let alias_uses_stdlib = ref false in
-  let rec alias_path seen = function
+  let root_scope = List.map fields ~f:(fun (id, export, _, _) ->
+    (id, Py.Call (Py.Name "getattr", [
+      Py.Name "_mel_module_self"; Py.Str (binding_name ctx export)]))) in
+  let rec path_expr scope = function
     | Path.Pident id when Ident.global id ->
-        if Ident.name id = "Stdlib" then (
-          alias_uses_stdlib := true;
-          Py.Name "_mel_stdlib")
-        else Py.Name (module_name ctx id)
+        Py.Runtime ("caml_module.import_unit", [Py.Str (Ident.name id); Py.Name "__package__"])
     | Path.Pident id ->
-        if List.exists seen ~f:(Ident.same id) then
-          unsupported_at Location.none "cyclic module alias";
-        (match List.find_opt aliases ~f:(fun (a, _) -> Ident.same a id) with
-        | Some (_, path) -> alias_path (id :: seen) path
-        | None ->
-            (match List.find_opt exports ~f:(fun e -> Ident.name e = Ident.name id) with
-            | Some e -> Py.Name (binding_name ctx e)
-            | None -> unsupported_at Location.none ("module alias " ^ Ident.name id)))
-    | Path.Pdot (parent, field) ->
-        Py.Runtime ("caml_module.get", [alias_path seen parent; Py.Str field])
+        (match List.find_opt scope ~f:(fun (bound, _) -> Ident.same bound id) with
+        | Some (_, expr) -> expr
+        | None -> unsupported_at Location.none ("module alias " ^ Ident.name id))
+    | Path.Pdot (parent, name) ->
+        Py.Runtime ("caml_module.get", [path_expr scope parent; Py.Str name])
     | Path.Papply _ -> unsupported_at Location.none "functor module alias"
-    | Path.Pextra_ty _ -> unsupported_at Location.none "type module alias"
-  in
-  let alias_bindings = List.map aliases ~f:(fun (id, path) ->
-    Py.Assign (binding_name ctx id, alias_path [id] path)) in
-  let program =
-    (if !alias_uses_stdlib then
-      [Py.ImportFrom {module_ = "melange_runtime.shim";
-        names = [("Stdlib", Some "_mel_stdlib")]}] else [])
-    @ program @ alias_bindings in
+    | Path.Pextra_ty _ -> unsupported_at Location.none "type module alias" in
+  let rec required = function
+    | Path.Pident id -> List.exists required_globals ~f:(Ident.same id)
+    | Path.Pdot (parent, _) -> required parent
+    | _ -> false in
+  let alias_entry scope name path =
+    (Py.Str name, Py.Tuple [Py.Lambda {params = []; body = path_expr scope path};
+      Py.Bool (required path)]) in
+  let rec needs_completion sg = List.exists (List.filter_map sg ~f:field)
+    ~f:(fun (_, alias, nested) -> alias <> None ||
+      match nested with Some sg -> needs_completion sg | None -> false) in
+  let rec nested_spec scope sg =
+    let parameter = fresh_temp ctx in
+    let fields = List.filter_map sg ~f:field in
+    let names = Py_ident.create ~exports:(List.map fields ~f:(fun (id, _, _) -> id)) in
+    (* Nested resolvers receive their own module object. Enclosing resolvers
+       remain closures, preserving lexical identity rather than name lookup. *)
+    let scope = List.map fields ~f:(fun (id, _, _) ->
+      (id, Py.Call (Py.Name "getattr", [Py.Name parameter;
+        Py.Str (Py_ident.name names id)]))) @ scope in
+    Py.Lambda {params = [parameter]; body = Py.Tuple [
+      export_name_map names;
+      Py.List (List.map fields ~f:(fun (id, _, _) -> Py.Str (Py_ident.name names id)));
+      Py.Dict (List.filter_map fields ~f:(fun (id, alias, _) ->
+        match alias with
+        | None -> Some (Py.Str (Py_ident.name names id), Py.Str (Ident.name id))
+        | Some _ -> None));
+      Py.Dict (List.filter_map fields ~f:(fun (id, alias, _) ->
+        Option.map alias ~f:(alias_entry scope (Py_ident.name names id))));
+      Py.Dict (List.filter_map fields ~f:(fun (id, alias, nested) ->
+        match alias, nested with
+        | None, Some sg when needs_completion sg ->
+            Some (Py.Str (Py_ident.name names id), nested_spec scope sg)
+        | _ -> None))]} in
+  let aliases = List.filter_map fields ~f:(fun (_, export, alias, _) ->
+    Option.map alias ~f:(alias_entry root_scope (binding_name ctx export))) in
+  let nested = List.filter_map fields ~f:(fun (_, export, alias, nested) ->
+    match alias, nested with
+    | None, Some sg when needs_completion sg ->
+        Some (Py.Str (binding_name ctx export), nested_spec root_scope sg)
+    | _ -> None) in
+  let completion = if aliases = [] && nested = [] then [] else [
+    Py.Assign ("_mel_module_self", Py.Runtime ("caml_module.current", [
+      Py.Call (Py.Name "globals", [])]));
+    Py.Expr (Py.Runtime ("caml_module.complete_unit", [
+      Py.Call (Py.Name "globals", []); Py.Dict aliases; Py.Dict nested]))] in
   Lam_module_ident.Hash_set.iter dependencies ~f:(fun dep ->
     if Ident.name dep.id <> "Stdlib" && not (Lam_compile_env.is_pure_module dep)
     then ignore (module_name ctx dep.id));
@@ -1004,7 +1044,7 @@ let render ~signature ~exports ~dependencies ~required_globals groups =
   let program = module_imports ctx @ program @
     [Py.Assign ("__melange_export_names", export_name_map ctx.names);
      Py.Assign ("__all__", Py.List (List.map exports ~f:(fun id ->
-       Py.Str (binding_name ctx id))))] in
+       Py.Str (binding_name ctx id))))] @ completion in
   (* A try suite retains module scope, unlike a main() function. Snapshot the
      entry-point flag before any OCaml binding runs; imports re-raise unchanged.
      Keep future directives outside the suite (and before generated imports). *)
