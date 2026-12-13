@@ -8,7 +8,7 @@ let check label ok = if not ok then failwith label
 let id = Ident.create_local
 let () =
   List.iter (fun raw -> check ("reserved " ^ raw) (I.is_reserved raw))
-    ["__debug__"; "False"; "None"; "True"; "and"; "as"; "assert"; "async"; "await";
+    ["__name__"; "__debug__"; "False"; "None"; "True"; "and"; "as"; "assert"; "async"; "await";
      "break"; "class"; "continue"; "def"; "del"; "elif"; "else"; "except";
      "finally"; "for"; "from"; "global"; "if"; "import"; "in"; "is";
      "lambda"; "nonlocal"; "not"; "or"; "pass"; "raise"; "return"; "try";
@@ -91,4 +91,13 @@ let () =
         Py.Expr (Py.Name "__debug__")] =
      [Py.Assign ("__debug____", Py.Int 1); Py.Assign ("__debug___", Py.Int 2);
       Py.Expr (Py.Name "__debug____")]);
+  let future_program = Py_pass_scope.apply [
+    Py.ImportFrom {module_ = "__future__"; names = [("annotations", None)]};
+    Py.Assign ("keyword_attr", Py.Attr (Py.Name "foreign", "class"));
+    Py.Expr (Py.Runtime ("caml_exceptions.nullary", [Py.Str "Not_found"]))] in
+  check "future precedes generated runtime and scope imports"
+    (match String.split_on_char '\n' (Py_dump.render future_program) with
+     | _header :: "from __future__ import annotations" ::
+       "from melange_runtime import caml_exceptions" :: _ -> true
+     | _ -> false);
   print_endline "Identifier translation tests passed"

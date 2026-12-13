@@ -12,7 +12,7 @@ The M2 prelude uses a compiler-owned alias and rejects unsupported fields.
   > ML
   $ melpy --target python -o shim.py shim.ml
   $ grep 'from melange_runtime.shim' shim.py | sort -u
-  from melange_runtime.shim import Stdlib as _mel_stdlib
+      from melange_runtime.shim import Stdlib as _mel_stdlib
   $ PYTHONPATH=../../runtime/python python3 shim.py
   5
   8

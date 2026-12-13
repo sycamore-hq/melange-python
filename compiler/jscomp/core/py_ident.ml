@@ -42,7 +42,7 @@ let is_reserved name =
          "iter"; "next"; "reversed"; "sorted"; "sum"; "all"; "any";
          "chr"; "ord"; "pow"; "round"; "repr"; "hash"; "id";
          "BaseException"; "RuntimeError"; "StopIteration"; "KeyError";
-         "IndexError"; "OverflowError"; "NotImplementedError"; "CamlError" ]
+         "__name__"; "IndexError"; "OverflowError"; "NotImplementedError"; "CamlError" ]
 
 let sanitize raw =
   let buf = Buffer.create (String.length raw) in

@@ -15,6 +15,7 @@ inside their try block, where exceptions from the recursive call are caught.
   $ python3 - <<'PY'
   > import ast
   > tree = ast.parse(open("tail.py").read())
+  > tree = next(n for n in tree.body if isinstance(n, ast.Try))
   > count = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "count")
   > assert isinstance(count.body[0], ast.While)
   > assert not any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "count" for n in ast.walk(count))
