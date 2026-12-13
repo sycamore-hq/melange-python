@@ -2,11 +2,13 @@
 """OCaml byte channels, including non-consuming line scans and exit flushing."""
 
 import atexit
+import bisect
 import errno
 import functools
 import io
 import os
 import sys
+import weakref
 
 from .caml_block import Block
 from .caml_exceptions import CamlError, End_of_file, Sys_blocked_io
@@ -14,6 +16,7 @@ from .caml_string import encode, decode, invalid
 
 BUFFER_SIZE = 65536
 _outputs = []
+_text_views = weakref.WeakKeyDictionary()
 
 
 def sys_error(error):
@@ -42,6 +45,7 @@ class Channel:
         self.pending = bytearray()
         self.text_input = None
         self.text_bytes_read = 0
+        self.text_bytes_written = 0
         self.closed = False
         self.name = ""
         self.binary = True
@@ -77,7 +81,10 @@ def caml_ml_close_channel(ch):
     finally:
         ch.closed = True
         ch.pending.clear()
-        if ch.text_input is not None:
+        view = _text_views.pop(ch.file, None) if isinstance(ch.file, io.TextIOBase) else None
+        if view is not None:
+            view.close()
+        elif ch.text_input is not None:
             ch.text_input.close()
         if ch in _outputs:
             _outputs.remove(ch)
@@ -120,7 +127,11 @@ def _write(ch, data):
     ch.check(True)
     # Text-only streams are useful for embedding and pytest's capture streams.
     if isinstance(ch.file, io.TextIOBase):
-        ch.file.write(decode(data))
+        if ch.file.seekable() and ch.file.readable():
+            _text_view(ch.file).write(data)
+        else:
+            ch.file.write(decode(data))
+            ch.text_bytes_written += len(data)
     else:
         view = memoryview(data)
         while view:
@@ -149,38 +160,128 @@ def caml_ml_output_int(ch, value):
     _write(ch, (value & 0xffffffff).to_bytes(4, "big"))
 
 
-def _input_file(ch):
-    """Give seekable text-only inputs a stable byte-addressed view.
+def _text_snapshot(file):
+    """Return bytes, character-end byte offsets/cookies, and the byte cursor."""
+    cookie = file.tell()
+    if isinstance(file, io.StringIO):
+        text = file.getvalue()
+        offsets = [0]
+        for char in text:
+            offsets.append(offsets[-1] + len(encode(char)))
+        position = offsets[min(cookie, len(text))] + max(0, cookie - len(text))
+        return encode(text), offsets, list(range(len(text) + 1)), position, text
 
-    Python text offsets are characters or opaque cookies. A byte snapshot keeps
-    positions, seeks into a UTF-8 character, and sizes in one coordinate system.
-    Binary-backed stdin already uses its buffer and never takes this path.
-    """
-    if not isinstance(ch.file, io.TextIOBase) or not ch.file.seekable():
-        return ch.file
-    if ch.text_input is None:
-        if isinstance(ch.file, io.StringIO):
-            text = ch.file.getvalue()
-            position = ch.file.tell()
-            raw = encode(text)
-            offset = len(encode(text[:position])) + max(0, position - len(text))
-        else:
-            cookie = ch.file.tell()
-            try:
-                ch.file.seek(0)
-                prefix = bytearray()
-                while ch.file.tell() != cookie:
-                    char = ch.file.read(1)
-                    if not char:
-                        raise OSError("cannot map text position to byte offset")
-                    prefix.extend(encode(char))
-                offset = len(prefix)
-                raw = prefix + encode(ch.file.read())
-            finally:
-                ch.file.seek(cookie)
-        ch.text_input = io.BytesIO(raw)
-        ch.text_input.seek(offset)
-    return ch.text_input
+    try:
+        file.seek(0)
+        raw = bytearray()
+        offsets, cookies = [0], [file.tell()]
+        position = 0 if cookies[0] == cookie else None
+        while True:
+            char = file.read(1)
+            if not char:
+                break
+            raw.extend(encode(char))
+            offsets.append(len(raw))
+            cookies.append(file.tell())
+            if cookies[-1] == cookie:
+                position = len(raw)
+        if position is None:
+            raise OSError("cannot map text position to byte offset")
+        return bytes(raw), offsets, cookies, position, None
+    finally:
+        file.seek(cookie)
+
+
+class _TextView(io.BytesIO):
+    """A shared byte cursor synchronized with a seekable backing text stream."""
+
+    def __init__(self, file):
+        super().__init__()
+        self.source = weakref.ref(file)
+        self._load(file)
+
+    def _load(self, file):
+        raw, self.offsets, self.cookies, position, self.text = _text_snapshot(file)
+        super().seek(0)
+        super().truncate()
+        super().write(raw)
+        super().seek(position)
+        self.host_cookie = file.tell()
+
+    def _refresh(self):
+        file = self.source()
+        changed = isinstance(file, io.StringIO) and file.getvalue() != self.text
+        if file.tell() != self.host_cookie or changed:
+            self._load(file)
+        return file
+
+    def _sync(self, file):
+        position = super().tell()
+        # The host cannot represent a cursor inside a character. Keep its
+        # cursor after that character while retaining the exact byte cursor
+        # here for subsequent reads/seeks, including through another channel.
+        index = min(bisect.bisect_left(self.offsets, position), len(self.cookies) - 1)
+        cookie = self.cookies[index]
+        if isinstance(file, io.StringIO) and position > self.offsets[-1]:
+            cookie += position - self.offsets[-1]
+        file.seek(cookie)
+        self.host_cookie = file.tell()
+
+    def read(self, length=-1):
+        file = self._refresh()
+        raw = super().read(length)
+        self._sync(file)
+        return raw
+
+    read1 = read
+
+    def tell(self):
+        self._refresh()
+        return super().tell()
+
+    def seek(self, position, whence=os.SEEK_SET):
+        file = self._refresh()
+        result = super().seek(position, whence)
+        self._sync(file)
+        return result
+
+    def write(self, raw):
+        file = self._refresh()
+        count = super().write(raw)
+        position = super().tell()
+        file.seek(0)
+        file.write(decode(super().getvalue()))
+        file.truncate()
+        self._load(file)
+        super().seek(position)
+        self._sync(file)
+        return count
+
+    def size(self):
+        self._refresh()
+        return len(super().getvalue())
+
+    def scan_line(self):
+        self._refresh()
+        position = super().tell()
+        data = super().getvalue()[position:position + BUFFER_SIZE]
+        newline = data.find(b"\n")
+        return newline + 1 if newline >= 0 else -len(data)
+
+
+def _text_view(file):
+    view = _text_views.get(file)
+    if view is None or view.closed:
+        view = _TextView(file)
+        _text_views[file] = view
+    return view
+
+
+def _input_file(ch):
+    if isinstance(ch.file, io.TextIOBase) and ch.file.seekable():
+        ch.text_input = _text_view(ch.file)
+        return ch.text_input
+    return ch.file
 
 
 def _nonblocking(file):
@@ -249,6 +350,9 @@ def caml_ml_input_int(ch):
 @io_operation
 def caml_ml_input_scan_line(ch):
     ch.check(False)
+    file = _input_file(ch)
+    if isinstance(file, _TextView):
+        return file.scan_line()
     while True:
         newline = ch.pending.find(b"\n", 0, BUFFER_SIZE)
         if newline >= 0:
@@ -272,6 +376,10 @@ def caml_ml_pos_in_64(ch):
 @io_operation
 def caml_ml_pos_out_64(ch):
     ch.check(True)
+    if isinstance(ch.file, io.TextIOBase):
+        if ch.file.seekable() and ch.file.readable():
+            return _text_view(ch.file).tell()
+        return ch.text_bytes_written
     return ch.file.tell()
 
 
@@ -285,7 +393,8 @@ def caml_ml_seek_in(ch, position):
 @io_operation
 def caml_ml_seek_out(ch, position):
     ch.check(True)
-    ch.file.seek(position)
+    file = _text_view(ch.file) if isinstance(ch.file, io.TextIOBase) else ch.file
+    file.seek(position)
 
 
 @io_operation
@@ -294,6 +403,10 @@ def caml_ml_channel_size_64(ch):
     if ch.output:
         ch.file.flush()
     file = ch.file if ch.output else _input_file(ch)
+    if isinstance(file, io.TextIOBase) and file.seekable() and file.readable():
+        file = _text_view(file)
+    if isinstance(file, _TextView):
+        return file.size()
     try:
         return os.fstat(file.fileno()).st_size
     except (AttributeError, OSError, ValueError):

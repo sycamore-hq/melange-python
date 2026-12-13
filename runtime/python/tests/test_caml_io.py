@@ -388,3 +388,60 @@ def test_nonseekable_text_byte_position():
     assert io.caml_ml_pos_in_64(ch) == 5
     raises_ocaml("Sys_error", io.caml_ml_seek_in, ch, 0)
     raises_ocaml("Sys_error", io.caml_ml_channel_size, ch)
+
+
+
+@pytest.mark.parametrize("reader", ["host", "channel"])
+def test_text_stdin_shared_backing_cursor(monkeypatch, reader):
+    import io as host_io
+    monkeypatch.setattr(sys, "stdin", host_io.StringIO("AB"))
+    first = io.caml_ml_open_descriptor_in(0)
+    assert io.caml_ml_input_char(first) == 65
+    if reader == "host":
+        assert sys.stdin.read(1) == "B"
+        assert io.caml_ml_pos_in(first) == 2
+        raises_ocaml("End_of_file", io.caml_ml_input_char, first)
+    else:
+        second = io.caml_ml_open_descriptor_in(0)
+        assert io.caml_ml_input_char(second) == 66
+        assert io.caml_ml_pos_in(first) == 2
+
+
+def test_text_stdin_shared_utf8_cursor(monkeypatch):
+    import io as host_io
+    monkeypatch.setattr(sys, "stdin", host_io.StringIO("éZ"))
+    first = io.caml_ml_open_descriptor_in(0)
+    assert io.caml_ml_input_char(first) == 195
+    second = io.caml_ml_open_descriptor_in(0)
+    assert io.caml_ml_input_char(second) == 169
+    io.caml_ml_seek_in(second, 1)
+    assert io.caml_ml_input_char(first) == 169
+    assert sys.stdin.read(1) == "Z"
+    assert io.caml_ml_pos_in(first) == 3
+
+
+def test_text_stdout_byte_positions(monkeypatch):
+    import io as host_io
+    monkeypatch.setattr(sys, "stdout", host_io.StringIO())
+    ch = io.caml_ml_open_descriptor_out(1)
+    try:
+        io.caml_ml_output(ch, "é", 0, 2)
+        assert sys.stdout.getvalue() == "é"
+        assert io.caml_ml_channel_size(ch) == 2
+        assert io.caml_ml_channel_size_64(ch) == 2
+        assert io.caml_ml_pos_out(ch) == 2
+        assert io.caml_ml_pos_out_64(ch) == 2
+        # Host writes and a second channel share the same byte coordinate.
+        sys.stdout.write("😀")
+        assert io.caml_ml_pos_out(ch) == 6
+        second = io.caml_ml_open_descriptor_out(1)
+        try:
+            io.caml_ml_seek_out_64(second, 1)
+            io.caml_ml_output_char(ch, ord("!"))
+            assert sys.stdout.getvalue().encode("utf-8", "surrogateescape") == b"\xc3!" + "😀".encode()
+            assert io.caml_ml_pos_out_64(second) == 2
+            assert io.caml_ml_channel_size(ch) == 6
+        finally:
+            io.caml_ml_close_channel(second)
+    finally:
+        io.caml_ml_close_channel(ch)
