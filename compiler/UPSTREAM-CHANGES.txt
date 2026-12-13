@@ -8,3 +8,6 @@ jscomp/core/dune
 jscomp/core/js_config.ml
 jscomp/core/js_config.mli
 jscomp/core/lam_compile_main.cppo.ml
+
+# NAT-774: Python-only layout validation before pattern-test elimination.
+jscomp/core/matching_polyfill.cppo.ml

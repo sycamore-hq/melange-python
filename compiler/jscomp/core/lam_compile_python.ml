@@ -153,6 +153,16 @@ let continue k expr =
   | Assign name | Declare name -> [ Py.Assign (name, expr) ]
   | Discard -> effect_of expr
 
+let check_attributes = Py_variant_layout.check_attributes
+
+let variant_block ~loc tag fields values =
+  if List.length fields <> List.length values then
+    unsupported_at loc "constructor field count mismatch";
+  if List.mem "TAG" ~set:fields then
+    unsupported_at loc "inline constructor field collides with TAG";
+  Py.Runtime ("caml_block.variant",
+    [Py.Int tag; Py.Tuple (List.map fields ~f:(fun s -> Py.Str s)); Py.Tuple values])
+
 let block ~loc tag info values =
   match info with
   | Lam.Tag_info.Blk_tuple -> Py.Tuple values
@@ -162,26 +172,41 @@ let block ~loc tag info values =
       Py.Runtime ("caml_block.make",
         [Py.Int tag; Py.Tuple (List.map (Array.to_list fields) ~f:(fun s -> Py.Str s));
          Py.Tuple values])
+  | Lam.Tag_info.Blk_constructor {name; num_nonconst; attributes} ->
+      check_attributes ~loc attributes;
+      if name = "::" && num_nonconst = 1 then
+        unsupported_at loc "list constructor (reserved for NAT-776)";
+      variant_block ~loc tag
+        (List.init ~len:(List.length values) ~f:(fun i -> "_" ^ string_of_int i)) values
+  | Lam.Tag_info.Blk_record_inlined {fields; attributes; _} ->
+      check_attributes ~loc attributes;
+      variant_block ~loc tag (Array.to_list fields) values
+  | Lam.Tag_info.Blk_poly_var ->
+      (match values with
+       | [name; value] -> Py.Runtime ("caml_polyvar.poly_block", [name; value])
+       | _ -> unsupported_at loc "Blk_poly_var field count mismatch")
   | other ->
       let name, issue = match other with
-        | Blk_constructor _ -> "Blk_constructor", "NAT-774"
-        | Blk_record_inlined _ -> "Blk_record_inlined", "NAT-774"
         | Blk_extension _ -> "Blk_extension", "NAT-774"
         | Blk_record_ext _ -> "Blk_record_ext", "NAT-774"
-        | Blk_poly_var -> "Blk_poly_var", "NAT-776"
         | Blk_array -> "Blk_array", "NAT-777"
         | Blk_module _ -> "Blk_module", "M3"
         | Blk_module_export -> "Blk_module_export", "M3"
         | Blk_class -> "Blk_class", "M3"
         | Blk_na _ -> "Blk_na", "M3"
-        | Blk_tuple | Blk_record _ -> assert false in
+        | Blk_tuple | Blk_record _ | Blk_constructor _
+        | Blk_record_inlined _ | Blk_poly_var -> assert false in
       unsupported_at loc (name ^ " (reserved for " ^ issue ^ ")")
 
 let rec const = function
   | Lam.Constant.Const_string { s; _ } -> Py.Str s
   | Lam.Constant.Const_pointer name ->
       Py.Runtime ("caml_polyvar.poly_tag", [Py.Str name])
-  | Lam.Constant.Const_int { i; _ } -> Py.Int (Int32.to_int i)
+  | Lam.Constant.Const_int { i; comment } ->
+      (match Lam.Constant.modifier_of_pointer_info comment with
+       | Some _ -> unsupported_at Location.none "mel.as constructor layout modifier"
+       | None -> ());
+      Py.Int (Int32.to_int i)
   | Lam.Constant.Const_char c -> Py.Int (Char.code c)
   | Lam.Constant.Const_float lit -> Py.Num lit
   | Lam.Constant.Const_int64 i -> Py.Num (Int64.to_string i)
@@ -230,10 +255,36 @@ let rec lower ctx k lam =
       let body = lower ctx k then_ in
       let orelse = lower ctx k else_ in
       pre @ [ Py.If (test, body, orelse) ]
+  | Lam.Lswitch (scrut, sw) ->
+      Py_variant_layout.check_switch_names ~loc:(find_loc scrut) sw.sw_names;
+      let pre, expr = lower_expr ctx scrut in
+      let temp = fresh_temp ctx in
+      let obj = Py.Name temp in
+      let is_int = Py.Runtime ("caml_int32.is_int", [obj]) in
+      let cases =
+        List.map sw.sw_consts ~f:(fun (tag, action) ->
+          (Py.Boolean (Py.And, is_int, Py.Compare (Py.Eq, obj, Py.Int tag)), action)) @
+        List.map sw.sw_blocks ~f:(fun (tag, action) ->
+          (Py.Boolean (Py.And, Py.Unary (Py.Not, is_int),
+            Py.Compare (Py.Eq, Py.Subscript (obj, Py.Str "TAG"), Py.Int tag)), action)) in
+      pre @ [Py.Assign (temp, expr)] @ lower_cases ctx k cases sw.sw_failaction
+  | Lam.Lstringswitch (scrut, cases, fallback) ->
+      let pre, expr = lower_expr ctx scrut in
+      let temp = fresh_temp ctx in
+      (* _PolyTag is a str subclass; equality must also accept Lam names. *)
+      let cases = List.map cases ~f:(fun (name, action) ->
+        (Py.Compare (Py.Eq, Py.Name temp, Py.Str name), action)) in
+      pre @ [Py.Assign (temp, expr)] @ lower_cases ctx k cases fallback
   | Lam.Lifused (_, body) -> lower ctx k body
   | _ ->
       let stmts, expr = lower_expr ctx lam in
       stmts @ continue k expr
+
+and lower_cases ctx k cases fallback =
+  match cases with
+  | [] -> (match fallback with None -> [] | Some body -> lower ctx k body)
+  | (test, body) :: rest ->
+      [Py.If (test, lower ctx k body, lower_cases ctx k rest fallback)]
 
 and lower_expr ctx lam =
   match lam with
@@ -343,8 +394,10 @@ and lower_expr ctx lam =
       (lower ctx (Assign name) rhs, Py.Unit)
   | Lam.Lifused (_, body) -> lower_expr ctx body
   | Lam.Lprim { primitive; args; loc } -> lower_prim ctx ~loc primitive args
-  | Lam.Lswitch _
-  | Lam.Lstringswitch _ | Lam.Lstaticraise _ | Lam.Lstaticcatch _
+  | Lam.Lswitch _ | Lam.Lstringswitch _ ->
+      let tmp = fresh_temp ctx in
+      (lower ctx (Assign tmp) lam, Py.Name tmp)
+  | Lam.Lstaticraise _ | Lam.Lstaticcatch _
   | Lam.Ltrywith _ | Lam.Lsend _ -> unsupported lam
 
 and lower_function ctx name (fn : Lam.lfunction) =
@@ -419,14 +472,17 @@ and lower_prim ctx ~loc primitive args =
           let pre, obj = lower_expr ctx arg in
           let expr = match info with
             | Lam_compat.Field_dbg_info.Fld_tuple -> Py.Subscript (obj, Py.Int i)
-            | Fld_record {name; _} -> Py.Subscript (obj, Py.Str name)
+            | Fld_variant -> Py.Subscript (obj, Py.Str ("_" ^ string_of_int i))
+            | Fld_poly_var_tag -> Py.Subscript (obj, Py.Str "NAME")
+            | Fld_poly_var_content -> Py.Subscript (obj, Py.Str "VAL")
+            | Fld_record_inline {name} | Fld_record {name; _} -> Py.Subscript (obj, Py.Str name)
             | Fld_na _ -> Py.Runtime ("caml_block.field", [obj; Py.Int i])
             | _ -> unsupported_prim ~loc primitive in
           (pre, expr)
       | _ -> unsupported_prim ~loc primitive)
   | Lam_primitive.Psetfield (i, info) ->
       let key = match info with
-        | Lam_compat.Set_field_dbg_info.Fld_record_set name -> Some name
+        | Lam_compat.Set_field_dbg_info.Fld_record_set name | Fld_record_inline_set name -> Some name
         | Fld_set_na -> None
         | _ -> unsupported_prim ~loc primitive in
       (match args with
@@ -438,7 +494,7 @@ and lower_prim ctx ~loc primitive args =
                  subscription assignment, whose RHS executes first. *)
               let key = match key with Some name -> Py.Str name | None -> Py.Int i in
               let fn = match info with
-                | Fld_record_set _ -> "caml_block.set_named"
+                | Fld_record_set _ | Fld_record_inline_set _ -> "caml_block.set_named"
                 | _ -> "caml_block.set_field" in
               (pre @ [Py.Expr (Py.Runtime (fn, [obj; key; value]))], Py.Unit)
           | _ -> assert false)
@@ -500,6 +556,11 @@ and lower_prim ctx ~loc primitive args =
               (stmts, Py.Compare (op, a, b))
           | _ -> assert false)
       | _ -> unsupported_prim ~loc primitive)
+  | Lam_primitive.Pis_poly_var_const ->
+      (match args with
+       | [arg] -> let pre, expr = lower_expr ctx arg in
+           (pre, Py.Runtime ("caml_polyvar.is_const", [expr]))
+       | _ -> unsupported_prim ~loc primitive)
   | Lam_primitive.Pisint ->
       (match args with
       | [arg] ->

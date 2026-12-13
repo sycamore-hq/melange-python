@@ -85,6 +85,27 @@ let names_from_construct_pattern
 #endif
   in
 
-  match Types.get_desc pat.pat_type with
-  | Tconstr (path, _, _) -> resolve_path 0 path
-  | _ -> assert false
+  if !Js_config.emit_target = Python then (
+    (* Expand the instantiated type, substituting alias arguments. Inspecting
+       a declaration's manifest alone loses the argument of ['a id = 'a].
+       Validate before small matches become comparisons or bare field reads. *)
+    let ty = Ctype.expand_head pat.pat_env pat.pat_type in
+    match Types.get_desc ty with
+    | Tconstr (path, _, _) ->
+        (match Env.find_type path pat.pat_env with
+         | exception Not_found -> None
+         | decl ->
+             Py_variant_layout.check_attributes ~loc:pat.pat_loc decl.type_attributes;
+             match decl.type_kind with
+             | Type_variant (cstrs, _) ->
+                 List.iter cstrs ~f:(fun (cstr : Types.constructor_declaration) ->
+                   Py_variant_layout.check_attributes ~loc:pat.pat_loc cstr.cd_attributes);
+                 let names = names_from_type_variant cstrs in
+                 Py_variant_layout.check_switch_names ~loc:pat.pat_loc (Some names);
+                 Some names
+             | _ -> None)
+    | _ -> None)
+  else
+    match Types.get_desc pat.pat_type with
+    | Tconstr (path, _, _) -> resolve_path 0 path
+    | _ -> assert false
