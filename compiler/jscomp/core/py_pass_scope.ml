@@ -263,12 +263,15 @@ and map_block_with rename builtin stmts =
           Py.Assign (module_name, import_module module_ (List.map fst names))
           :: List.map
                (fun (name, alias) ->
+                 let bound = rename (Option.value ~default:name alias) in
+                 let modules = builtin.fresh "__melange_modules" in
+                 let full_name = builtin.fresh "__melange_import_name" in
                  Py.Try
                    {
                      body =
                        [
                          Py.Assign
-                           ( rename (Option.value ~default:name alias),
+                           ( bound,
                              builtin_call "getattr"
                                [ Py.Name module_name; Py.Str name ] );
                        ];
@@ -280,18 +283,50 @@ and map_block_with rename builtin stmts =
                            name = None;
                            body =
                              [
-                               Py.Raise
-                                 {
-                                   exc =
-                                     Some
-                                       (builtin_call "ImportError"
-                                          [
-                                            Py.Str
-                                              ("cannot import name '" ^ name
-                                             ^ "' from '" ^ module_ ^ "'");
-                                          ]);
-                                   cause = None;
-                                 };
+                               (* During circular imports the child can be in
+                                sys.modules before its parent gains an attribute.
+                                Match Python's IMPORT_FROM fallback. *)
+                               Py.Assign
+                                 ( modules,
+                                   Py.Attr
+                                     ( builtin_call "__import__" [ Py.Str "sys" ],
+                                       "modules" ) );
+                               Py.Assign
+                                 ( full_name,
+                                   Py.Binary
+                                     ( Py.Add,
+                                       builtin_call "getattr"
+                                         [
+                                           Py.Name module_name;
+                                           Py.Str "__name__";
+                                           Py.Str "";
+                                         ],
+                                       Py.Str ("." ^ name) ) );
+                               Py.If
+                                 ( Py.Compare
+                                     (Py.In, Py.Name full_name, Py.Name modules),
+                                   [
+                                     Py.Assign
+                                       ( bound,
+                                         Py.Subscript
+                                           (Py.Name modules, Py.Name full_name)
+                                       );
+                                   ],
+                                   [
+                                     Py.Raise
+                                       {
+                                         exc =
+                                           Some
+                                             (builtin_call "ImportError"
+                                                [
+                                                  Py.Str
+                                                    ("cannot import name '"
+                                                   ^ name ^ "' from '" ^ module_
+                                                   ^ "'");
+                                                ]);
+                                         cause = None;
+                                       };
+                                   ] );
                              ];
                          };
                        ];

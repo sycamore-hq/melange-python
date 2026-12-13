@@ -975,6 +975,55 @@ let () =
       check_python "dynamic missing name raises ImportError"
         (Filename.concat dir "missing.py")
         true);
+  with_temp_dir (fun dir ->
+      let pkg = Filename.concat dir "pkg" in
+      Unix.mkdir pkg 0o700;
+      write_file (Filename.concat pkg "__init__.py") "";
+      let keyword_pkg = Filename.concat pkg "class" in
+      Unix.mkdir keyword_pkg 0o700;
+      write_file (Filename.concat keyword_pkg "__init__.py") "";
+      let write_module name program =
+        let path = Filename.concat dir name in
+        write_file path (Py_dump.render (Py_pass_scope.apply program));
+        check_python name path false
+      in
+      write_module "pkg/class/child.py"
+        [
+          Assign ("phase", Str "initializing");
+          ImportFrom { module_ = "."; names = [ ("helper", None) ] };
+          Assign ("phase", Str "ready");
+        ];
+      write_module "pkg/class/helper.py"
+        [
+          Import [ ("pkg.class", Some "parent"); ("builtins", Some "b") ];
+          (* Confirm the exact circular state: child has not reached the parent
+         attribute yet, although sys.modules contains the initializing child. *)
+          assert_equal
+            (Call (Attr (n "b", "hasattr"), [ n "parent"; Str "child" ]))
+            (Bool false);
+          Assign ("sys", Int 1);
+          Assign ("__import__", Int 2);
+          Assign ("getattr", Int 3);
+          Assign ("__melange_modules", Int 4);
+          Assign ("__melange_import_name", Int 5);
+          ImportFrom { module_ = "..class"; names = [ ("child", None) ] };
+          assert_equal (Attr (n "child", "phase")) (Str "initializing");
+          assert_equal (n "__melange_modules") (Int 4);
+          assert_equal (n "__melange_import_name") (Int 5);
+        ];
+      write_module "circular_driver.py"
+        [
+          Import [ ("pkg.class.child", Some "loaded") ];
+          assert_equal (Attr (n "loaded", "phase")) (Str "ready");
+          If
+            ( Compare
+                (IsNot, Attr (Attr (n "loaded", "helper"), "child"), n "loaded"),
+              [ Raise { exc = Some (n "AssertionError"); cause = None } ],
+              [] );
+        ];
+      check_python "circular relative keyword from-import"
+        (Filename.concat dir "circular_driver.py")
+        true);
   Printf.printf
     "Passed %d printer fixtures and %d execution regressions with %s\n" !count
     !execution_count
