@@ -1,0 +1,16 @@
+A saturated two-argument call uses the exported Python identifier directly.
+
+  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ cat > direct.ml <<'ML'
+  > let f x y = print_endline "called"; x + y
+  > let result = f 1 2
+  > let () = if result = 3 then print_endline "direct 3"
+  > ML
+  $ melpy --target python -o direct.py direct.ml
+  $ grep 'f(1, 2)' direct.py
+  result = f(1, 2)
+  $ grep -i curry direct.py
+  [1]
+  $ PYTHONPATH=../../runtime/python python3 direct.py
+  called
+  direct 3
