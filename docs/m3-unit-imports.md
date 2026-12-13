@@ -74,9 +74,11 @@ through such signatures, keeping its distinction from arbitrary String FFI.
 
 Functor lowering uses the existing function and module-block representations.
 A functor is a Python callable, curried through the normal application helpers;
-each application executes its body and allocates fresh module namespaces and
-reference cells. Full and partial applications of two-argument functors use
-the same calling convention as ordinary curried functions. Generative functors
+allocations performed inside its body, such as reference cells and constructed
+`SimpleNamespace` module blocks, are fresh per application. A pass-through
+functor such as `module Id (X : S) = X` returns the existing argument module
+value directly without copying or allocating a new module value. Full and partial
+applications of two-argument functors use the same calling convention as ordinary curried functions. Generative functors
 take the ordinary unit value.
 
 Grouped Lam represents functor results and parameter/result signature coercions
@@ -103,3 +105,8 @@ nested submodules, local functors, parameter/result signature coercion and
 reordering, a result passed to another functor, and export-name collisions.
 Runtime probes also check the namespace representation, signature hiding, and
 raw-name lookup on both compilation-unit modules and functor result namespaces.
+
+Separate-unit regressions also check pass-through functor identity and effectful
+two-argument applications. The latter asserts each target's expected output
+separately because OCaml leaves argument evaluation order unspecified; see
+[Evaluation order](semantics.md#evaluation-order).

@@ -62,3 +62,37 @@ native = run("./program")
 assert native == output, (native, output)
 print("functors: Python stdout matches native OCaml " + version + " byte-for-byte")
 print("functors: SimpleNamespace results, signature hiding and export-name lookup passed")
+
+
+os.chdir("..")
+
+
+def separate_case(directory, case_units, python_expected, native_expected, probe=None):
+    os.chdir(directory)
+    for unit in case_units:
+        run(compiler, "--target", "python", "-I", ".", "-o",
+            unit.capitalize() + ".py", unit + ".ml")
+        ast.parse(Path(unit.capitalize() + ".py").read_text())
+    python_output = run(sys.executable, "Main.py")
+    assert python_output == python_expected, (directory, python_output)
+    if probe is not None:
+        assert run(sys.executable, "-c", probe) == python_expected
+    Path("native").mkdir(exist_ok=True)
+    for unit in case_units:
+        shutil.copyfile(unit + ".ml", "native/" + unit + ".ml")
+    os.chdir("native")
+    for unit in case_units:
+        run("ocamlc", "-c", unit + ".ml")
+    run("ocamlc", "-o", "program", *(unit + ".cmo" for unit in case_units))
+    native_output = run("./program")
+    assert native_output == native_expected, (directory, native_output)
+    os.chdir("../..")
+
+
+# OCaml argument effect order is unspecified. Assert each target's behavior,
+# rather than comparing stdout across targets for this particular fixture.
+separate_case("evaluation_order", ("f", "main"), b"1233", b"2133")
+print("functors: argument effects Python=1233 native=2133 (unspecified OCaml order)")
+separate_case("identity", ("arg", "id", "main"), b"identity\n", b"identity\n",
+              "import Main, Arg; assert Main.Id_a is Main.Id_b is Arg")
+print("functors: identity applications preserve the external module; native shared-state identity matches")

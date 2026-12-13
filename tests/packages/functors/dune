@@ -2,6 +2,8 @@
 (rule
  (alias runtest)
  (deps
+  (source_tree evaluation_order)
+  (source_tree identity)
   external_arg.ml functor_unit.ml lib.ml main.ml expected.stdout check.py
   (alias ../../../compiler/project-libs)
   (glob_files ../../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
