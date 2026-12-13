@@ -666,3 +666,16 @@ let () =
     orelse=None;finalbody=None}] in
   check "TCO retains protected call" (Py_pass_tco.maybe_loop "f" [] protected = protected);
   print_endline "Exception values, handlers, normalization, identity and TCO passed"
+
+let () =
+  let make id = prim (Pmakeblock (0, Blk_extension {exn=true}, Asttypes.Immutable))
+    [str id] in
+  List.iter (fun id ->
+    run_python (Py_pass_scope.apply (lower (C.Assign "result") (make id)))
+      ("assert result is caml_exceptions.nullary(" ^ Printf.sprintf "%S" id ^ ")\n") "")
+    ["Not_found"; "End_of_file"; "Division_by_zero"; "Stack_overflow"; "User.E/1"];
+  let c = Lam.Constant.Const_string {s="User.Constant/1";unicode=false} in
+  run_python (Py_pass_scope.apply (lower (C.Assign "result")
+    (Lam.const (Lam.Constant.Const_block (0, Blk_extension {exn=false}, [c])))))
+    "assert result is caml_exceptions.nullary('User.Constant/1')\n" "";
+  print_endline "Nullary extension singleton lowering passed"

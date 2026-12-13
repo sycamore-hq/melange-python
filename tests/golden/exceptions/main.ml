@@ -25,3 +25,23 @@ let () =
   let e = Pair (9, "identity") in
   (try (try raise e with caught -> raise caught) with
    caught -> if caught == e then print_endline "same" else print_endline "copied")
+
+let[@inline never] check_identity x =
+  try ignore (42 / x) with e ->
+    if e == Division_by_zero then print_endline "division same";
+    if e != Division_by_zero then print_endline "division different"
+let[@inline never] mk () = let exception E in E
+let rec exhaust n = 1 + exhaust (n + 1)
+let () =
+  check_identity 0;
+  if Not_found == Not_found then print_endline "not found same";
+  if End_of_file == End_of_file then print_endline "end same";
+  if Stack_overflow == Stack_overflow then print_endline "stack same";
+  (try ignore (exhaust 0) with e ->
+    if e == Stack_overflow then print_endline "caught stack same"
+    else print_endline "caught stack different");
+  if Empty == Empty then print_endline "user same";
+  let e = mk () in
+  if e == e then print_endline "local same";
+  if e != mk () then print_endline "local fresh";
+  if mk () == mk () then print_endline "local incorrectly shared"

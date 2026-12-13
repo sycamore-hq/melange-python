@@ -186,6 +186,8 @@ let block ~loc tag info values =
   | Lam.Tag_info.Blk_record_inlined {fields; attributes; _} ->
       check_attributes ~loc attributes;
       variant_block ~loc tag (Array.to_list fields) values
+  | Lam.Tag_info.Blk_extension _ when List.length values = 1 ->
+      Py.Runtime ("caml_exceptions.nullary", values)
   | Lam.Tag_info.Blk_extension _ ->
       let fields = List.init ~len:(List.length values) ~f:(fun i ->
         if i = 0 then "MEL_EXN_ID" else "_" ^ string_of_int i) in

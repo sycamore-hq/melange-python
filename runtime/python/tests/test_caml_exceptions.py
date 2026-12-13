@@ -58,3 +58,24 @@ def test_division(operation):
     with pytest.raises(exn.CamlError) as caught:
         operation(1, 0)
     assert caught.value.exn is exn.Division_by_zero
+
+
+@pytest.mark.parametrize('name', [
+    'Not_found', 'Division_by_zero', 'End_of_file', 'Stack_overflow',
+])
+def test_canonical_nullary(name):
+    value = getattr(exn, name)
+    assert exn.nullary(exn.builtin_id(name)) is value
+    assert exn.nullary(name) is exn.nullary(name)
+
+
+def test_nullary_generative_identity():
+    first = exn.create('Test.Local')
+    second = exn.create('Test.Local')
+    assert exn.nullary(first) is exn.nullary(first)
+    assert exn.nullary(first) is not exn.nullary(second)
+
+
+def test_normalized_recursion_identity():
+    caught = exn.internal_to_ocaml_exception(RecursionError())
+    assert caught is exn.nullary('Stack_overflow')

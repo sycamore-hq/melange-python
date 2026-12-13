@@ -23,22 +23,33 @@ def create(name):
     return f"{name}/{counter}"
 
 
-def _constant(name):
-    return Block({"MEL_EXN_ID": name}, tag=0, fields=("MEL_EXN_ID",))
+_nullary_values = {}
 
 
-Not_found = _constant("Not_found")
-Failure = _constant("Failure")
-Invalid_argument = _constant("Invalid_argument")
-Division_by_zero = _constant("Division_by_zero")
-End_of_file = _constant("End_of_file")
-Match_failure = _constant("Match_failure")
-Assert_failure = _constant("Assert_failure")
-Stack_overflow = _constant("Stack_overflow")
-Sys_error = _constant("Sys_error")
-Out_of_memory = _constant("Out_of_memory")
-Sys_blocked_io = _constant("Sys_blocked_io")
-Undefined_recursive_module = _constant("Undefined_recursive_module")
+def nullary(exn_id):
+    """Reuse a constructor's nullary value, including runtime-raised values.
+
+    Generative declarations have distinct IDs, so this sharing never merges
+    exceptions from separate local declarations or functor applications.
+    """
+    if exn_id not in _nullary_values:
+        _nullary_values[exn_id] = Block(
+            {"MEL_EXN_ID": exn_id}, tag=0, fields=("MEL_EXN_ID",))
+    return _nullary_values[exn_id]
+
+
+Not_found = nullary("Not_found")
+Failure = nullary("Failure")
+Invalid_argument = nullary("Invalid_argument")
+Division_by_zero = nullary("Division_by_zero")
+End_of_file = nullary("End_of_file")
+Match_failure = nullary("Match_failure")
+Assert_failure = nullary("Assert_failure")
+Stack_overflow = nullary("Stack_overflow")
+Sys_error = nullary("Sys_error")
+Out_of_memory = nullary("Out_of_memory")
+Sys_blocked_io = nullary("Sys_blocked_io")
+Undefined_recursive_module = nullary("Undefined_recursive_module")
 
 
 def builtin_id(name):
