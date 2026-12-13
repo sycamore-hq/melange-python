@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Format: case_name | intentional difference from native OCaml 5.3.0 (64-bit)
+int_bits | Intentional signed 32-bit shifts and logical right shift differ from native 63-bit int (tests/golden/INT_WIDTH_DIFFS.md).
+int_divmod | Intentional signed 32-bit minimum divided by -1 wraps; native 63-bit int represents the positive quotient (tests/golden/INT_WIDTH_DIFFS.md).
+int_wrap | Intentional signed 32-bit arithmetic wraps modulo 2^32; native 63-bit int does not overflow at these bounds (tests/golden/INT_WIDTH_DIFFS.md).

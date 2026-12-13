@@ -49,7 +49,8 @@ python3 -m pytest -q scripts/tests/test_gen_golden_dune.py
 These project test files and scripts are MIT licensed (see the root `LICENSE`).
 
 For diagnostics whose paths vary, `expected.stderr.contains` selects a
-required byte substring instead of an exact stderr comparison. Exit status and
+required byte substring. Every byte is significant, including spaces and final
+newlines. If an exact stderr file is also present, both checks must pass. Exit status and
 stdout are still checked exactly. See [INT_WIDTH_DIFFS.md](INT_WIDTH_DIFFS.md)
 for integer semantics and cases that intentionally differ from native OCaml.
 
@@ -76,3 +77,35 @@ helpers and only the permitted M2 prelude. `sum_10k_tail` runs self-tail calls
 for 10,000 and 12,000 steps with the default Python recursion limit; its largest
 sum is 72,006,000, within signed 31-bit range. `mutual_data` keeps mutual
 recursion bounded (depth seven), pending M6 mutual tail-call support.
+
+## Native crosscheck
+
+`opam exec -- make crosscheck-native` compiles cases with OCaml 5.3.0
+(`ocamlopt`, falling back to `ocamlc` when unavailable) in private temporary
+directories. It compares exit status and exact stdout/stderr bytes (absent
+streams mean empty), and enforces `expected.stderr.contains` when supplied.
+Discovery uses the same sorted, non-hidden directory rule as the Dune generator;
+at least 20 cases must be present. Compilation failures always fail the check.
+The shell entry point honors `TMPDIR` and removes its workspace on exit.
+
+The explicit `scripts/native-crosscheck-exclusions.txt` manifest uses one
+`case_name | reason` per line; malformed, duplicate, or stale entries fail.
+Only `int_bits`, `int_divmod`, and `int_wrap` are excluded, for the intentional
+32-bit versus native 63-bit integer differences in [INT_WIDTH_DIFFS.md](INT_WIDTH_DIFFS.md).
+All 50 M2 cases were compiled and run: 47 matched and those three diverged.
+`tail_fact`, `tail_length`, `sum_10k_tail`, and uncaught exceptions are included.
+
+```sh
+opam exec -- ./scripts/crosscheck-native.sh --audit-excluded
+opam exec -- ./scripts/crosscheck-native.sh --compiler ocamlc --audit-excluded
+python3 -m pytest -q scripts/tests/test_crosscheck_native.py
+```
+
+Audit mode requires each excluded case to compile successfully and diverge;
+a newly matching exclusion fails so it can be removed. `--cases` and
+`--exclusions` allow disposable fixture trees for runner contract tests.
+
+Both runners reject unknown `expected.*` files and invalid phase/exit metadata.
+The native crosscheck rejects `expected.phase=compile` with a case-specific
+error: compiler diagnostics are target-specific and this check compares runtime
+behavior only. Metadata validation covers all cases before exclusions are applied.

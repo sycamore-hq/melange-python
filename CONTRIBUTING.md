@@ -13,7 +13,7 @@ Changes land through an ordinary GitHub pull request that includes tests. Do not
 ## Definition of done
 
 - The pull request is against `main` and includes tests for the change.
-- `make test` passes locally.
+- `make test` and `make crosscheck-native` pass locally.
 - `make check-no-js` passes.
 - If anything under `compiler/` changed, `make test-upstream` passes.
 - The pull request description lists which Linear issue(s) it satisfies, with the command output that shows it.
@@ -26,6 +26,7 @@ Changes land through an ordinary GitHub pull request that includes tests. Do not
 ```sh
 opam exec -- ./scripts/setup-dev.sh
 opam exec -- make test
+opam exec -- make crosscheck-native
 opam exec -- make test-upstream-smoke
 opam exec -- make test-upstream
 opam exec -- make check-no-js

@@ -11,43 +11,57 @@ import sys
 import tempfile
 
 
+def validate_metadata(case):
+    allowed = {'expected.stdout', 'expected.stderr', 'expected.exit',
+               'expected.phase', 'expected.stdout.contains', 'expected.stderr.contains'}
+    for entry in sorted(case.glob('expected.*')):
+        if entry.name not in allowed:
+            raise ValueError(f'{case.name}: unknown expectation file {entry.name}')
+        if not entry.is_file():
+            raise ValueError(f'{case.name}: {entry.name} must be a file')
+    phase_file = case / 'expected.phase'
+    phase = phase_file.read_text().strip() if phase_file.exists() else 'run'
+    if phase not in ('compile', 'run'):
+        raise ValueError(f'{case.name}: expected.phase must be compile or run')
+    exit_file = case / 'expected.exit'
+    if exit_file.exists():
+        try:
+            int(exit_file.read_text().strip())
+        except ValueError as error:
+            raise ValueError(f'{case.name}: expected.exit: {error}') from error
+    return phase
+
+
 def compare(case: Path, result: subprocess.CompletedProcess, phase: str) -> bool:
+    problems = []
     exit_file = case / 'expected.exit'
     expected_exit = int(exit_file.read_text().strip()) if exit_file.exists() else 0
-    ok = result.returncode == expected_exit
-    if not ok:
-        print(f'{case.name}: {phase} exit status: expected {expected_exit}, actual {result.returncode}', file=sys.stderr)
+    if result.returncode != expected_exit:
+        problems.append(f'exit status: expected {expected_exit}, actual {result.returncode}')
     for stream in ('stdout', 'stderr'):
         reference = case / f'expected.{stream}'
-        expected = reference.read_bytes() if reference.exists() else b''
-        actual = getattr(result, stream)
         contains = case / f'expected.{stream}.contains'
-        if contains.exists():
-            if contains.read_bytes().strip() in actual:
-                continue
-            expected = contains.read_bytes()
-        if expected == actual:
-            continue
-        ok = False
-        print(f'{case.name}: {phase} {stream} differs', file=sys.stderr)
-        # repr preserves non-UTF-8 bytes, CRs, and missing final newlines.
-        diff = difflib.unified_diff(
-            [repr(line) + '\n' for line in expected.splitlines(keepends=True)],
-            [repr(line) + '\n' for line in actual.splitlines(keepends=True)],
-            fromfile=f'{case.name}/expected.{stream}',
-            tofile=f'{case.name}/actual.{stream}',
-        )
-        sys.stderr.writelines(diff)
-    return ok
+        actual = getattr(result, stream)
+        if contains.exists() and contains.read_bytes() not in actual:
+            problems.append(f'{stream}: missing required substring {contains.read_bytes()!r}')
+        if reference.exists() or not contains.exists():
+            expected = reference.read_bytes() if reference.exists() else b''
+            if expected != actual:
+                diff = ''.join(difflib.unified_diff(
+                    [repr(line) + '\n' for line in expected.splitlines(keepends=True)],
+                    [repr(line) + '\n' for line in actual.splitlines(keepends=True)],
+                    fromfile=f'{case.name}/expected.{stream}',
+                    tofile=f'{case.name}/actual.{stream}'))
+                problems.append(f'{stream} differs\n{diff}')
+    for problem in problems:
+        print(f'{case.name}: {phase} {problem}', file=sys.stderr)
+    return not problems
 
 
 def run_case(case: Path, melpy: Path, melangelib: str, runtime: Path) -> bool:
     if not (case / 'main.ml').is_file() or not (case / 'expected.stdout').is_file():
         raise ValueError(f'{case.name}: main.ml and expected.stdout are required')
-    phase_file = case / 'expected.phase'
-    phase = phase_file.read_text().strip() if phase_file.exists() else 'run'
-    if phase not in ('compile', 'run'):
-        raise ValueError(f'{case.name}: expected.phase must be compile or run')
+    phase = validate_metadata(case)
     # Dune paths may be relative to its action directory; compilation changes cwd.
     melangelib = os.pathsep.join(str(Path(path).resolve()) for path in melangelib.split(os.pathsep))
     env = dict(os.environ, MELANGELIB=melangelib)
