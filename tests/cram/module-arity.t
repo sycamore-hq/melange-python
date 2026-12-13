@@ -1,0 +1,111 @@
+SPDX-License-Identifier: MIT
+
+Python metadata preserves arity without importing JavaScript optimization IR.
+
+  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ export PYTHONPATH=../../runtime/python:.
+  $ cat > b.ml <<'ML'
+  > let add x y = x + y
+  > let make_adder x = if x = 0 then (fun y -> y) else (fun y -> x + y)
+  > let from x y = x + y
+  > let add' x y = x + y
+  > let __dict__ x y = x + y
+  > ML
+  $ cat > b.mli <<'ML'
+  > val __dict__ : int -> int -> int
+  > val add' : int -> int -> int
+  > val from : int -> int -> int
+  > val make_adder : int -> (int -> int)
+  > val add : int -> int -> int
+  > ML
+  $ melpy -I . b.mli
+  $ melpy -I . b.ml > b.js
+  $ cp b.cmj saved.cmj
+  $ melpy -I . --target python --mel-cross-module-opt b.ml
+  $ cmp b.cmj saved.cmj
+  $ test -f .melange-python-cmj/b.cmj
+
+The versioned payload consists only of name/arity pairs and purity.
+
+  $ cat > inspect.ml <<'ML'
+  > type lam_arity = Arity_info of int list * bool | Arity_na
+  > type arity = Single of lam_arity | Submodule of lam_arity array
+  > type metadata = { exports : (string * arity) array; pure : bool }
+  > let () =
+  >   let ch = open_in_bin ".melange-python-cmj/b.cmj" in
+  >   assert (input_line ch = "MelangePythonCMJ1");
+  >   let m : metadata = Marshal.from_channel ch in
+  >   assert (pos_in ch = in_channel_length ch);
+  >   assert (Obj.size (Obj.repr m) = 2);
+  >   Array.iter (fun pair -> assert (Obj.size (Obj.repr pair) = 2)) m.exports;
+  >   assert (Array.to_list m.exports |> List.assoc "add" = Single (Arity_info ([2], false)));
+  >   assert (Array.to_list m.exports |> List.assoc "make_adder" = Single (Arity_info ([1; 1], false)));
+  >   close_in ch
+  > ML
+  $ ocaml inspect.ml
+
+  $ cat > a.ml <<'ML'
+  > let result = B.add 1 2
+  > ML
+  $ melpy -I . --target python --mel-cross-module-opt a.ml
+  $ grep 'B.add(1, 2)' A.py
+      result = B.add(1, 2)
+  $ grep -i curry A.py
+  [1]
+  $ python3 -c 'import A; print(A.result)' > python.out
+  $ mkdir -p native-src
+  $ cp b.ml b.mli a.ml native-src/
+  $ printf '%s\n' 'let () = print_int A.result; print_newline ()' > native-src/main.ml
+  $ (cd native-src && ocamlc -c b.mli && ocamlc -o native b.ml a.ml main.ml)
+  $ native-src/native > native.out
+  $ cmp native.out python.out
+  $ cat python.out
+  3
+
+Partial applications and staged [1; 1] arities retain the Curry adapter.
+
+  $ cat > cases.ml <<'ML'
+  > let () =
+  >   let f = B.add 1 in print_int (f 2); print_newline ();
+  >   print_int (B.make_adder 1 2); print_newline ();
+  >   print_int (B.from 2 3); print_newline ();
+  >   print_int (B.add' 3 4); print_newline ();
+  >   print_int (B.__dict__ 4 5); print_newline ()
+  > ML
+  $ melpy -I . --target python cases.ml
+  $ python3 Cases.py > python.out
+  $ cp cases.ml native-src/
+  $ (cd native-src && ocamlc -o native b.ml cases.ml)
+  $ native-src/native > native.out
+  $ cmp native.out python.out
+  $ cat python.out
+  3
+  3
+  5
+  7
+  9
+
+Lookup searches Python metadata below -I directories, and never uses JS fallback.
+
+  $ mkdir first second out
+  $ cp b.cmi second/
+  $ mv .melange-python-cmj second/
+  $ melpy -I . --target python -I first -I second -o out/A.py a.ml
+  $ grep 'B.add(1, 2)' out/A.py
+      result = B.add(1, 2)
+  $ rm -r second/.melange-python-cmj
+  $ melpy -I . --target python a.ml
+  $ grep 'curry._2(B.add, 1, 2)' A.py
+      result = curry._2(B.add, 1, 2)
+  $ python3 -c 'import A; print(A.result)'
+  3
+
+Explicit output basenames do not change the metadata unit name.
+
+  $ rm b.mli
+  $ melpy -I . --target python -o out/custom.py b.ml
+  $ test -f out/.melange-python-cmj/b.cmj
+  $ test ! -e out/.melange-python-cmj/custom.cmj
+  $ melpy -I . --target python -o out/A.py a.ml
+  $ grep 'B.add(1, 2)' out/A.py
+      result = B.add(1, 2)

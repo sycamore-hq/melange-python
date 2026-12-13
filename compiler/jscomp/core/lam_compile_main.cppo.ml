@@ -108,7 +108,7 @@ let _d s lam =
 
 (* Actually simplify_lets is kind of global optimization since it requires you
    to know whether it's used or not *)
-let compile ?(required_globals = []) ~package_info (output_prefix: string) (lam: Lambda.lambda) =
+let compile ?metadata_name ?(required_globals = []) ~package_info (output_prefix: string) (lam: Lambda.lambda) =
   let _j =
     Js_pass_debug.dump
       ~output_dir:(Filename.dirname output_prefix)
@@ -116,6 +116,8 @@ let compile ?(required_globals = []) ~package_info (output_prefix: string) (lam:
       ~output_info:(Js_packages_state.get_output_info () |> List.hd)
   in
 
+  let () = if !Js_config.emit_target = Python then
+    Js_cmj_format.python_output_dir := Filename.dirname output_prefix in
   let export_idents = Translmod.get_export_identifiers() in
   let export_ident_sets = Ident.Set.of_list export_idents in
   (* To make toplevel happy - reentrant for js-demo *)
@@ -225,6 +227,20 @@ let compile ?(required_globals = []) ~package_info (output_prefix: string) (lam:
   in
 #endif
   if !Js_config.emit_target = Python then (
+    let delayed_program : J.deps_program = {
+      program = {block = []; exports = []; export_set = Ident.Set.empty};
+      modules = []; side_effect = None; preamble = None;
+    } in
+    let cmj = Lam_stats_export.export_to_cmj
+      ~case:Js_packages_info.Uppercase ~delayed_program meta
+      ~effect_:(Lam_stats_export.get_dependent_module_effect (no_side_effects groups)
+        (Lam_module_ident.Hash_set.to_list may_required_modules @
+         List.map required_globals ~f:(fun id -> Lam_module_ident.of_ml ~dynamic_import:false id)))
+      (Lam_coercion.export_map coerced_input) in
+    (if not !Clflags.dont_write_files then
+       Js_cmj_format.to_python_file
+         (match metadata_name with None -> output_prefix | Some name ->
+           Filename.concat (Filename.dirname output_prefix) name) cmj);
     Lam_compile_python.emit ~output_prefix ~exports:meta.exports ~dependencies:may_required_modules ~required_globals groups;
     ({
        program = { block = []; exports = []; export_set = Ident.Set.empty };

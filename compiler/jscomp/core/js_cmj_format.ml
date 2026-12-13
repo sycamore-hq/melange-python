@@ -180,7 +180,56 @@ type cmj_load_info = {
       *)
 }
 
+(* Python metadata has its own version and contains no executable IR. *)
+let python_directory = ".melange-python-cmj"
+let python_magic = "MelangePythonCMJ1\n"
+let python_output_dir = ref "."
+
+type python_metadata = { exports : (string * arity) array; pure : bool }
+
+let python_path prefix =
+  Filename.concat (Filename.concat (Filename.dirname prefix) python_directory)
+    (String.uncapitalize_ascii (Filename.basename prefix) ^ ".cmj")
+
+let to_python_file prefix (cmj : t) =
+  let file = python_path prefix in
+  let dir = Filename.dirname file in
+  (try Unix.mkdir dir 0o755 with Unix.Unix_error (Unix.EEXIST, _, _) -> ());
+  let metadata = {
+    exports = Array.map cmj.values ~f:(fun v -> v.name, v.arity);
+    pure = cmj.pure;
+  } in
+  Io.write_filev file [python_magic; Marshal.to_string metadata []]
+
+let load_python_unit unit_name =
+  let relative = Filename.concat python_directory
+      (String.uncapitalize_ascii unit_name ^ ".cmj") in
+  let output = Filename.concat !python_output_dir relative in
+  let file = if Sys.file_exists output then output
+    else Initialization.find_in_path_exn relative in
+  let contents = Io.read_file file in
+  let size = String.length python_magic in
+  if not (String.starts_with ~prefix:python_magic contents) then
+    failwith ("Invalid Python cmj metadata: " ^ file);
+  let metadata : python_metadata = Marshal.from_string contents size in
+  let values = Array.map metadata.exports ~f:(fun (name, arity) ->
+    {name; arity; persistent_closed_lambda = None;
+     call_summary = Lam_call_summary.Unknown}) in
+  { cmj_table = {
+      values; pure = metadata.pure; package_spec = Js_packages_info.empty;
+      case = Uppercase;
+      delayed_program = {
+        program = {block = []; exports = []; export_set = Ident.Set.empty};
+        modules = []; side_effect = None; preamble = None;
+      };
+    } }
+
 let load_unit unit_name : cmj_load_info =
+  if !Js_config.emit_target = Python then
+    (try load_python_unit unit_name
+     with Not_found -> Mel_exception.error (Cmj_not_found unit_name))
+  else
+
   let file = Artifact_extension.append_extension unit_name Cmj in
   match Initialization.find_in_path_exn file with
   | f -> { cmj_table = from_file f }

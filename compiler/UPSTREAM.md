@@ -310,3 +310,11 @@ Compilation-unit imports resolve siblings relative to `__package__` inside a
 package and retain top-level imports for standalone scripts. Keyword and
 non-identifier unit names use `importlib.import_module` with the same rule.
 Runtime installation and Python metadata remain separate milestone tasks.
+
+NAT-787 adds Python-only metadata serialization and lookup to
+`jscomp/core/js_cmj_format.ml` and its interface. Python files have a separate
+version header and store export names/arities and purity, without JavaScript IR.
+`lam_stats_export.ml` suppresses Python closed-lambda export collection.
+`lam_compile_main.cppo.ml` and its interface write the Python metadata;
+`js_implementation.cppo.ml` supplies the unit name independently of `-o`.
+JavaScript serialization, search paths, and inlining remain unchanged.

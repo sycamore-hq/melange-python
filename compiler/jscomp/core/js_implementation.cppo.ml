@@ -235,7 +235,7 @@ let after_parsing_impl ppf fname (ast : Parsetree.structure) =
             Filename.concat (Filename.dirname outputprefix) (module_name outputprefix)
           else outputprefix
         in
-        Lam_compile_main.compile ~required_globals:!required_globals ~package_info emission_prefix lambda
+        Lam_compile_main.compile ?metadata_name:(if !Js_config.emit_target = Python then Some (module_name fname) else None) ~required_globals:!required_globals ~package_info emission_prefix lambda
       in
       if not !Js_config.cmj_only then
         Lam_compile_main.lambda_as_module ~package_info js_program outputprefix
