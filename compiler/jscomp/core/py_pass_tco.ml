@@ -190,35 +190,37 @@ let maybe_loop fresh name params body =
           ~finish:(fun value -> [Py.Return value]) ~recur body in
       if hit then [Py.While {test = Py.Bool true; body}] else body
 
-let rec map_stmt fresh = function
+let rec map_stmt recursive fresh = function
   | Py.Function { name; params; body } ->
-      let body = List.map (map_stmt fresh) body in
-      Py.Function { name; params; body = maybe_loop fresh name params body }
+      let body = List.map (map_stmt recursive fresh) body in
+      Py.Function { name; params; body = if List.mem name recursive then maybe_loop fresh name params body else body }
   | Py.If (cond, then_, else_) ->
-      Py.If (cond, List.map (map_stmt fresh) then_, List.map (map_stmt fresh) else_)
+      Py.If (cond, List.map (map_stmt recursive fresh) then_, List.map (map_stmt recursive fresh) else_)
   | Py.For { target; iter; body } ->
-      Py.For { target; iter; body = List.map (map_stmt fresh) body }
-  | Py.While { test; body } -> Py.While { test; body = List.map (map_stmt fresh) body }
+      Py.For { target; iter; body = List.map (map_stmt recursive fresh) body }
+  | Py.While { test; body } -> Py.While { test; body = List.map (map_stmt recursive fresh) body }
   (* Never rewrite returns across try: handlers/finally must observe the
      original call and its exceptions before returning to the caller. *)
   | Py.Try { body; handlers; orelse; finalbody } ->
       Py.Try
         {
-          body = List.map (map_stmt fresh) body;
+          body = List.map (map_stmt recursive fresh) body;
           handlers =
             List.map
               (fun (h : Py.handler) ->
-                { h with body = List.map (map_stmt fresh) h.body })
+                { h with body = List.map (map_stmt recursive fresh) h.body })
               handlers;
-          orelse = Option.map (List.map (map_stmt fresh)) orelse;
-          finalbody = Option.map (List.map (map_stmt fresh)) finalbody;
+          orelse = Option.map (List.map (map_stmt recursive fresh)) orelse;
+          finalbody = Option.map (List.map (map_stmt recursive fresh)) finalbody;
         }
   | ( Py.Assign _ | Py.Set _ | Py.AugAssign _ | Py.Expr _ | Py.Return _
     | Py.Pass | Py.Break | Py.Continue | Py.Raise _ | Py.Import _
     | Py.ImportFrom _ | Py.Global _ | Py.Nonlocal _ ) as stmt ->
       stmt
 
-let apply program =
+(* Lowering supplies only names from Recursive groups. The empty default
+   makes raw/non-recursive IR opt out; a same-spelled outer name is not self. *)
+let apply ?(recursive = []) program =
   (* Reuse the complete IR name traversal, reserving references as well as
      bindings so generated helper names cannot shadow an enclosing variable. *)
   let used = Hashtbl.create 32 in
@@ -231,4 +233,4 @@ let apply program =
     let rec choose n =
       if Hashtbl.mem used n then choose (n ^ "_") else n in
     let name = choose base in Hashtbl.add used name (); name in
-  List.map (map_stmt fresh) program
+  List.map (map_stmt recursive fresh) program

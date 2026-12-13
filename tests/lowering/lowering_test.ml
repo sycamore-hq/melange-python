@@ -898,7 +898,7 @@ let () =
     let program = C.lower context C.Return
       (Lam.letrec [self,fn] (call (int 10000))) in
     let program = [Py.Function {name="run";params=[];body=program}]
-      |> Py_pass_scope.apply |> Py_pass_tco.apply in
+      |> Py_pass_scope.apply |> Py_pass_tco.apply ~recursive:context.recursive_functions in
     run_python program "assert run() == 42\n" "";
     print_endline label
   in
@@ -932,8 +932,26 @@ let () =
   in
   let context = ctx () in
   let program = C.lower_group context (Lam_group.Recursive [f,make f;g,make g])
-      |> Py_pass_scope.apply |> Py_pass_tco.apply in
+      |> Py_pass_scope.apply |> Py_pass_tco.apply ~recursive:context.recursive_functions in
   run_python program
     (Printf.sprintf "assert %s(10000) == %s(10000) == 42\nassert %s._arity == %s._arity == 1\n"
       (C.py_ident f) (C.py_ident g) (C.py_ident f) (C.py_ident g)) "";
   print_endline "Self-recursive members of a Recursive group preserve arity"
+
+
+let () =
+  let id = Ident.create_local "not_recursive" in
+  let fn = Lam.function_ ~arity:0 ~params:[]
+    ~attr:Lambda.default_function_attribute ~body:(call (Lam.var id) []) in
+  let context = ctx () in
+  let program = C.lower_group context (Lam_group.Single (Lam_group.Strict,id,fn)) in
+  check "Single function has no Recursive eligibility" (context.recursive_functions = []);
+  check "Single function calling a same-named outer binding is unchanged"
+    (Py_pass_tco.apply ~recursive:context.recursive_functions program = program);
+  let context = ctx () in
+  let program = C.lower_group context (Lam_group.Recursive [id,fn]) in
+  check "Recursive group records explicit eligibility"
+    (context.recursive_functions = [C.py_ident id]);
+  check "Recursive eligible function is optimized"
+    (Py_pass_tco.apply ~recursive:context.recursive_functions program <> program);
+  print_endline "Only Recursive bindings are eligible for self TCO"

@@ -126,6 +126,7 @@ type scope = { mutable locals : string list; mutable writes : string list }
 type static_exit = { exit_id : int; flag : string; params : string list }
 
 type context = { mutable next_temp : int; names : Py_ident.t;
+  mutable recursive_functions : string list; mutable current_self : Ident.t option;
   mutable exits : static_exit list; mutable scopes : scope list; mutable arities : (Ident.t * int) list }
 let new_scope () = { locals = []; writes = [] }
 let declare ctx name =
@@ -144,7 +145,7 @@ let rec contains_function = function
       !found
 
 let create_context ?(exports = []) () =
-  { next_temp = 0; names = Py_ident.create ~exports; scopes = [new_scope ()]; arities = []; exits = [] }
+  { next_temp = 0; names = Py_ident.create ~exports; scopes = [new_scope ()]; arities = []; recursive_functions = []; current_self = None; exits = [] }
 
 let binding_name ctx id = Py_ident.name ctx.names id
 
@@ -388,7 +389,14 @@ and lower_expr ctx lam =
       let full = match arity with
         | Some n -> n = List.length ap_args
         | None -> ap_info.ap_status = Lam.App_infer_full in
-      let pre, exprs = lower_args ctx (ap_func :: ap_args) in
+      (* A Recursive self binding is immutable. Keep its identity visible to
+         TCO even when argument lowering introduces setup statements. Other
+         callees still need the normal snapshot-before-arguments semantics. *)
+      let pre, exprs = match ap_func, ctx.current_self with
+        | Lam.Lvar id, Some self when full && Ident.same id self ->
+            let pre, args = lower_args ctx ap_args in
+            pre, Py.Name (binding_name ctx id) :: args
+        | _ -> lower_args ctx (ap_func :: ap_args) in
       (match exprs with
       | fn :: args -> (pre, if full || ap_info.ap_status = Lam.App_uncurry
           then Py.Call (fn, args) else curry_call fn args)
@@ -486,17 +494,19 @@ and lower_expr ctx lam =
       (lower ctx (Assign tmp) lam, Py.Name tmp)
   | Lam.Lsend _ -> unsupported lam
 
-and lower_function ?(loop_helper = false) ctx name (fn : Lam.lfunction) =
+and lower_function ?self ?(loop_helper = false) ctx name (fn : Lam.lfunction) =
   if fn.arity <> List.length fn.params then
     unsupported_at (find_loc fn.body) "Lfunction arity mismatch";
   let outer = ctx.scopes in
+  let previous_self = ctx.current_self in
+  ctx.current_self <- self;
   let exits = ctx.exits in
   if not loop_helper then ctx.exits <- [];
   let scope = new_scope () in
   ctx.scopes <- scope :: outer;
   let params = List.map fn.params ~f:(binding_name ctx) in
   List.iter params ~f:(declare ctx);
-  let body = Fun.protect ~finally:(fun () -> ctx.scopes <- outer; ctx.exits <- exits)
+  let body = Fun.protect ~finally:(fun () -> ctx.scopes <- outer; ctx.exits <- exits; ctx.current_self <- previous_self)
       (fun () -> lower ctx Return fn.body) in
   (* Generated iteration helpers preserve closure cells but are not Lam
      function boundaries. Share caller exit slots, catch their break locally,
@@ -525,7 +535,10 @@ and lower_recursive ctx bindings =
     | Lam.Lfunction _ -> declare ctx (binding_name ctx id); remember_arity ctx id rhs
     | _ -> unsupported_at (find_loc rhs) "Lletrec non-function binding");
   List.concat_map bindings ~f:(fun (id, rhs) -> match rhs with
-    | Lam.Lfunction fn -> lower_function ctx (binding_name ctx id) fn
+    | Lam.Lfunction fn ->
+        let name = binding_name ctx id in
+        ctx.recursive_functions <- name :: ctx.recursive_functions;
+        lower_function ~self:id ctx name fn
     | _ -> assert false)
 
 and lower_args ctx args =
@@ -804,6 +817,6 @@ let emit ~output_prefix ~exports groups =
   let ctx = create_context ~exports () in
   let program = List.concat (List.map groups ~f:(lower_group ctx)) in
   let program = Py_pass_scope.apply program in
-  let program = Py_pass_tco.apply program in
+  let program = Py_pass_tco.apply ~recursive:ctx.recursive_functions program in
   if not !Clflags.dont_write_files then
     Py_dump.write (output_prefix ^ ".py") program
