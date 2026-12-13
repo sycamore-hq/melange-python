@@ -11,3 +11,6 @@ jscomp/core/lam_compile_main.cppo.ml
 
 # NAT-774: Python-only layout validation before pattern-test elimination.
 jscomp/core/matching_polyfill.cppo.ml
+
+# NAT-776: reject JS null/undefined before they share OCaml option constants.
+jscomp/core/lam_convert.cppo.ml

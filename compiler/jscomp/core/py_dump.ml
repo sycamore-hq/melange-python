@@ -343,6 +343,8 @@ let render (program : Py.program) =
     Buffer.add_string buf "from melange_runtime import caml_exceptions\n\n";
   if uses_runtime "caml_int32" program then
     Buffer.add_string buf "from melange_runtime import caml_int32\n\n";
+  if uses_runtime "caml_option" program then
+    Buffer.add_string buf "from melange_runtime import caml_option\n\n";
   if uses_runtime "caml_block" program then
     Buffer.add_string buf "from melange_runtime import caml_block\n\n";
   if uses_runtime "caml_ref" program then

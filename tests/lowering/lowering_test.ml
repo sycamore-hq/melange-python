@@ -560,9 +560,9 @@ let () =
   probe [0,str "zero";1,str "one";2,str "one"] [] (Some (str "default"))
     "assert [probe(i) for i in [0,1,2,3,True]] == ['zero','one','one','default','default']\n";
   probe [] [0,str "C";1,str "D"] None
-    "assert probe({'TAG': 0}) == 'C'\nassert probe({'TAG': 1}) == 'D'\n";
+    "from melange_runtime import caml_block\nassert probe(caml_block.variant(0, (), ())) == 'C'\nassert probe(caml_block.variant(1, (), ())) == 'D'\n";
   probe [0,str "A";1,str "B"] [0,str "C";1,str "D"] (Some (str "default"))
-    "assert [probe(i) for i in [0,1,2,{'TAG':0},{'TAG':1},{'TAG':2}]] == ['A','B','default','C','D','default']\n";
+    "from melange_runtime import caml_block\nassert [probe(i) for i in [0,1,2,caml_block.variant(0, (), ()),caml_block.variant(1, (), ()),caml_block.variant(2, (), ())]] == ['A','B','default','C','D','default']\n";
   probe [0,str "A";1,str "B"] [] None "assert probe(0) == 'A'\nassert probe(1) == 'B'\n";
   probe [] [] (Some (str "default")) "assert probe(0) == 'default'\n";
   List.iter (fun k ->
@@ -782,3 +782,52 @@ let () =
       (Lam.try_ (Lam.staticraise 1 [int 1;error]) caught (int 15))
       (1,[a;b]) (int 99)) "assert result == 15\n";
   print_endline "Argument exceptions caught inside a catch never activate its exit"
+
+let () =
+  let prim p args = Lam.prim ~primitive:p ~args ~loc:Location.none in
+  let execute lam assertions =
+    let pre, expr = value lam in
+    run_python (pre @ [Py.Assign ("result", expr)]) assertions "" in
+  let none = Lam.const Lam.Constant.lam_none in
+  execute none "from melange_runtime import caml_option\nassert result is caml_option.NONE\n";
+  List.iter (fun primitive ->
+    execute (prim primitive [Lam.unit]) "assert result is None\n")
+    [Lam_primitive.Psome_not_nest; Pval_from_option_not_nest];
+  execute (prim Psome [none])
+    "from melange_runtime import caml_option\nassert type(result) is caml_option.SomeBox\nassert result.depth == 0\n";
+  execute (prim Pval_from_option [prim Psome [none]])
+    "from melange_runtime import caml_option\nassert result is caml_option.NONE\n";
+  execute (prim Pis_not_none [Lam.unit]) "assert result is True\n";
+  execute (prim Pis_not_none [none]) "assert result is False\n";
+  let fails f = try ignore (f ()); false with Location.Error _ -> true in
+  List.iter (fun primitive ->
+    check "JS null/undefined primitive rejected" (fails (fun () ->
+      value (prim primitive [Lam.unit]))))
+    [Lam_primitive.Pis_null; Pis_undefined; Pis_null_undefined;
+     Pnull_to_opt; Pundefined_to_opt; Pnull_undefined_to_opt];
+  check "JS null constant rejected" (fails (fun () ->
+    value (Lam.const Lam.Constant.Const_js_null)));
+  let cons = Lam.const (Lam.Constant.Const_block (0,
+    Blk_constructor {name="::"; num_nonconst=1; attributes=[]},
+    [Const_int {i=7l;comment=None}; Const_int {i=0l;comment=None}])) in
+  execute cons
+    "assert result == {'hd': 7, 'tl': 0}\nassert result.ocaml_tag == 0\nassert result.ocaml_fields == ('hd', 'tl')\nassert 'TAG' not in result\n";
+  execute (prim (Pfield (0, Fld_cons)) [cons]) "assert result == 7\n";
+  execute (prim (Pfield (1, Fld_cons)) [cons]) "assert result == 0\n";
+  execute (prim (Pfield (0, Fld_na "")) [cons]) "assert result == 7\n";
+  (* Force an actual Lswitch: the frontend often optimizes list matches to if. *)
+  execute (Lam.switch cons
+    {sw_consts_full=true; sw_consts=[0,str "empty"]; sw_blocks_full=true;
+     sw_blocks=[0,str "cons"]; sw_failaction=None; sw_names=None})
+    "assert result == 'cons'\n";
+  print_endline "Option layers, JS primitive rejection and tagless cons switch passed"
+
+let () =
+  let prim primitive args = Lam.prim ~primitive ~args ~loc:Location.none in
+  List.iter (fun (primitive, left, expected) ->
+    let pre, expr = value (prim primitive
+      [Lam.const left; seq (say "WRONG") (Lam.const Lam.Constant.Const_js_true)]) in
+    run_python (pre @ [Py.Assign ("result", expr)]) expected "")
+    [Lam_primitive.Psequand, Lam.Constant.Const_js_false, "assert result is False\n";
+     Psequor, Lam.Constant.Const_js_true, "assert result is True\n"];
+  print_endline "Boolean pattern helpers preserve short circuit effects"

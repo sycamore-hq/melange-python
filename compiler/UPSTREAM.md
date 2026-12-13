@@ -94,6 +94,9 @@ Stdlib and JS runtime, never an installed Melange package.
 - `jscomp/core/js_config.mli`
 - `jscomp/core/lam_compile_main.cppo.ml`
 
+- `jscomp/core/lam_convert.cppo.ml`: reject JavaScript null/undefined primitives
+  for Python before JS undefined and OCaml None share a Lam constant (NAT-776).
+
 ### Added local files
 
 - `BOOTSTRAP-PYTHON.patch`
@@ -277,3 +280,6 @@ allowlist, and JS paths in `UPSTREAM-FILES.sha256`; Git enumeration errors
 fail the check. `scripts/tests/test_check_upstream.py`, run by `make test`,
 includes regressions for deleted manifest rows for `.js`, `.mjs`, and `.cjs`,
 allowlist/tracked mismatches, changed JS bytes, and Git enumeration failure.
+
+NAT-776 adds the MIT runtime `runtime/python/melange_runtime/caml_option.py`,
+list/option golden cases, and runtime/lowering/JS-rejection regression tests.

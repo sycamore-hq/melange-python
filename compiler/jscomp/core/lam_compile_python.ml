@@ -181,9 +181,12 @@ let block ~loc tag info values =
          Py.Tuple values])
   | Lam.Tag_info.Blk_constructor {name; num_nonconst; attributes} ->
       check_attributes ~loc attributes;
-      if name = "::" && num_nonconst = 1 then
-        unsupported_at loc "list constructor (reserved for NAT-776)";
-      variant_block ~loc tag
+      if name = "::" && num_nonconst = 1 then (
+        if tag <> 0 || List.length values <> 2 then
+          unsupported_at loc "list constructor layout";
+        Py.Runtime ("caml_block.make",
+          [Py.Int 0; Py.Tuple [Py.Str "hd"; Py.Str "tl"]; Py.Tuple values]))
+      else variant_block ~loc tag
         (List.init ~len:(List.length values) ~f:(fun i -> "_" ^ string_of_int i)) values
   | Lam.Tag_info.Blk_record_inlined {fields; attributes; _} ->
       check_attributes ~loc attributes;
@@ -234,12 +237,15 @@ let rec const = function
   | Lam.Constant.Const_js_false -> Py.Bool false
   | Lam.Constant.Const_block (tag, info, values) ->
       block ~loc:Location.none tag info (List.map values ~f:const)
-  | Lam.Constant.Const_js_null
-  | Lam.Constant.Const_js_undefined _
+  | Lam.Constant.Const_js_undefined { is_unit = true } -> Py.Unit
+  | Lam.Constant.Const_js_undefined { is_unit = false } ->
+      Py.Runtime ("caml_option.none", [])
+  | Lam.Constant.Const_some value ->
+      Py.Runtime ("caml_option.some", [const value])
+  | Lam.Constant.Const_js_null ->
+      unsupported_at Location.none "JavaScript null constant"
   | Lam.Constant.Const_module_alias
-  | Lam.Constant.Const_float_array _
-  | Lam.Constant.Const_some _ ->
-      Py.Unit
+  | Lam.Constant.Const_float_array _ -> Py.Unit
 
 (* Statement continuations flow through bindings, sequences and branches.
    Value position is separate: only it needs to join effectful branches in a
@@ -292,7 +298,7 @@ let rec lower ctx k lam =
           (Py.Boolean (Py.And, is_int, Py.Compare (Py.Eq, obj, Py.Int tag)), action)) @
         List.map sw.sw_blocks ~f:(fun (tag, action) ->
           (Py.Boolean (Py.And, Py.Unary (Py.Not, is_int),
-            Py.Compare (Py.Eq, Py.Subscript (obj, Py.Str "TAG"), Py.Int tag)), action)) in
+            Py.Compare (Py.Eq, Py.Attr (obj, "ocaml_tag"), Py.Int tag)), action)) in
       pre @ [Py.Assign (temp, expr)] @ lower_cases ctx k cases sw.sw_failaction
   | Lam.Lstringswitch (scrut, cases, fallback) ->
       let pre, expr = lower_expr ctx scrut in
@@ -534,6 +540,35 @@ and lower_args ctx args =
 
 and lower_prim ctx ~loc primitive args =
   match primitive with
+  | Lam_primitive.Psequand | Psequor ->
+      (match args with
+       | [a; b] ->
+           let expr = match primitive with
+             | Psequand -> Lam.if_ a b (Lam.const Lam.Constant.Const_js_false)
+             | _ -> Lam.if_ a (Lam.const Lam.Constant.Const_js_true) b in
+           lower_expr ctx expr
+       | _ -> unsupported_prim ~loc primitive)
+  | Lam_primitive.Pnot ->
+      (match args with
+       | [arg] -> let pre, expr = lower_expr ctx arg in
+           (pre, Py.Unary (Py.Not, expr))
+       | _ -> unsupported_prim ~loc primitive)
+  | Lam_primitive.Psome | Pval_from_option | Pis_not_none ->
+      (match args with
+       | [_] ->
+           let pre, values = lower_args ctx args in
+           let fn = match primitive with
+             | Psome -> "some" | Pval_from_option -> "val_from_option"
+             | _ -> "is_not_none" in
+           (pre, Py.Runtime ("caml_option." ^ fn, values))
+       | _ -> unsupported_prim ~loc primitive)
+  | Lam_primitive.Psome_not_nest | Pval_from_option_not_nest ->
+      (match args with
+       | [arg] -> lower_expr ctx arg
+       | _ -> unsupported_prim ~loc primitive)
+  | Lam_primitive.Pis_null | Pis_undefined | Pis_null_undefined
+  | Pnull_to_opt | Pundefined_to_opt | Pnull_undefined_to_opt ->
+      unsupported_at loc ("JavaScript null/undefined primitive " ^ primitive_name primitive)
   | Lam_primitive.Pcreate_extension name ->
       ([], Py.Runtime ("caml_exceptions.create", [Py.Str name]))
   | Lam_primitive.Pwrap_exn ->
@@ -565,6 +600,8 @@ and lower_prim ctx ~loc primitive args =
           let pre, obj = lower_expr ctx arg in
           let expr = match info with
             | Lam_compat.Field_dbg_info.Fld_tuple -> Py.Subscript (obj, Py.Int i)
+            | Fld_cons when i = 0 || i = 1 ->
+                Py.Subscript (obj, Py.Str (if i = 0 then "hd" else "tl"))
             | Fld_variant -> Py.Subscript (obj, Py.Str ("_" ^ string_of_int i))
             | Fld_poly_var_tag -> Py.Subscript (obj, Py.Str "NAME")
             | Fld_poly_var_content -> Py.Subscript (obj, Py.Str "VAL")
