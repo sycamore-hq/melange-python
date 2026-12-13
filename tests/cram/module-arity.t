@@ -124,12 +124,13 @@ Failed and renamed rebuilds preserve metadata for the surviving canonical module
   $ cp .melange-python-cmj/b.cmj staged.cmj
   $ cat > b.ml <<'ML'
   > let f x z = x + 1 + z
-  > let unsupported x = [|x|]
+  > external missing : int -> int = "caml_nat808_unsupported"
+  > let unsupported x = missing x
   > ML
   $ melpy -I . --target python b.ml 2> failed.err
   [2]
-  $ grep -o 'makearray' failed.err
-  makearray
+  $ grep -o 'caml_nat808_unsupported' failed.err
+  caml_nat808_unsupported
   $ cmp B.py saved.py
   $ cmp .melange-python-cmj/b.cmj staged.cmj
   $ cat > consumer.ml <<'ML'

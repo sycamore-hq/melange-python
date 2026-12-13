@@ -487,7 +487,7 @@ let () =
       (rejects (fun () -> value (make tag [])));
     check "unsupported constant block fails closed"
       (rejects (fun () -> value (Lam.const (Lam.Constant.Const_block (0,tag,[]))))))
-    [Blk_array;Blk_module_export;Blk_na "";
+    [Blk_module_export;Blk_na "";
      Blk_class];
   let caml_block = Ident.create_local "caml_block"
   and caml_ref = Ident.create_local "caml_ref" in
@@ -983,3 +983,30 @@ let () =
   let names = Py_ident.create ~exports:[alias] in
   check "shim alias cannot be a source export"
     (Py_ident.name names alias <> "_mel_stdlib")
+
+
+let () =
+  let saved = !Js_config.emit_target in
+  Fun.protect ~finally:(fun () -> Js_config.emit_target := saved) (fun () ->
+    let call name =
+      Lam.prim ~primitive:(Lam_primitive.Pccall { prim_name = name })
+        ~args:[] ~loc:Location.none in
+    Js_config.emit_target := Python;
+    List.iter (fun name ->
+      check ("Python runtime exception effects: " ^ name)
+        (not (Lam_analysis.no_side_effects (call name))))
+      ["caml_make_vect"; "caml_array_make"; "caml_array_create_float";
+       "caml_array_sub"; "caml_array_append"; "caml_array_concat";
+       "caml_array_blit"; "caml_array_fill"; "caml_array_get"; "caml_array_set";
+       "caml_array_dup"; "caml_floatarray_create"; "caml_floatarray_make";
+       "caml_floatarray_blit"; "caml_int64_format"; "caml_int64_div";
+       "caml_int64_mod"; "caml_int64_compare"; "caml_int64_float_of_bits";
+       "caml_int64_bits_of_float"; "caml_int64_of_float"; "caml_int64_to_float";
+       "caml_int32_compare"; "caml_int32_bswap"; "caml_int32_bits_of_float";
+       "caml_int32_float_of_bits"; "caml_int32_of_float"; "caml_int32_to_float"];
+    Js_config.emit_target := Javascript;
+    List.iter (fun name ->
+      check ("JavaScript runtime purity unchanged: " ^ name)
+        (Lam_analysis.no_side_effects (call name)))
+      ["caml_make_vect"; "caml_array_make"; "caml_array_dup";
+       "caml_int64_float_of_bits"])

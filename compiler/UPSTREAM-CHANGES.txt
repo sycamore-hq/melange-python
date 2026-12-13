@@ -102,3 +102,6 @@ jscomp/stdlib/camlinternalOO.cppo.ml
 
 # NAT-806: lam_analysis.ml (listed above) preserves Python checked byte/string
 # access and allocation exceptions when their results are unused.
+
+# NAT-808: Python nativeint literals use signed 32-bit constants.
+jscomp/core/lam_constant_convert.cppo.ml

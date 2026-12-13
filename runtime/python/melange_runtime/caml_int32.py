@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: MIT
 
 import math
+import struct
 
 from .caml_exceptions import CamlError, Division_by_zero
 
@@ -111,3 +112,27 @@ def mod_unchecked(a: int, b: int) -> int | float:
         return float("nan")
     a, b = to_int32(a), to_int32(b)
     return float("nan") if b == 0 else mod_(a, b)
+
+
+def compare(a, b):
+    return (a > b) - (a < b)
+
+
+def bswap(x):
+    return int.from_bytes((x & _MASK).to_bytes(4, "little"), "big", signed=True)
+
+
+def bits_of_float(x):
+    try:
+        packed = struct.pack("<f", x)
+    except OverflowError:
+        packed = struct.pack("<f", math.copysign(math.inf, x))
+    return struct.unpack("<i", packed)[0]
+
+
+def float_of_bits(x):
+    return struct.unpack("<f", struct.pack("<I", x & _MASK))[0]
+
+
+of_float = to_int32
+to_float = float

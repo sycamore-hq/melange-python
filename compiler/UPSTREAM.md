@@ -604,3 +604,31 @@ potentially raising checked string/bytes reads and byte allocation in Python
 effect analysis, including unused let bindings. The original JavaScript purity
 table is unchanged; bytes_ops regressions compare all checked read widths and
 negative allocation with native OCaml 5.3.
+
+### NAT-808: array and signed Int64 lowering
+
+The Python-only lowerer `jscomp/core/lam_compile_python.ml` emits array
+lists (including constant float arrays), checked array helpers, signed Int64
+operations and boxed byte swaps. `jscomp/core/py_dispatch_primitive.ml`
+dispatches array and Int32/Int64 calls; `jscomp/core/py_dump.ml` imports
+the new runtime modules. Int64 constants retain exact decimal integer spelling.
+Invalid unsafe array indices raise the same error as checked access, avoiding
+Python negative-index wraparound; valid unsafe accesses preserve OCaml behavior.
+Float-to-Int64 conversion truncates finite in-range input; unspecified
+out-of-range conversions use native x86-64's minimum integer result.
+
+The upstream file `jscomp/core/lam_constant_convert.cppo.ml` converts nativeint
+literals to signed 32-bit values only for Python, preserving JavaScript behavior.
+
+NAT-808 review follow-up: `lam_analysis.ml` retains checked array reads for
+Python even when unused, because bounds failures are observable. JavaScript
+classification is unchanged. The `int64_ops` golden checks unused checked
+array reads and Int64 division/remainder by zero against native OCaml.
+
+NAT-808 second-review correction keeps the array, floatarray, Int64 and Int32
+Pccall families, plus caml_make_vect, conservatively effectful on Python.
+This closes the caml_array_make whitelist hole and retains validation failures
+in unused let bindings. Other potentially raising family calls already used
+the conservative fallback. JavaScript continues through the original whitelist;
+lowering tests verify both targets. Native-comparable goldens cover unused
+negative allocations, invalid subranges and overlong Int64 format strings.

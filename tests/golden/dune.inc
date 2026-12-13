@@ -503,6 +503,31 @@
 
 (rule
  (alias runtest)
+ (targets (dir _int64_ops))
+ (deps
+  (alias golden-deps)
+  ../../lib/py/Py.py
+  (source_tree int64_ops)
+  (glob_files ../../lib/py/*.cmi)
+  (glob_files ../../lib/py/*.cmj)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmj)
+  ../../scripts/install-python-runtime.py
+  (source_tree ../../runtime/python/melange_runtime))
+ (action
+  (progn
+   (run python3 %{dep:../../scripts/install-python-runtime.py}
+    ../../runtime/python/melange_runtime _int64_ops)
+   (run python3 %{dep:run_case.py} --case int64_ops
+   --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
+   --melangelib "%{workspace_root}/lib/py:%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
+   --output _int64_ops))))
+
+(rule
+ (alias runtest)
  (targets (dir _int_bits))
  (deps
   (alias golden-deps)

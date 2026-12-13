@@ -277,6 +277,7 @@ let block ~loc tag info values =
         export_name_map names;
         Py.Tuple (List.map ids ~f:(fun id -> Py.Str (Py_ident.name names id)));
         Py.Tuple values])
+  | Lam.Tag_info.Blk_array -> Py.List values
   | Lam.Tag_info.Blk_tuple -> Py.Tuple values
   | Lam.Tag_info.Blk_record fields ->
       if Array.length fields <> List.length values then
@@ -317,11 +318,10 @@ let block ~loc tag info values =
        | _ -> unsupported_at loc "Blk_poly_var field count mismatch")
   | other ->
       let name, issue = match other with
-        | Blk_array -> "Blk_array", "NAT-777"
         | Blk_module_export -> "Blk_module_export", "M3"
         | Blk_class -> "Blk_class", "M3"
         | Blk_na _ -> "Blk_na", "M3"
-        | Blk_tuple | Blk_record _ | Blk_constructor _
+        | Blk_array | Blk_tuple | Blk_record _ | Blk_constructor _
         | Blk_module _ | Blk_record_inlined _ | Blk_poly_var | Blk_extension _ | Blk_record_ext _ -> assert false in
       unsupported_at loc (name ^ " (reserved for " ^ issue ^ ")")
 
@@ -357,8 +357,9 @@ let rec const = function
       Py.Runtime ("caml_option.some", [const value])
   | Lam.Constant.Const_js_null ->
       unsupported_at Location.none "JavaScript null constant"
-  | Lam.Constant.Const_module_alias
-  | Lam.Constant.Const_float_array _ -> Py.Unit
+  | Lam.Constant.Const_float_array values ->
+      Py.List (List.map values ~f:(fun value -> const (Lam.Constant.Const_float value)))
+  | Lam.Constant.Const_module_alias -> Py.Unit
 
 (* Statement continuations flow through bindings, sequences and branches.
    Value position is separate: only it needs to join effectful branches in a
@@ -783,6 +784,42 @@ and lower_prim ctx ~loc primitive args =
         | _ -> "caml_bytes.to_string" in
       let pre, values = lower_args ctx args in
       (pre, Py.Runtime (fn, values))
+  | Lam_primitive.Pmakearray ->
+      let pre, values = lower_args ctx args in
+      (pre, Py.List values)
+  | Lam_primitive.Parraylength | Parrayrefs | Parrayrefu | Parraysets | Parraysetu ->
+      let fn = match primitive with
+        | Parraylength -> "length"
+        | Parrayrefs -> "caml_array_get" | Parrayrefu -> "get_unchecked"
+        | Parraysets -> "caml_array_set" | _ -> "set_unchecked" in
+      let pre, values = lower_args ctx args in
+      (pre, Py.Runtime ("caml_array." ^ fn, values))
+  | Lam_primitive.Pint64ofint | Pintofint64 | Pnegint64
+  | Paddint64 | Psubint64 | Pmulint64 | Pdivint64 | Pmodint64
+  | Pandint64 | Porint64 | Pxorint64 | Plslint64 | Plsrint64 | Pasrint64 ->
+      let fn = match primitive with
+        | Pint64ofint -> "of_int" | Pintofint64 -> "to_int"
+        | Pnegint64 -> "neg" | Paddint64 -> "add" | Psubint64 -> "sub"
+        | Pmulint64 -> "mul" | Pdivint64 -> "div" | Pmodint64 -> "mod"
+        | Pandint64 -> "bit_and" | Porint64 -> "bit_or" | Pxorint64 -> "bit_xor"
+        | Plslint64 -> "lsl" | Plsrint64 -> "lsr" | _ -> "asr" in
+      let pre, values = lower_args ctx args in
+      (pre, Py.Runtime ("caml_int64." ^ fn, values))
+  | Lam_primitive.Pint64comp cmp ->
+      let pre, values = lower_args ctx args in
+      (match values with
+       | [a; b] ->
+           let op = match cmp with
+             | Lam_compat.Integer_comparison.Ceq -> Py.Eq | Cne -> Py.NotEq
+             | Clt -> Py.Lt | Cle -> Py.LtE | Cgt -> Py.Gt | Cge -> Py.GtE in
+           (pre, Py.Compare (op, a, b))
+       | _ -> unsupported_prim ~loc primitive)
+  | Lam_primitive.Pbbswap boxed ->
+      let module_ = match boxed with
+        | Lam_compat.Boxed_integer.Pint64 -> "caml_int64"
+        | Pint32 | Pnativeint -> "caml_int32" in
+      let pre, values = lower_args ctx args in
+      (pre, Py.Runtime (module_ ^ ".bswap", values))
   | Lam_primitive.Psome | Pval_from_option | Pis_not_none ->
       (match args with
        | [_] ->

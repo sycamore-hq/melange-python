@@ -52,6 +52,16 @@ let rec no_side_effects (lam : Lam.t) : bool =
           false
       | Pccall { prim_name } -> (
           match (prim_name, args) with
+          (* Runtime calls can validate sizes, ranges, divisors or formats.
+             Keep these families conservative in Python, including aliases;
+             the JavaScript whitelist below remains unchanged. *)
+          | name, _ when !Js_config.emit_target = Python
+              && (name = "caml_make_vect"
+                  || List.exists
+                    ~f:(fun prefix -> String.starts_with name ~prefix)
+                    ["caml_array_"; "caml_floatarray_";
+                     "caml_int64_"; "caml_int32_"]) ->
+              false
           | ("caml_create_bytes" | "caml_bytes_create" | "caml_string_repeat"), _
             when !Js_config.emit_target = Python ->
               false
@@ -78,6 +88,8 @@ let rec no_side_effects (lam : Lam.t) : bool =
              only when we guarantee this exception is caught...
           *)
           | _, _ -> false)
+      (* Checked reads can raise even when their result is unused. *)
+      | Parrayrefs when !Js_config.emit_target = Python -> false
       | Pmodint | Pdivint | Pdivint64 | Pmodint64 -> (
           match args with
           | [ _; Lconst cst ] -> not_zero_constant cst

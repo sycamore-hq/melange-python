@@ -1,12 +1,12 @@
 SPDX-License-Identifier: MIT
 
-Array allocation remains reserved for NAT-777 and fails with a located error.
+An unknown runtime primitive fails with a located error.
 
   $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
-  $ printf 'let make x = [|x|]\n' > unsupported.ml
+  $ printf 'external missing : int -> int = "caml_nat808_unsupported"\nlet value = missing 1\n' > unsupported.ml
   $ melpy --target python -o unsupported.py unsupported.ml
-  File "unsupported.ml", line 1, characters 13-18:
-  1 | let make x = [|x|]
-                   ^^^^^
-  Error: melange-python: unsupported construct makearray
+  File "unsupported.ml", line 2, characters 12-21:
+  2 | let value = missing 1
+                  ^^^^^^^^^
+  Error: melange-python: unsupported Pccall primitive caml_nat808_unsupported
   [2]

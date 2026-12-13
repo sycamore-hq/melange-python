@@ -104,10 +104,13 @@ let rec convert_constant (const : Lambda.structured_constant) : Lam.Constant.t =
   | Const_base (Const_int64 i, _) -> Const_int64 i
 #endif
 #if OCAML_VERSION >= (5,5,0)
-  | Const_nativeint _ -> assert false
+  | Const_nativeint i ->
 #else
-  | Const_base (Const_nativeint _, _) -> assert false
+  | Const_base (Const_nativeint i, _) ->
 #endif
+      if !Js_config.emit_target = Python then
+        Const_int { i = Int64.to_int32 (Int64.of_nativeint i); comment = None }
+      else assert false
   | Const_float_array s -> Const_float_array s
 #if OCAML_VERSION >= (5,5,0)
   | Const_immstring (s, opt) ->
