@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: MIT
 """OCaml exception values, generative constructor IDs, and Python boundaries."""
 
+from weakref import WeakValueDictionary
+
 from .caml_block import Block
 
 
@@ -23,7 +25,17 @@ def create(name):
     return f"{name}/{counter}"
 
 
-_nullary_values = {}
+# Predefined values have process lifetime. Dynamic declarations are shared only
+# while their values are live, so discarded local exceptions can be reclaimed.
+_predefined_values = {
+    name: Block({"MEL_EXN_ID": name}, tag=0, fields=("MEL_EXN_ID",))
+    for name in (
+        "Not_found", "Failure", "Invalid_argument", "Division_by_zero",
+        "End_of_file", "Match_failure", "Assert_failure", "Stack_overflow",
+        "Sys_error", "Out_of_memory", "Sys_blocked_io", "Undefined_recursive_module",
+    )
+}
+_nullary_values = WeakValueDictionary()
 
 
 def nullary(exn_id):
@@ -32,10 +44,14 @@ def nullary(exn_id):
     Generative declarations have distinct IDs, so this sharing never merges
     exceptions from separate local declarations or functor applications.
     """
-    if exn_id not in _nullary_values:
-        _nullary_values[exn_id] = Block(
-            {"MEL_EXN_ID": exn_id}, tag=0, fields=("MEL_EXN_ID",))
-    return _nullary_values[exn_id]
+    value = _predefined_values.get(exn_id)
+    if value is not None:
+        return value
+    value = _nullary_values.get(exn_id)
+    if value is None:
+        value = Block({"MEL_EXN_ID": exn_id}, tag=0, fields=("MEL_EXN_ID",))
+        _nullary_values[exn_id] = value
+    return value
 
 
 Not_found = nullary("Not_found")

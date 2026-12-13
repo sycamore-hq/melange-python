@@ -1,4 +1,7 @@
 # SPDX-License-Identifier: MIT
+import gc
+import weakref
+
 import pytest
 
 from melange_runtime import caml_exceptions as exn, caml_int32
@@ -64,7 +67,9 @@ def test_division(operation):
     'Not_found', 'Division_by_zero', 'End_of_file', 'Stack_overflow',
 ])
 def test_canonical_nullary(name):
+    gc.collect()
     value = getattr(exn, name)
+    assert exn._predefined_values[name] is value
     assert exn.nullary(exn.builtin_id(name)) is value
     assert exn.nullary(name) is exn.nullary(name)
 
@@ -79,3 +84,28 @@ def test_nullary_generative_identity():
 def test_normalized_recursion_identity():
     caught = exn.internal_to_ocaml_exception(RecursionError())
     assert caught is exn.nullary('Stack_overflow')
+
+
+def test_discarded_local_nullary_values_are_reclaimed():
+    gc.collect()
+    baseline = len(exn._nullary_values)
+    local_id = exn.create('Test.LiveLocal')
+    live = exn.nullary(local_id)
+    assert exn.nullary(local_id) is live
+    assert isinstance(live, Block)
+    assert live.ocaml_tag == 0
+    assert live.ocaml_fields == ('MEL_EXN_ID',)
+    assert live.ocaml_kind == 'fields'
+
+    discarded = [exn.nullary(exn.create('Test.DiscardedLocal')) for _ in range(1500)]
+    references = [weakref.ref(value) for value in discarded]
+    assert len(exn._nullary_values) == baseline + 1501
+    del discarded
+    gc.collect()
+    assert all(reference() is None for reference in references)
+    assert len(exn._nullary_values) == baseline + 1
+    assert exn.nullary(local_id) is live
+
+    del live
+    gc.collect()
+    assert len(exn._nullary_values) == baseline
