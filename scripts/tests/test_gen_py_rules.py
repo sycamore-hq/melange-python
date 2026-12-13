@@ -4,6 +4,7 @@ import importlib.util
 import os
 from pathlib import Path
 import shutil
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -177,3 +178,87 @@ def test_interface_only_dependencies_in_symlink_sandbox():
         output = ROOT / '_build/default' / package.relative_to(ROOT) / 'dist'
         assert subprocess.check_output([sys.executable, '-m', 'Main'],
                                        cwd=output, env=environment) == b'43\n'
+
+
+@pytest.mark.parametrize('name', ['sqrt', 'raw', 'value_error'])
+def test_ffi_committed_rules(name):
+    package = ROOT / 'tests/ffi' / name
+    options = dict(ppx='melppx', py_library=name == 'value_error')
+    assert gen.generate(package, **options) == (package / 'dune.inc').read_text()
+    command = [sys.executable, str(SCRIPT), str(package), '--ppx', 'melppx', '--check']
+    if options['py_library']:
+        command.append('--py-library')
+    subprocess.run(command, check=True)
+
+
+def test_ppx_and_py_library(tmp_path):
+    source(tmp_path, 'main.ml', 'let () = ()')
+    plain = gen.generate(tmp_path)
+    assert '-ppx' not in plain and 'lib/py' not in plain
+    rules = gen.generate(tmp_path, ppx='melppx', py_library=True)
+    assert '-ppx %{bin:melppx}' in rules
+    assert '(target Py.py)' in rules and '(target Py.cmi)' in rules
+    assert '(target py.cmj)' in rules
+    with pytest.raises(ValueError, match='ppx must be melppx'):
+        gen.generate(tmp_path, ppx='other')
+
+
+@pytest.mark.parametrize('options', [[], ['--ppx', 'melppx'], ['--py-library'],
+                                   ['--ppx', 'melppx', '--py-library']])
+def test_stale_repair_command_roundtrip(tmp_path, options):
+    package = tmp_path / "package with spaces and 'quotes'"
+    package.mkdir()
+    source(package, 'main.ml')
+    command = [sys.executable, str(SCRIPT), str(package), *options]
+    subprocess.run(command, check=True)
+    target = package / 'dune.inc'
+    expected = target.read_text()
+    target.write_text(expected + '\n')
+    result = subprocess.run(command + ['--check'], capture_output=True, text=True)
+    repair = shlex.join([sys.executable, str(SCRIPT), *options, '--', str(package)])
+    assert result.returncode == 1
+    assert result.stderr == f'{target}: stale; run {repair}\n'
+    # Execute the exact printed shell command, including its path quoting.
+    subprocess.run(repair, shell=True, executable='/bin/sh', check=True)
+    assert target.read_text() == expected
+    subprocess.run(command + ['--check'], check=True)
+
+
+@pytest.mark.parametrize('filename', ['py.ml', 'Py.ml', 'pY.ml', 'py.mli', 'Py.mli'])
+def test_py_library_rejects_local_py_unit(tmp_path, filename):
+    source(tmp_path, filename, 'val x : int\n' if filename.endswith('.mli') else 'let x = 1\n')
+    command = [sys.executable, str(SCRIPT), str(tmp_path), '--py-library']
+    target = tmp_path / 'dune.inc'
+    for existing in (None, 'keep existing rules\n'):
+        if existing is not None:
+            target.write_text(existing)
+        result = subprocess.run(command, capture_output=True, text=True)
+        assert result.returncode == 1
+        assert result.stderr == 'local Py unit conflicts with --py-library\n'
+        if existing is None:
+            assert not target.exists()
+        else:
+            assert target.read_text() == existing
+
+
+@pytest.mark.parametrize('check_flag,package_name', [('--chec', 'example'),
+                                                   ('--check', '--check')])
+def test_stale_repair_uses_parsed_arguments(tmp_path, check_flag, package_name):
+    package = tmp_path / package_name
+    package.mkdir()
+    source(package, 'main.ml')
+    options = ['--ppx', 'melppx', '--py-library']
+    repair_command = [sys.executable, str(SCRIPT), *options, '--', package_name]
+    subprocess.run(repair_command, cwd=tmp_path, check=True)
+    target = package / 'dune.inc'
+    expected = target.read_text()
+    target.write_text(expected + '\n')
+    check_command = [sys.executable, str(SCRIPT), check_flag, *options, '--', package_name]
+    result = subprocess.run(check_command, cwd=tmp_path, capture_output=True, text=True)
+    repair = shlex.join(repair_command)
+    assert result.returncode == 1
+    assert result.stderr == f'{package_name}/dune.inc: stale; run {repair}\n'
+    printed_command = result.stderr.rstrip().split(': stale; run ', 1)[1]
+    subprocess.run(printed_command, cwd=tmp_path, shell=True, executable='/bin/sh', check=True)
+    assert target.read_text() == expected
+    subprocess.run(check_command, cwd=tmp_path, check=True)
