@@ -65,3 +65,7 @@ jscomp/core/builtin_ast_mapper.ml
 # NAT-795: finalize target metadata before environment insertion/CMI publication.
 vendor/melange-compiler-libs/typing/typedecl.ml
 vendor/melange-compiler-libs/typing/typedecl.mli
+
+# NAT-799: Python exception names and messages in the closed primitive table.
+# Python-only lam_compile_python.ml owns guarded foreign operations and the
+# canonical Py.Exn.Error constructor binding (not an imported upstream file).

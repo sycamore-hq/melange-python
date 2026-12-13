@@ -514,3 +514,8 @@ NAT-798 third review correction replaces the explicit globals() operand with
 and f_builtins, so embedded execution can shadow globals and supply its own
 builtin namespace. Generated-code and runtime regressions exercise dictionary
 and module-valued __builtins__. No imported source paths change.
+
+NAT-799 adds Python exception name/message primitives to the Python-only
+primitive dispatcher. Foreign operations in the Python lowering pass preserve
+CamlError, wrap Exception with the runtime-owned Py.Exn.Error ID, and leave
+BaseException alone. The compiled Py library binds that canonical constructor.

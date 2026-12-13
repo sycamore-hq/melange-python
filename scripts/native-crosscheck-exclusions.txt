@@ -6,3 +6,5 @@ int_wrap | Intentional signed 32-bit arithmetic wraps modulo 2^32; native 63-bit
 ffi_math | Python module FFI has no native OCaml foreign symbols.
 ffi_send | Python receiver methods have no native OCaml foreign symbols.
 ffi_getset | Python attribute operations have no native OCaml foreign symbols.
+
+py_value_error | Python FFI and Py.Exn are Python-only

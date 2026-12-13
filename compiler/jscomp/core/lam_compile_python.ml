@@ -687,7 +687,18 @@ and lower_prim ctx ~loc primitive args =
         pre @ setup @ [Py.Assign (tmp, value)], values @ [Py.Name tmp]) in
       let operation, result = Py_compile_external_call.lower ~loc
         ~imports:ctx.python_imports spec arg_types values in
-      pre @ operation, result
+      let result_name = fresh_temp ctx in
+      let caught = fresh_temp ctx in
+      pre @ [Py.Try {
+        body = operation @ [Py.Assign (result_name, result)];
+        handlers = [
+          {Py.type_ = Some (Py.Attr (Py.Name "caml_exceptions", "CamlError"));
+           name = None; body = [Py.Raise {exc = None; cause = None}]};
+          {Py.type_ = Some (Py.Name "Exception"); name = Some caught;
+           body = [Py.Raise {
+             exc = Some (Py.Runtime ("caml_exceptions.foreign_error", [Py.Name caught]));
+             cause = Some Py.Unit}]}];
+        orelse = None; finalbody = None}], Py.Name result_name
   | Lam_primitive.Pinit_mod | Pupdate_mod ->
       unsupported_at loc "recursive modules (module rec init/update)"
   | Lam_primitive.Psequand | Psequor ->
@@ -765,7 +776,11 @@ and lower_prim ctx ~loc primitive args =
   | Pnull_to_opt | Pundefined_to_opt | Pnull_undefined_to_opt ->
       unsupported_at loc ("JavaScript null/undefined primitive " ^ primitive_name primitive)
   | Lam_primitive.Pcreate_extension name ->
-      ([], Py.Runtime ("caml_exceptions.create", [Py.Str name]))
+      (* The public Py library shares the runtime-owned constructor across
+         compilation units and repeated imports, rather than declaring a new ID. *)
+      if String.equal name "Py.Exn.Error" then
+        ([], Py.Attr (Py.Name "caml_exceptions", "PY_EXN_ERROR_ID"))
+      else ([], Py.Runtime ("caml_exceptions.create", [Py.Str name]))
   | Lam_primitive.Pwrap_exn ->
       let pre, values = lower_args ctx args in
       (pre, Py.Runtime ("caml_exceptions.internal_to_ocaml_exception", values))

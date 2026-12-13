@@ -68,6 +68,9 @@ def run_case(case: Path, melpy: Path, melangelib: str, output: Path, melppx: Pat
     work = output
     work.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(case / 'main.ml', work / 'main.ml')
+    py_library = Path(melangelib.split(os.pathsep)[0]) / 'Py.py'
+    if py_library.is_file():
+        shutil.copyfile(py_library, work / 'Py.py')
     command = [str(melpy), '--target', 'python', '-o', 'main.py']
     if (case / 'use-ppx').exists():
         if melppx is None:

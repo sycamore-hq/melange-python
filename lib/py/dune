@@ -1,0 +1,25 @@
+; SPDX-License-Identifier: MIT
+(rule
+ (targets Py.cmi)
+ (deps py.mli (alias ../../compiler/project-libs)
+       (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
+       (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmi))
+ (action
+  (setenv MELANGELIB "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
+   (run python3 %{dep:../../scripts/run-python-compiler.py} %{bin:melpy} --target python -c -o Py.cmi py.mli))))
+
+(rule
+ (targets Py.py (dir .melange-python-cmj))
+ (deps py.ml py.mli Py.cmi (alias ../../compiler/project-libs)
+       (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
+       (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmi))
+ (action
+  (setenv MELANGELIB "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
+   (run python3 %{dep:../../scripts/run-python-compiler.py} %{bin:melpy} --target python -I . -o Py.py py.ml))))
+
+(install
+ (package melange_python)
+ (section lib)
+ (files (Py.cmi as py/Py.cmi)
+        (Py.py as py/Py.py) (py.mli as py/py.mli)
+        (.melange-python-cmj/py.cmj as py/.melange-python-cmj/py.cmj)))

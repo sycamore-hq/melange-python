@@ -39,7 +39,7 @@ def test_recursion_error():
 def test_foreign_error():
     original = ValueError('foreign')
     value = exn.internal_to_ocaml_exception(original)
-    assert value['MEL_EXN_ID'] == exn.FOREIGN_EXN_ID
+    assert value['MEL_EXN_ID'] == exn.PY_EXN_ERROR_ID
     assert value['_1'] is original
     assert value.ocaml_fields == ('MEL_EXN_ID', '_1')
     assert exn.internal_to_ocaml_exception(exn.CamlError(value)) is value
@@ -158,12 +158,12 @@ def test_inline_record_field_order():
 
 def test_foreign_format():
     assert exn.format_exception(exn.internal_to_ocaml_exception(ValueError('bad'))) == (
-        'Melange_python.Error(ValueError: bad)')
+        'Py.Exn.Error(ValueError: bad)')
     class Broken(Exception):
         def __str__(self):
             raise ValueError('broken printer')
     assert exn.format_exception(exn.internal_to_ocaml_exception(Broken())) == (
-        'Melange_python.Error(Broken: _)')
+        'Py.Exn.Error(Broken: _)')
 
 
 def test_handle_uncaught_flush_order(monkeypatch):
@@ -214,7 +214,7 @@ handle_uncaught(CamlError(internal_to_ocaml_exception(ValueError("é\\udcff"))))
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     assert result.returncode == 2
     assert result.stdout == (b'before\nFatal error: exception '
-                             b'Melange_python.Error(ValueError: \xc3\xa9\xff)\n')
+                             b'Py.Exn.Error(ValueError: \xc3\xa9\xff)\n')
 
 
 def test_format_immediate_runtime_values():
@@ -237,6 +237,25 @@ handle_uncaught(CamlError(internal_to_ocaml_exception(ValueError(chr({codepoint}
     assert result.returncode == 2
     assert result.stdout == b''
     assert result.stderr == (
-        f'Fatal error: exception Melange_python.Error(ValueError: \\u{codepoint:04x})\n'
+        f'Fatal error: exception Py.Exn.Error(ValueError: \\u{codepoint:04x})\n'
     ).encode('ascii')
     assert b'Traceback' not in result.stderr
+
+
+@pytest.mark.parametrize("original", [ValueError("bad"), RecursionError("foreign")])
+def test_explicit_foreign_boundary(original):
+    wrapped = exn.foreign_error(original)
+    assert isinstance(wrapped, exn.CamlError)
+    assert wrapped.value["MEL_EXN_ID"] is exn.PY_EXN_ERROR_ID
+    assert wrapped.value["_1"] is original
+    assert exn.python_exception_name(original) == type(original).__name__
+    assert exn.python_exception_message(original) == str(original)
+
+
+def test_python_exception_message_fallback_and_bytes():
+    class Broken(Exception):
+        def __str__(self):
+            raise RuntimeError("printer failed")
+    assert exn.python_exception_name(Broken()) == "Broken"
+    assert exn.python_exception_message(Broken()) == "_"
+    assert exn.python_exception_message(ValueError("é\udcff\ud800")) == "é\udcff\\ud800"
