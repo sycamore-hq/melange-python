@@ -125,3 +125,19 @@ where `F` prints `3` in its body and returns `A.x + B.x`. Printing the result
 produces `1233` in Python and `2133` in native OCaml 5.3.0. Both follow
 OCaml's unspecified argument order; this difference does not call for changing
 the Python `Lapply` evaluation order.
+
+### Python external operations
+
+Tagged Python externals support module calls and values, receiver-first methods,
+and attribute reads and writes. OCaml operands are evaluated once, left to
+right, before foreign member resolution. Labels select positional parameters in
+declaration order. Unlabelled unit call arguments execute for effects and are
+erased; labelled unit arguments pass Python `None`. Every absent optional
+parameter passes `None`, including middle and trailing positions. Present
+optional parameters unwrap exactly one OCaml option layer, including receivers
+and setter values; required option parameters retain their representation. Unit results execute the operation
+once and discard its result. Partial and higher-order applications retain the
+OCaml external arity, including erased unit parameters. A resolved function
+result contributes parameters to the external declaration; a polymorphic result
+can instead be instantiated to an OCaml function and applied after the call.
+The public `Py.Exn` foreign exception boundary is deferred to NAT-799.

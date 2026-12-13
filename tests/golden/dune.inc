@@ -19,6 +19,7 @@
     ../../runtime/python/melange_runtime _bank_records)
    (run python3 %{dep:run_case.py} --case bank_records
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _bank_records))))
 
@@ -40,6 +41,7 @@
     ../../runtime/python/melange_runtime _bit_tricks)
    (run python3 %{dep:run_case.py} --case bit_tricks
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _bit_tricks))))
 
@@ -61,6 +63,7 @@
     ../../runtime/python/melange_runtime _bools)
    (run python3 %{dep:run_case.py} --case bools
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _bools))))
 
@@ -82,6 +85,7 @@
     ../../runtime/python/melange_runtime _calc_rpn)
    (run python3 %{dep:run_case.py} --case calc_rpn
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _calc_rpn))))
 
@@ -103,6 +107,7 @@
     ../../runtime/python/melange_runtime _closures)
    (run python3 %{dep:run_case.py} --case closures
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _closures))))
 
@@ -124,6 +129,7 @@
     ../../runtime/python/melange_runtime _closures_counter)
    (run python3 %{dep:run_case.py} --case closures_counter
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _closures_counter))))
 
@@ -145,6 +151,7 @@
     ../../runtime/python/melange_runtime _collatz)
    (run python3 %{dep:run_case.py} --case collatz
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _collatz))))
 
@@ -166,6 +173,7 @@
     ../../runtime/python/melange_runtime _exceptions)
    (run python3 %{dep:run_case.py} --case exceptions
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _exceptions))))
 
@@ -187,6 +195,7 @@
     ../../runtime/python/melange_runtime _exn_flow)
    (run python3 %{dep:run_case.py} --case exn_flow
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _exn_flow))))
 
@@ -208,8 +217,75 @@
     ../../runtime/python/melange_runtime _exn_match)
    (run python3 %{dep:run_case.py} --case exn_match
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _exn_match))))
+
+(rule
+ (alias runtest)
+ (targets (dir _ffi_getset))
+ (deps
+  (alias golden-deps)
+  (source_tree ffi_getset)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmj)
+  ../../scripts/install-python-runtime.py
+  (source_tree ../../runtime/python/melange_runtime))
+ (action
+  (progn
+   (run python3 %{dep:../../scripts/install-python-runtime.py}
+    ../../runtime/python/melange_runtime _ffi_getset)
+   (run python3 %{dep:run_case.py} --case ffi_getset
+   --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
+   --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
+   --output _ffi_getset))))
+
+(rule
+ (alias runtest)
+ (targets (dir _ffi_math))
+ (deps
+  (alias golden-deps)
+  (source_tree ffi_math)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmj)
+  ../../scripts/install-python-runtime.py
+  (source_tree ../../runtime/python/melange_runtime))
+ (action
+  (progn
+   (run python3 %{dep:../../scripts/install-python-runtime.py}
+    ../../runtime/python/melange_runtime _ffi_math)
+   (run python3 %{dep:run_case.py} --case ffi_math
+   --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
+   --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
+   --output _ffi_math))))
+
+(rule
+ (alias runtest)
+ (targets (dir _ffi_send))
+ (deps
+  (alias golden-deps)
+  (source_tree ffi_send)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmj)
+  ../../scripts/install-python-runtime.py
+  (source_tree ../../runtime/python/melange_runtime))
+ (action
+  (progn
+   (run python3 %{dep:../../scripts/install-python-runtime.py}
+    ../../runtime/python/melange_runtime _ffi_send)
+   (run python3 %{dep:run_case.py} --case ffi_send
+   --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
+   --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
+   --output _ffi_send))))
 
 (rule
  (alias runtest)
@@ -229,6 +305,7 @@
     ../../runtime/python/melange_runtime _fizzbuzz)
    (run python3 %{dep:run_case.py} --case fizzbuzz
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _fizzbuzz))))
 
@@ -250,6 +327,7 @@
     ../../runtime/python/melange_runtime _floats)
    (run python3 %{dep:run_case.py} --case floats
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _floats))))
 
@@ -271,6 +349,7 @@
     ../../runtime/python/melange_runtime _for_loops)
    (run python3 %{dep:run_case.py} --case for_loops
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _for_loops))))
 
@@ -292,6 +371,7 @@
     ../../runtime/python/melange_runtime _hello)
    (run python3 %{dep:run_case.py} --case hello
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _hello))))
 
@@ -313,6 +393,7 @@
     ../../runtime/python/melange_runtime _higher_order)
    (run python3 %{dep:run_case.py} --case higher_order
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _higher_order))))
 
@@ -334,6 +415,7 @@
     ../../runtime/python/melange_runtime _if_value)
    (run python3 %{dep:run_case.py} --case if_value
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _if_value))))
 
@@ -355,6 +437,7 @@
     ../../runtime/python/melange_runtime _int_bits)
    (run python3 %{dep:run_case.py} --case int_bits
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _int_bits))))
 
@@ -376,6 +459,7 @@
     ../../runtime/python/melange_runtime _int_divmod)
    (run python3 %{dep:run_case.py} --case int_divmod
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _int_divmod))))
 
@@ -397,6 +481,7 @@
     ../../runtime/python/melange_runtime _int_divzero)
    (run python3 %{dep:run_case.py} --case int_divzero
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _int_divzero))))
 
@@ -418,6 +503,7 @@
     ../../runtime/python/melange_runtime _int_modzero)
    (run python3 %{dep:run_case.py} --case int_modzero
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _int_modzero))))
 
@@ -439,6 +525,7 @@
     ../../runtime/python/melange_runtime _int_wrap)
    (run python3 %{dep:run_case.py} --case int_wrap
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _int_wrap))))
 
@@ -460,6 +547,7 @@
     ../../runtime/python/melange_runtime _let_seq)
    (run python3 %{dep:run_case.py} --case let_seq
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _let_seq))))
 
@@ -481,6 +569,7 @@
     ../../runtime/python/melange_runtime _list_ops)
    (run python3 %{dep:run_case.py} --case list_ops
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _list_ops))))
 
@@ -502,6 +591,7 @@
     ../../runtime/python/melange_runtime _lists)
    (run python3 %{dep:run_case.py} --case lists
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _lists))))
 
@@ -523,6 +613,7 @@
     ../../runtime/python/melange_runtime _match_exits)
    (run python3 %{dep:run_case.py} --case match_exits
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _match_exits))))
 
@@ -544,6 +635,7 @@
     ../../runtime/python/melange_runtime _mutual_data)
    (run python3 %{dep:run_case.py} --case mutual_data
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _mutual_data))))
 
@@ -565,6 +657,7 @@
     ../../runtime/python/melange_runtime _nonlocal_mut)
    (run python3 %{dep:run_case.py} --case nonlocal_mut
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _nonlocal_mut))))
 
@@ -586,6 +679,7 @@
     ../../runtime/python/melange_runtime _normalized_calls)
    (run python3 %{dep:run_case.py} --case normalized_calls
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _normalized_calls))))
 
@@ -607,6 +701,7 @@
     ../../runtime/python/melange_runtime _option_chain)
    (run python3 %{dep:run_case.py} --case option_chain
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _option_chain))))
 
@@ -628,6 +723,7 @@
     ../../runtime/python/melange_runtime _options)
    (run python3 %{dep:run_case.py} --case options
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _options))))
 
@@ -649,6 +745,7 @@
     ../../runtime/python/melange_runtime _partial_app)
    (run python3 %{dep:run_case.py} --case partial_app
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _partial_app))))
 
@@ -670,6 +767,7 @@
     ../../runtime/python/melange_runtime _physical_equal)
    (run python3 %{dep:run_case.py} --case physical_equal
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _physical_equal))))
 
@@ -691,6 +789,7 @@
     ../../runtime/python/melange_runtime _poly_variants)
    (run python3 %{dep:run_case.py} --case poly_variants
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _poly_variants))))
 
@@ -712,6 +811,7 @@
     ../../runtime/python/melange_runtime _polyvariant_physical_equal)
    (run python3 %{dep:run_case.py} --case polyvariant_physical_equal
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _polyvariant_physical_equal))))
 
@@ -733,6 +833,7 @@
     ../../runtime/python/melange_runtime _records)
    (run python3 %{dep:run_case.py} --case records
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _records))))
 
@@ -754,6 +855,7 @@
     ../../runtime/python/melange_runtime _refs_escape)
    (run python3 %{dep:run_case.py} --case refs_escape
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _refs_escape))))
 
@@ -775,6 +877,7 @@
     ../../runtime/python/melange_runtime _reserved_names)
    (run python3 %{dep:run_case.py} --case reserved_names
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _reserved_names))))
 
@@ -796,6 +899,7 @@
     ../../runtime/python/melange_runtime _stdlib_prelude)
    (run python3 %{dep:run_case.py} --case stdlib_prelude
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _stdlib_prelude))))
 
@@ -817,6 +921,7 @@
     ../../runtime/python/melange_runtime _string_builder)
    (run python3 %{dep:run_case.py} --case string_builder
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _string_builder))))
 
@@ -838,6 +943,7 @@
     ../../runtime/python/melange_runtime _string_match)
    (run python3 %{dep:run_case.py} --case string_match
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _string_match))))
 
@@ -859,6 +965,7 @@
     ../../runtime/python/melange_runtime _strings)
    (run python3 %{dep:run_case.py} --case strings
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _strings))))
 
@@ -880,6 +987,7 @@
     ../../runtime/python/melange_runtime _sum_10k_tail)
    (run python3 %{dep:run_case.py} --case sum_10k_tail
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _sum_10k_tail))))
 
@@ -901,6 +1009,7 @@
     ../../runtime/python/melange_runtime _tail_arguments)
    (run python3 %{dep:run_case.py} --case tail_arguments
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _tail_arguments))))
 
@@ -922,6 +1031,7 @@
     ../../runtime/python/melange_runtime _tail_closure_capture)
    (run python3 %{dep:run_case.py} --case tail_closure_capture
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _tail_closure_capture))))
 
@@ -943,6 +1053,7 @@
     ../../runtime/python/melange_runtime _tail_fact)
    (run python3 %{dep:run_case.py} --case tail_fact
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _tail_fact))))
 
@@ -964,6 +1075,7 @@
     ../../runtime/python/melange_runtime _tail_length)
    (run python3 %{dep:run_case.py} --case tail_length
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _tail_length))))
 
@@ -985,6 +1097,7 @@
     ../../runtime/python/melange_runtime _tuples)
    (run python3 %{dep:run_case.py} --case tuples
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _tuples))))
 
@@ -1006,6 +1119,7 @@
     ../../runtime/python/melange_runtime _uncaught_failure)
    (run python3 %{dep:run_case.py} --case uncaught_failure
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _uncaught_failure))))
 
@@ -1027,6 +1141,7 @@
     ../../runtime/python/melange_runtime _variants)
    (run python3 %{dep:run_case.py} --case variants
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _variants))))
 
@@ -1048,5 +1163,6 @@
     ../../runtime/python/melange_runtime _while_ref)
    (run python3 %{dep:run_case.py} --case while_ref
    --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
    --output _while_ref))))

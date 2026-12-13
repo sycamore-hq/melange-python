@@ -487,3 +487,30 @@ compare them byte-for-byte with canonical declarations in implementations and
 interfaces, including mel.send. A getter's one-operand shape also remains stable
 for an explicit callable result versus an aliased callable result. Invalid
 missing-operand declarations and invalid setter results remain source errors.
+
+NAT-798 adds `jscomp/core/py_compile_external_call.ml/.mli` for tagged Python
+foreign operations. It collects full module paths before lowering and assigns
+sorted, deduplicated aliases in the existing reserved `_mel_` namespace.
+`lam_compile_python.ml` evaluates operands before foreign resolution and emits
+these imports beside unit imports. Shared Lam already replaces unit returns;
+optional parameters map absence to Python None and unwrap one present layer.
+No imported upstream source paths change in this issue.
+
+NAT-798 review fixes apply optional conversion to receiver and setter operands
+without erasing operand units. Non-ASCII foreign module paths use importlib to
+preserve exact spelling instead of Python import syntax's NFKC normalization.
+Sorting and deduplication still use the original full path strings. These fixes
+modify only Python backend files added by this project.
+
+NAT-798 second review fixes extend exact Unicode spelling to foreign members
+and scope components. ASCII components retain dot syntax; non-ASCII attribute
+reads/writes use `caml_ffi` runtime helpers, and non-ASCII scope roots resolve
+module globals then builtins with NameError for absence. `py_dump.ml` imports
+this helper module only when used. These are project-owned Python backend and
+runtime files; imported source paths remain unchanged.
+
+NAT-798 third review correction replaces the explicit globals() operand with
+`caml_ffi.get_global(name)`. The helper inspects the caller frame's f_globals
+and f_builtins, so embedded execution can shadow globals and supply its own
+builtin namespace. Generated-code and runtime regressions exercise dictionary
+and module-valued __builtins__. No imported source paths change.

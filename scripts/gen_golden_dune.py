@@ -43,6 +43,7 @@ def generate(cases: Path) -> str:
     ../../{RUNTIME} _{case.name})
    (run python3 %{{dep:run_case.py}} --case {case.name}
    --melpy %{{bin:melpy}}
+   --melppx %{{bin:melppx}}
    --melangelib "{melangelib}"
    --output _{case.name}))))
 ''')
