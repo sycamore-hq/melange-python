@@ -68,6 +68,7 @@ let values_of_export =
         in
         let persistent_closed_lambda =
           match Ident.Map.find x export_map with
+          | _ when !Js_config.emit_target = Python -> None
           | Lconst
               ( Const_js_null | Const_js_undefined _ | Const_js_true
               | Const_js_false ) as lambda ->

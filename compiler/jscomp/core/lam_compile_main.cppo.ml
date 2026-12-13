@@ -108,7 +108,7 @@ let _d s lam =
 
 (* Actually simplify_lets is kind of global optimization since it requires you
    to know whether it's used or not *)
-let compile ?(required_globals = []) ~package_info (output_prefix: string) (lam: Lambda.lambda) =
+let compile ?metadata_name ?(required_globals = []) ~package_info (output_prefix: string) (lam: Lambda.lambda) =
   let _j =
     Js_pass_debug.dump
       ~output_dir:(Filename.dirname output_prefix)
@@ -116,6 +116,8 @@ let compile ?(required_globals = []) ~package_info (output_prefix: string) (lam:
       ~output_info:(Js_packages_state.get_output_info () |> List.hd)
   in
 
+  let () = if !Js_config.emit_target = Python then
+    Js_cmj_format.python_output_dir := Filename.dirname output_prefix in
   let export_idents = Translmod.get_export_identifiers() in
   let export_ident_sets = Ident.Set.of_list export_idents in
   (* To make toplevel happy - reentrant for js-demo *)
@@ -225,7 +227,30 @@ let compile ?(required_globals = []) ~package_info (output_prefix: string) (lam:
   in
 #endif
   if !Js_config.emit_target = Python then (
-    Lam_compile_python.emit ~output_prefix ~exports:meta.exports ~dependencies:may_required_modules ~required_globals groups;
+    let delayed_program : J.deps_program = {
+      program = {block = []; exports = []; export_set = Ident.Set.empty};
+      modules = []; side_effect = None; preamble = None;
+    } in
+    let cmj = Lam_stats_export.export_to_cmj
+      ~case:Js_packages_info.Uppercase ~delayed_program meta
+      ~effect_:(Lam_stats_export.get_dependent_module_effect (no_side_effects groups)
+        (Lam_module_ident.Hash_set.to_list may_required_modules @
+         List.map required_globals ~f:(fun id -> Lam_module_ident.of_ml ~dynamic_import:false id)))
+      (Lam_coercion.export_map coerced_input) in
+    let contents = Lam_compile_python.render ~exports:meta.exports ~dependencies:may_required_modules ~required_globals groups in
+    (* Stage the digest-bound metadata and canonical Python bytes together.
+       Renamed outputs do not publish metadata for their source unit. *)
+    let unit_name = match metadata_name with
+      | Some name -> name
+      | None -> String.capitalize_ascii (Filename.basename output_prefix) in
+    let output_file = match !Clflags.output_name with
+      | Some path -> path
+      | None -> output_prefix ^ ".py" in
+    (if not !Clflags.dont_write_files then
+       if Filename.basename output_file = unit_name ^ ".py" then
+         Js_cmj_format.to_python_file ~contents
+           (Filename.concat (Filename.dirname output_file) unit_name) cmj
+       else Io.write_file output_file contents);
     ({
        program = { block = []; exports = []; export_set = Ident.Set.empty };
        modules = [];

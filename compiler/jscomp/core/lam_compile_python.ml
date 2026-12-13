@@ -466,6 +466,13 @@ and lower_expr ctx lam =
         | Lam.Lfunction { arity; _ } -> Some arity
         | Lam.Lvar id ->
             Option.map (List.find_opt ctx.arities ~f:(fun (key, _) -> Ident.same key id)) ~f:snd
+        | Lam.Lprim { primitive = Pfield (_, Fld_module {name});
+                       args = [Lam.Lglobal_module {id; dynamic_import = false}]; _ } ->
+            if Ident.name id = "Stdlib" && (name = "failwith" || name = "invalid_arg")
+            then Some 1 else
+            (match Lam_compile_env.query_external_id_info ~dynamic_import:false id name with
+             | Some {arity = Single arity; _} -> Lam_arity.get_first_arity arity
+             | _ -> None)
         | _ -> None in
       let full = match arity with
         | Some n -> n = List.length ap_args
@@ -931,7 +938,7 @@ let dump_groups groups =
           Format.eprintf "%a@." Lam_group.pp_group group)
   | _ -> ()
 
-let emit ~output_prefix ~exports ~dependencies ~required_globals groups =
+let render ~exports ~dependencies ~required_globals groups =
   dump_groups groups;
   let ctx = create_context ~exports () in
   let program = List.concat (List.map groups ~f:(lower_group ctx)) in
@@ -968,10 +975,4 @@ let emit ~output_prefix ~exports ~dependencies ~required_globals groups =
         orelse = None; finalbody = None}] in
   let program = Py_pass_scope.apply program in
   let program = Py_pass_tco.apply ~recursive:ctx.recursive_functions program in
-  if not !Clflags.dont_write_files then
-    let output_file =
-      match !Clflags.output_name with
-      | Some path -> path
-      | None -> output_prefix ^ ".py"
-    in
-    Py_dump.write output_file program
+  Py_dump.render program

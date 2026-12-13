@@ -92,3 +92,6 @@ type cmj_load_info = {
 }
 
 val load_unit : string -> cmj_load_info
+
+val python_output_dir : string ref
+val to_python_file : contents:string -> string -> t -> unit

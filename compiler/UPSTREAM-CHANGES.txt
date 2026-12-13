@@ -26,3 +26,10 @@ jscomp/core/lam_compile_main.mli
 
 # NAT-786: js_implementation.cppo.ml (listed above) derives Python-only default
 # emission names from module_name, preserving frontend artifact and JS paths.
+
+# NAT-787: isolated Python arity metadata; JS format and lookup unchanged.
+jscomp/core/js_cmj_format.ml
+jscomp/core/js_cmj_format.mli
+jscomp/core/lam_stats_export.ml
+# lam_compile_main.cppo.ml/.mli and js_implementation.cppo.ml (listed above)
+# write Python metadata and carry the compilation unit name independently of -o.

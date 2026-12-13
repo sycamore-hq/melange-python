@@ -180,7 +180,92 @@ type cmj_load_info = {
       *)
 }
 
+(* Python metadata has its own version and contains no executable IR. *)
+let python_directory = ".melange-python-cmj"
+let python_magic = "MelangePythonCMJ2\n"
+let python_output_dir = ref "."
+
+type python_metadata = {
+  exports : (string * arity) array;
+  pure : bool;
+  py_digest : Digest.t;
+}
+
+let python_path prefix =
+  Filename.concat (Filename.concat (Filename.dirname prefix) python_directory)
+    (String.uncapitalize_ascii (Filename.basename prefix) ^ ".cmj")
+
+let to_python_file ~contents prefix (cmj : t) =
+  let file = python_path prefix in
+  let dir = Filename.dirname file in
+  (try Unix.mkdir dir 0o755 with Unix.Unix_error (Unix.EEXIST, _, _) -> ());
+  let metadata = {
+    exports = Array.map cmj.values ~f:(fun v -> v.name, v.arity);
+    pure = cmj.pure;
+    py_digest = Digest.string contents;
+  } in
+  (* Stage metadata first: an unwritable metadata directory must not replace
+     the previous Python artifact. Each rename is atomic; digest validation
+     makes the interval between the two renames safe for metadata readers. *)
+  let staged = ref [] in
+  Fun.protect
+    ~finally:(fun () -> List.iter !staged ~f:Misc.remove_file)
+    (fun () ->
+      let cmj_tmp = Filename.temp_file ~temp_dir:dir ".cmj-" ".tmp" in
+      staged := cmj_tmp :: !staged;
+      Io.write_filev cmj_tmp [python_magic; Marshal.to_string metadata []];
+      let py_file = prefix ^ ".py" in
+      let py_tmp = Filename.temp_file ~temp_dir:(Filename.dirname py_file)
+          ".python-" ".tmp" in
+      staged := py_tmp :: !staged;
+      Io.write_file py_tmp contents;
+      let mask = Unix.umask 0o022 in
+      ignore (Unix.umask mask);
+      let permissions = 0o666 land lnot mask in
+      Unix.chmod cmj_tmp permissions;
+      Unix.chmod py_tmp permissions;
+      Sys.rename py_tmp py_file;
+      Sys.rename cmj_tmp file)
+
+let load_python_unit unit_name =
+  (* Metadata must describe the first Python artifact in lookup order.
+     A sibling without metadata shadows every later directory just as it does
+     at import time; never borrow arities from a shadowed Python program. *)
+  let py_name = String.capitalize_ascii unit_name ^ ".py" in
+  let directories = !python_output_dir :: (Load_path.get_paths ()).visible in
+  let dir = List.find directories ~f:(fun dir ->
+    Sys.file_exists (Filename.concat dir py_name)) in
+  let py_file = Filename.concat dir py_name in
+  let file = Filename.concat (Filename.concat dir python_directory)
+      (String.uncapitalize_ascii unit_name ^ ".cmj") in
+  let metadata : python_metadata =
+    try
+      let contents = Io.read_file file in
+      let size = String.length python_magic in
+      if not (String.starts_with ~prefix:python_magic contents) then raise Not_found;
+      Marshal.from_string contents size
+    with Sys_error _ | Unix.Unix_error _ | Failure _ | Invalid_argument _ -> raise Not_found in
+  let matches =
+    try Digest.file py_file = metadata.py_digest with Sys_error _ -> false in
+  if not matches then raise Not_found;
+  let values = Array.map metadata.exports ~f:(fun (name, arity) ->
+    {name; arity; persistent_closed_lambda = None;
+     call_summary = Lam_call_summary.Unknown}) in
+  { cmj_table = {
+      values; pure = metadata.pure; package_spec = Js_packages_info.empty;
+      case = Uppercase;
+      delayed_program = {
+        program = {block = []; exports = []; export_set = Ident.Set.empty};
+        modules = []; side_effect = None; preamble = None;
+      };
+    } }
+
 let load_unit unit_name : cmj_load_info =
+  if !Js_config.emit_target = Python then
+    (try load_python_unit unit_name
+     with Not_found -> Mel_exception.error (Cmj_not_found unit_name))
+  else
+
   let file = Artifact_extension.append_extension unit_name Cmj in
   match Initialization.find_in_path_exn file with
   | f -> { cmj_table = from_file f }
