@@ -540,3 +540,40 @@ NAT-799 saved-exception correction emits runtime caml_ffi guards for invocation,
 attribute access/assignment, and global lookup. Generated units no longer host
 foreign-operation exception guards, so reused exceptions and failed futures
 cannot acquire stale compiled guard frames that impersonate callbacks.
+NAT-802 completes the Python rejection inventory from ADR 0004. Pre-erasure
+checks validate JS primitive declarations and imported references, reject
+`mel.config` and future `mel.*` attributes, and standardize located errors.
+The Python backend rejects JS-only grouped Lam operations defensively.
+OCaml pattern-generated option extraction and the UID-authenticated M2 Stdlib
+shim remain supported. Target guards preserve upstream JavaScript behavior.
+
+NAT-802 review fixes authenticate JS value/type UIDs against the real runtime
+signature, including identity primitives, aliases and opens. They validate
+included/published signatures before CMI output and reject uncurried syntax
+before expansion. Compiler-side extension checks cover late rewriters, and
+serialized FFI diagnostics use the enclosing source declaration. Authenticated
+Stdlib signature metadata remains transportable for existing module aliases;
+this does not add callable operations to the three-entry M2 shim.
+
+NAT-802 second-review corrections inspect `Sig_typext` arguments/results,
+authenticate the actual JS runtime signature before collecting UIDs, and treat
+unavailable Stdlib as a failed identity match. Declaration-location fallback
+runs only on Python. A Cram regression compares JavaScript CMI bytes against
+an independent reconstruction of main's unchanged generated-attribute policy
+and checks dependent-interface CRC compatibility after recompilation.
+
+NAT-802 third-review corrections use Btype's declaration iterators to cover
+constrained parameters and complete class/class-type signatures. A default
+no-op Typemod validation hook runs after typing and before inferred CMI/CMT
+publication. Python installs the target check there; its rejection skips the
+partial-CMT failure path and leaves existing artifacts untouched. JavaScript
+retains the default behavior. The rebase preserves NAT-799's Py.Exn library,
+runtime guards, and golden tests; a positive Py.Exn regression covers both
+source kinds alongside artifact-preservation checks.
+
+NAT-802 cyclic-type correction inspects memoized type manifests instead of
+calling full head expansion, which can loop inside recursive abbreviations.
+Each alias definition is visited once per check while every instantiation's
+arguments are inspected. Small-stack object, polymorphic-variant and rectypes
+regressions cover implementations/interfaces and JS-only payloads in cycles.
+The rebase preserves NAT-797's raw-Python lowering, lexical limits and goldens.

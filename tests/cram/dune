@@ -6,6 +6,7 @@
   %{bin:melpy}
   %{bin:melc}
   %{bin:melppx}
+  ../ppx_raw_driver/after.exe
   ../ppx_raw_driver/combined.exe
   ../../compiler/python-tests/ppx_composition_driver.exe
   ../../compiler/python-tests/ffi_payload_probe.exe

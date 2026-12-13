@@ -40,6 +40,9 @@ val type_toplevel_phrase:
   Env.t
 
 val should_hide : (Typedtree.module_binding -> bool) ref
+val validate_implementation : (Typedtree.structure -> unit) ref
+(** Validation before inferred CMI/CMT publication. Rejections do not save
+    partial annotations or overwrite existing compilation artifacts. *)
 val type_implementation:
   Unit_info.t -> Env.t -> Parsetree.structure ->
   Typedtree.implementation

@@ -19,7 +19,7 @@ open Import
 
 let reject ~loc modifier =
   Location.raise_errorf ~loc
-    "melange-python: unsupported construct %s constructor layout modifier" modifier
+    "not supported for --target python: %s" modifier
 
 let check_attributes ~loc attrs =
   List.iter attrs ~f:(fun { Parsetree.attr_name = {txt; _}; _ } ->

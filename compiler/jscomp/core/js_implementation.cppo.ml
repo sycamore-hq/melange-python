@@ -93,13 +93,29 @@ let ffi_target_mapper =
               | Python, Ffi_mel (_, _, Python _) -> ()
               | Python, (Ffi_mel _ | Ffi_obj_create _ | Ffi_inline_const _) ->
                   Location.raise_errorf ~loc:attr.attr_loc
-                    "not supported for --target python: JavaScript FFI"
+                    "not supported for --target python: %s"
+                    (match F.from_string encoded with
+                    | Ffi_obj_create _ -> "Ffi_obj_create"
+                    | Ffi_inline_const _ -> "mel.inline"
+                    | _ -> "Pjs_call")
               | _ -> ())
           | _ -> ())
       | _ -> ());
     Ast_mapper.default_mapper.attribute mapper attr
   in
-  { Ast_mapper.default_mapper with attribute }
+  let value_description self (vd : Parsetree.value_description) =
+    if !Js_config.emit_target <> Python then
+      Ast_mapper.default_mapper.value_description self vd
+    else
+    let attrs = List.map vd.pval_attributes ~f:(fun attr ->
+      if attr.Parsetree.attr_name.txt = "mel.internal.ffi" then
+        {attr with attr_loc = vd.pval_loc} else attr) in
+    Ast_mapper.default_mapper.value_description self {vd with pval_attributes = attrs} in
+  { Ast_mapper.default_mapper with attribute; value_description }
+
+let check_ffi ~loc attrs =
+  List.iter attrs ~f:(fun attr ->
+    ignore (ffi_target_mapper.attribute ffi_target_mapper {attr with Parsetree.attr_loc = loc}))
 
 let after_parsing_sig ppf fname ast =
   let ast = ffi_target_mapper.signature ffi_target_mapper ast in
@@ -127,7 +143,8 @@ let after_parsing_sig ppf fname ast =
     Env.set_unit_name modulename;
 #endif
     Py_ffi_type_check.install ();
-    let tsg = Typemod.type_interface initial_env ast in
+    let tsg = Typemod.type_interface initial_env ast
+      |> Raw_target.typed_signature ~check_ffi in
     if !Clflags.dump_typedtree then
       Format.fprintf ppf "%a@." Printtyped.interface tsg;
     let sg = tsg.sig_type in
@@ -235,6 +252,9 @@ let after_parsing_impl ppf fname (ast : Parsetree.structure) =
     Env.set_unit_name modulename;
 #endif
     Py_ffi_type_check.install ();
+    Typemod.validate_implementation := (fun structure ->
+      if !Js_config.emit_target = Python then
+        ignore (Raw_target.typed_structure ~check_ffi structure));
     let ({ Typedtree.structure = typedtree; coercion; _ } as implementation) =
 #if OCAML_VERSION >= (5,2,0)
       Typemod.type_implementation unit_info env ast
@@ -242,7 +262,6 @@ let after_parsing_impl ppf fname (ast : Parsetree.structure) =
       Typemod.type_implementation fname outputprefix modulename env ast
 #endif
     in
-    let typedtree = Raw_target.typed_structure typedtree in
     let typedtree =
       if !Js_config.emit_target = Python then (
         (* Reject before Lambda optimization can erase unused recursive modules. *)
@@ -259,6 +278,8 @@ let after_parsing_impl ppf fname (ast : Parsetree.structure) =
         Py_js_ffi_shim.preserve_stdlib_primitives typedtree)
       else typedtree
     in
+    let typedtree = if !Js_config.emit_target = Python then typedtree
+      else Raw_target.typed_structure ~check_ffi typedtree in
     let typedtree_coercion = (typedtree, coercion) in
     print_if ppf Clflags.dump_typedtree Printtyped.implementation_with_coercion
       implementation;

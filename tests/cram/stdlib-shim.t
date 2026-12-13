@@ -40,7 +40,7 @@ String calls fail closed despite having the same erased FFI specification.
   43
   $ echo 'let s = Js.String.make "abc"' > js_string.ml
   $ melpy --target python -o js_string.py js_string.ml 2>&1 | tail -1
-  Error: melange-python: unsupported construct String[js]
+  Error: not supported for --target python: Js.String.make
 
 Inlined print_endline preserves bytes with strict ASCII stdout encoding.
 

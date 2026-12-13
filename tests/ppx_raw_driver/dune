@@ -1,4 +1,10 @@
 ; SPDX-License-Identifier: MIT
 (executable
  (name combined)
+ (modules combined)
  (libraries melange.ppx ppxlib))
+
+(executable
+ (name after)
+ (modules after)
+ (libraries ppxlib))
