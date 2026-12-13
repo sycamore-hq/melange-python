@@ -78,3 +78,21 @@ vendor/melange-compiler-libs/typing/typedecl.mli
 # NAT-802 third review: validate typed structures before CMI/CMT publication.
 vendor/melange-compiler-libs/typing/typemod.ml
 vendor/melange-compiler-libs/typing/typemod.mli
+
+jscomp/stdlib/array.cppo.ml
+
+jscomp/stdlib/stdlib.cppo.ml
+
+jscomp/stdlib/stdlib.cppo.mli
+
+jscomp/stdlib/float.cppo.ml
+
+jscomp/stdlib/float.cppo.mli
+
+jscomp/stdlib/sys.cppo.ml
+
+jscomp/stdlib/printexc.cppo.ml
+
+jscomp/stdlib/random.cppo.ml
+
+jscomp/stdlib/camlinternalOO.cppo.ml

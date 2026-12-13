@@ -21,6 +21,9 @@ let printers = Atomic.make []
 
 let locfmt = format_of_string "File \"%s\", line %d, characters %d-%d: %s"
 
+#ifdef MELANGE_PYTHON
+external fields : exn -> string = "caml_exn_fields"
+#else
 let fields : exn -> string = [%raw{|function(x){
   var s = ""
   var index = 1
@@ -34,6 +37,7 @@ let fields : exn -> string = [%raw{|function(x){
   return "(" + s + ")"
 }
 |}]
+#endif
 
 external exn_slot_id :  exn -> int  = "caml_exn_slot_id"
 

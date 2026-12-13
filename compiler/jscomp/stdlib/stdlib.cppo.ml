@@ -128,8 +128,16 @@ external ( *. ) : float -> float -> float = "%mulfloat"
 external ( /. ) : float -> float -> float = "%divfloat"
 
 #ifdef MELANGE
+#ifdef MELANGE_PYTHON
+external ( ** ) : float -> float -> float = "caml_power_float"
+#else
 external ( ** ) : float -> float -> float = "pow"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external exp : float -> float = "caml_exp_float"
+#else
 external exp : float -> float = "exp" [@@mel.scope "Math"]
+#endif
 #else
 external ( ** ) : float -> float -> float = "caml_power_float" "pow"
   [@@unboxed] [@@noalloc]
@@ -139,10 +147,26 @@ external expm1 : float -> float = "caml_expm1_float" "caml_expm1"
   [@@unboxed] [@@noalloc]
 
 #ifdef MELANGE
+#ifdef MELANGE_PYTHON
+external acos : float -> float = "caml_acos_float"
+#else
 external acos : float -> float =  "acos"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external asin : float -> float = "caml_asin_float"
+#else
 external asin : float -> float = "asin"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external atan : float -> float = "caml_atan_float"
+#else
 external atan : float -> float = "atan"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external atan2 : float -> float -> float = "caml_atan2_float"
+#else
 external atan2 : float -> float -> float = "atan2"  [@@mel.scope "Math"]
+#endif
 #else
 external acos : float -> float = "caml_acos_float" "acos"
   [@@unboxed] [@@noalloc]
@@ -157,22 +181,86 @@ external hypot : float -> float -> float
                = "caml_hypot_float" "caml_hypot" [@@unboxed] [@@noalloc]
 
 #ifdef MELANGE
+#ifdef MELANGE_PYTHON
+external cos : float -> float = "caml_cos_float"
+#else
 external cos : float -> float = "cos"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external cosh : float -> float = "caml_cosh_float"
+#else
 external cosh : float -> float = "cosh"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external acosh : float -> float = "caml_acosh_float"
+#else
 external acosh : float -> float = "acosh"   [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external log : float -> float = "caml_log_float"
+#else
 external log : float -> float =  "log"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external log10 : float -> float = "caml_log10_float"
+#else
 external log10 : float -> float = "log10" [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external log1p : float -> float = "caml_log1p_float"
+#else
 external log1p : float -> float = "log1p"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external sin : float -> float = "caml_sin_float"
+#else
 external sin : float -> float =  "sin"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external sinh : float -> float = "caml_sinh_float"
+#else
 external sinh : float -> float = "sinh"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external asinh : float -> float = "caml_asinh_float"
+#else
 external asinh : float -> float = "asinh"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external sqrt : float -> float = "caml_sqrt_float"
+#else
 external sqrt : float -> float =  "sqrt"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external tan : float -> float = "caml_tan_float"
+#else
 external tan : float -> float =  "tan"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external tanh : float -> float = "caml_tanh_float"
+#else
 external tanh : float -> float =  "tanh"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external atanh : float -> float = "caml_atanh_float"
+#else
 external atanh : float -> float =  "atanh"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external ceil : float -> float = "caml_ceil_float"
+#else
 external ceil : float -> float =  "ceil"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external floor : float -> float = "caml_floor_float"
+#else
 external floor : float -> float =  "floor"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external abs_float : float -> float = "%absfloat"
+#else
 external abs_float : float -> float = "abs" [@@mel.scope "Math"]
+#endif
 #else
 external cos : float -> float = "caml_cos_float" "cos" [@@unboxed] [@@noalloc]
 external cosh : float -> float = "caml_cosh_float" "cosh"
@@ -229,8 +317,12 @@ external float_of_bits : int64 -> float
 #ifdef MELANGE
 let infinity = 0x1p2047
 let neg_infinity = -0x1p2047
+#ifdef MELANGE_PYTHON
+let nan = 0. /. 0.
+#else
 external nan : float = "NaN"
   [@@mel.scope "Number"]
+#endif
 let max_float = 1.79769313486231571e+308 (*0x1.ffff_ffff_ffff_fp+1023*)
 let min_float = 2.22507385850720138e-308 (* 0x1p-1022 *)
 let epsilon_float = 2.22044604925031308e-16 (* 0x1p-52 *)
@@ -257,6 +349,9 @@ type fpclass =
   | FP_nan
 
 #ifdef MELANGE
+#ifdef MELANGE_PYTHON
+external classify_float : float -> fpclass = "caml_classify_float"
+#else
 let classify_float (x : float) : fpclass =
   if ([%raw{|isFinite|}] : _ -> _ [@u]) x [@u] then
     if abs_float x >= (* 0x1p-1022 *) (* 2.22507385850720138e-308*) min_float  then
@@ -267,6 +362,7 @@ let classify_float (x : float) : fpclass =
   if ([%raw{|isNaN|}] : _ -> _ [@u])  x [@u] then
     FP_nan
   else FP_infinite
+#endif
 #else
 external classify_float : (float [@unboxed]) -> fpclass =
   "caml_classify_float" "caml_classify_float_unboxed" [@@noalloc]
@@ -287,7 +383,11 @@ external bytes_blit : bytes -> int -> bytes -> int -> int -> unit
 external bytes_unsafe_to_string : bytes -> string = "%bytes_to_string"
 
 #ifdef MELANGE
+#ifdef MELANGE_PYTHON
+external (^) : string -> string -> string = "caml_string_concat"
+#else
 external (^) : string -> string -> string = "#string_append"
+#endif
 #else
 let ( ^ ) s1 s2 =
   let l1 = string_length s1 and l2 = string_length s2 in
@@ -348,7 +448,11 @@ let bool_of_string_opt = function
   | _ -> None
 
 #ifdef MELANGE
+#ifdef MELANGE_PYTHON
+external string_of_int : int -> string = "caml_string_of_int"
+#else
 external string_of_int : int -> string = "String"
+#endif
 #else
 let string_of_int n =
   format_int "%d" n
@@ -579,8 +683,12 @@ let print_int i = output_string stdout (string_of_int i)
 let print_float f = output_string stdout (string_of_float f)
 
 #ifdef MELANGE
+#ifdef MELANGE_PYTHON
+external print_endline : string -> unit = "caml_print_endline"
+#else
 external print_endline : string -> unit = "log"
  [@@mel.scope "console"]
+#endif
 #else
 let print_endline s =
   output_string stdout s; output_char stdout '\n'; flush stdout
@@ -595,8 +703,12 @@ let prerr_bytes s = output_bytes stderr s
 let prerr_int i = output_string stderr (string_of_int i)
 let prerr_float f = output_string stderr (string_of_float f)
 #ifdef MELANGE
+#ifdef MELANGE_PYTHON
+external prerr_endline : string -> unit = "caml_prerr_endline"
+#else
 external prerr_endline : string -> unit = "error"
  [@@mel.scope "console"]
+#endif
 #else
 let prerr_endline s =
   output_string stderr s; output_char stderr '\n'; flush stderr

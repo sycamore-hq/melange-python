@@ -10,7 +10,9 @@ Regenerate with `python3 scripts/gen_py_rules.py stdlib-py --stdlib`; use
 `--check` to verify the committed rules. Run these commands under the pinned
 opam switch and with `TMPDIR="$HOME/.cache/opam-tmp"`.
 
-Sources are generated in the build tree from the untouched upstream directory.
+Sources are generated in the build tree from upstream target branches and the
+explicit Python replacements in overrides/. The JavaScript branches and plain
+upstream sources retain their behavior.
 Preprocessing uses `MELANGE`, `MELANGE_RELEASE_BUILD`, `MELANGE_PYTHON` and
 `OCAML:5.3.0`; Stdlib also uses the upstream alias-expansion AWK and escaped
 identifier repair. Source copyright/license notices are preserved. New build
@@ -29,12 +31,13 @@ Temporary signature cuts are explicit in `scripts/stdlib_py.py`:
   aliases (for example `module List = List`). Only excluded units are omitted.
   `-no-alias-deps` keeps these aliases lazy; dependency planning uses
   `ocamldep -as-map` for Stdlib to retain only real, non-alias edges.
-- Stdlib/Float JS-scoped externals become ordinary value signatures. This
-  preserves types without embedding JS call metadata in the Python CMIs;
-  The JS-global `string_of_int = "String"` is also exposed as a value.
-  NAT-804/NAT-810 must supply implementations before they can run.
-- Domain.spawn/join are omitted (join exposes Js.Promise); NAT-813 owns the
-  single-domain replacement. Lazy.Mutexed is omitted per the inventory.
+- Stdlib/Float JS operations have target-specific OCaml primitive declarations
+  in both source kinds. Python CMIs keep these honest primitive contracts.
+- Domain uses a single-domain DLS implementation; spawn/join raise explicit
+  unsupported errors in the replacement implementation and remain absent from
+  the public signature. Before-first-spawn callbacks do not run.
+- Lazy.Mutexed is omitted from both Python source kinds. CamlinternalLazy uses
+  runtime force/is_val declarations and sequential identity for indirect.
 - Std_exit has an empty signature because upstream exports no public API.
 
 `tests/cram/stdlib-py.t` compiles a small implementation with an explicit
@@ -57,27 +60,23 @@ transitive implementation Python/CMJ outputs and signature CMI closures, and
 install `melange_runtime` alongside the outputs. Building `dist/Atomic.py`
 also builds CamlinternalAtomic and can run without PYTHONPATH.
 
-The complete Python target is expected to fail before the remaining M5 ports.
-With the real dependency graph, its current failure frontier is `mel.scope`
-(Stdlib), `mel.config` (Sys), `caml_hash` (Char), and `Stdlib.do_at_exit`
-(Std_exit); dependencies prevent downstream emission. Earlier isolated
-per-implementation attempts exposed these additional outstanding blockers
-(not the exhaustive primitive census owned by NAT-805):
+NAT-804 audits all 90 selected source outputs for raw JS, mel.* attributes,
+uncurried forms, Js references, and foreign/global external symbols. Regression
+tests require every external dispatch name to start with % or caml_.
+Printexc and Random raw code use explicit exception/entropy primitives;
+Random's private seed digest avoids an excluded Digest import.
+CamlinternalOO's raw allocation also has a primitive branch, though the module
+remains excluded from M5. These changes do not remove the M1/M2 compiler shim.
 
-- Pccall primitives: `caml_hash`, `caml_lessthan`,
-  `caml_restore_raw_backtrace`, `caml_array_make`, `caml_int32_format`,
-  `caml_equal`, `caml_string_hash`.
-- Other primitive constructs: `makearray`, `bswap16`, `to_int`, `add64`,
-  `setfield_computed`.
-- Unported prelude operations: `Stdlib.input`, `Stdlib.char_of_int`,
-  `Stdlib.stdout`, `Stdlib.do_at_exit`.
-- JS forms: `mel.config`, `mel.scope`, `[@u]`, raw extensions and external
-  attributes. NAT-804 must replace these, rather than silently strip them
-  from implementation sources.
+The complete implementation target still waits for M5 runtime ports.
+[PRIMITIVES.md](PRIMITIVES.md) lists every remaining external dispatch symbol
+by unit, including the precise new primitive contracts and downstream owners.
+NAT-805 owns the implementation-aware census; this source list conservatively
+includes builtins that already work. Interface success does not establish that
+all implementations run.
 
-The source audit also identifies byte creation/blitting/filling, structural
-comparison/hash, array/int64 operations, channel output/flush, system values,
-numeric parsing/formatting, and lazy/backtrace operations as the remaining
-runtime families (NAT-805 through NAT-812). Excluded Obj/Digest/Js implementation
-edges still need the replacements described in the inventory. Passing the
-interface target does not imply these implementations are runnable.
+The regression suite also typechecks all 45 preprocessed implementations against
+their Python CMIs with --mel-cmi-only --cmi-file. Domain identity and re-entrant
+DLS initialization are compared with native OCaml 5.3. The primitive handoff is
+checked against OCaml-parsed declarations using scripts/stdlib_primitives.ml;
+commented-out externals and string contents never contribute dependencies.

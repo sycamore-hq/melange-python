@@ -36,8 +36,12 @@ def prepare(stem, ext, target):
             raise ValueError(f'missing source: {stem}.{ext}')
         Path(target).write_text('(* Std_exit exports no API. *)\n')
         return
-    original = (UPSTREAM / name).read_text()
-    stable = f'compiler/jscomp/stdlib/{name}'
+    input_path = UPSTREAM / name
+    override = ROOT / 'stdlib-py/overrides' / f'{stem}.{ext}'
+    if override.exists():
+        input_path = override
+    original = input_path.read_text()
+    stable = input_path.relative_to(ROOT).as_posix()
     text = original
     if stem == 'stdlib':
         # Retain the upstream alias expansion before selecting unwrapped units.
@@ -62,7 +66,7 @@ def prepare(stem, ext, target):
             text = subprocess.run(['cppo', *FLAGS, expanded.name], text=True,
                                   check=True, capture_output=True).stdout
     else:
-        text = subprocess.run(['cppo', *FLAGS, str(UPSTREAM / name)], text=True,
+        text = subprocess.run(['cppo', *FLAGS, str(input_path)], text=True,
                               check=True, capture_output=True).stdout
     text = re.sub(r'^# (\d+) "[^"]*"',
                   lambda match: f'# {match[1]} "{stable}"', text, flags=re.M)
@@ -79,12 +83,6 @@ def prepare(stem, ext, target):
         text = re.sub(r'\(\*\* @canonical Stdlib\.(\w+) \*\).*?(?=\(\*\* @canonical Stdlib\.|\Z)',
                       alias_block, text, flags=re.S)
     if ext == 'mli':
-        # FFI metadata has no role in this interface-only bootstrap.
-        text = re.sub(r'external ([^=]*?)=\s*"[^"]*"\s*\[@@mel\.scope\s+"[^"]*"\]',
-                      lambda match: preserve_lines(match, 'val ' + match[1]), text)
-        if stem == 'stdlib':
-            text = text.replace('external string_of_int : int -> string = "String"',
-                                'val string_of_int : int -> string')
         if stem == 'domain':
             text = re.sub(r'^val (spawn|join) :[^\n]*\n', '\n', text, flags=re.M)
         elif stem == 'lazy':
@@ -102,6 +100,9 @@ def generate(package):
                 prepare(stem, ext, temp / f'{stem}.{ext}')
                 name = source(stem, ext)
                 deps = f'../compiler/jscomp/stdlib/{name}' if name else ''
+                override = ROOT / 'stdlib-py/overrides' / f'{stem}.{ext}'
+                if override.exists():
+                    deps += f' overrides/{stem}.{ext}'
                 rules.append(f'''(rule
  (target {stem}.{ext})
  (deps ../scripts/stdlib_py.py ../docs/STDLIB_STATUS.md {deps} ../compiler/jscomp/stdlib/expand_module_aliases.awk)

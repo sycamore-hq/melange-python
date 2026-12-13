@@ -24,7 +24,11 @@ external rem : float -> float -> float = "caml_fmod_float" "fmod"
 external fma : float -> float -> float -> float = "caml_fma_float" "caml_fma"
   [@@unboxed] [@@noalloc]
 #ifdef MELANGE
+#ifdef MELANGE_PYTHON
+external abs : float -> float = "%absfloat"
+#else
 external abs : float -> float = "abs" [@@mel.scope "Math"]
+#endif
 #else
 external abs : float -> float = "%absfloat"
 #endif
@@ -63,42 +67,138 @@ external classify_float : (float [@unboxed]) -> fpclass =
   "caml_classify_float" "caml_classify_float_unboxed" [@@noalloc]
 
 #ifdef MELANGE
+#ifdef MELANGE_PYTHON
+external pow : float -> float -> float = "caml_power_float"
+#else
 external pow : float -> float -> float = "pow"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external sqrt : float -> float = "caml_sqrt_float"
+#else
 external sqrt : float -> float =  "sqrt"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external cbrt : float -> float = "caml_cbrt_float"
+#else
 external cbrt : float -> float = "cbrt"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external exp : float -> float = "caml_exp_float"
+#else
 external exp : float -> float = "exp" [@@mel.scope "Math"]
+#endif
 external exp2 : float -> float = "caml_exp2_float" "caml_exp2"
   [@@unboxed] [@@noalloc]
+#ifdef MELANGE_PYTHON
+external log : float -> float = "caml_log_float"
+#else
 external log : float -> float =  "log"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external log10 : float -> float = "caml_log10_float"
+#else
 external log10 : float -> float = "log10" [@@mel.scope "Math"]
+#endif
 external log2 : float -> float = "caml_log2_float" "caml_log2"
   [@@unboxed] [@@noalloc]
 external expm1 : float -> float = "caml_expm1_float" "caml_expm1"
   [@@unboxed] [@@noalloc]
+#ifdef MELANGE_PYTHON
+external log1p : float -> float = "caml_log1p_float"
+#else
 external log1p : float -> float = "log1p"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external cos : float -> float = "caml_cos_float"
+#else
 external cos : float -> float = "cos"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external sin : float -> float = "caml_sin_float"
+#else
 external sin : float -> float =  "sin"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external tan : float -> float = "caml_tan_float"
+#else
 external tan : float -> float =  "tan"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external acos : float -> float = "caml_acos_float"
+#else
 external acos : float -> float =  "acos"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external asin : float -> float = "caml_asin_float"
+#else
 external asin : float -> float = "asin"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external atan : float -> float = "caml_atan_float"
+#else
 external atan : float -> float = "atan"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external atan2 : float -> float -> float = "caml_atan2_float"
+#else
 external atan2 : float -> float -> float = "atan2"  [@@mel.scope "Math"]
+#endif
 external hypot : float -> float -> float
                = "caml_hypot_float" "caml_hypot" [@@unboxed] [@@noalloc]
+#ifdef MELANGE_PYTHON
+external cosh : float -> float = "caml_cosh_float"
+#else
 external cosh : float -> float = "cosh"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external sinh : float -> float = "caml_sinh_float"
+#else
 external sinh : float -> float = "sinh"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external tanh : float -> float = "caml_tanh_float"
+#else
 external tanh : float -> float =  "tanh"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external acosh : float -> float = "caml_acosh_float"
+#else
 external acosh : float -> float = "acosh"   [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external asinh : float -> float = "caml_asinh_float"
+#else
 external asinh : float -> float = "asinh"  [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external atanh : float -> float = "caml_atanh_float"
+#else
 external atanh : float -> float =  "atanh"  [@@mel.scope "Math"]
+#endif
 external erf : float -> float = "caml_erf_float" "caml_erf"
   [@@unboxed] [@@noalloc]
 external erfc : float -> float = "caml_erfc_float" "caml_erfc"
   [@@unboxed] [@@noalloc]
+#ifdef MELANGE_PYTHON
+external trunc : float -> float = "caml_trunc_float"
+#else
 external trunc : float -> float = "trunc" [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external round : float -> float = "caml_round_float"
+#else
 external round : float -> float =  "round" [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external ceil : float -> float = "caml_ceil_float"
+#else
 external ceil : float -> float =  "ceil" [@@mel.scope "Math"]
+#endif
+#ifdef MELANGE_PYTHON
+external floor : float -> float = "caml_floor_float"
+#else
 external floor : float -> float =  "floor" [@@mel.scope "Math"]
+#endif
 #else
 external pow : float -> float -> float = "caml_power_float" "pow"
   [@@unboxed] [@@noalloc]
