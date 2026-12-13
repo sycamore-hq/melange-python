@@ -17,11 +17,13 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install OCaml dependencies
-        run: opam install -y melange.7.0.1-53 cmdliner cppo dune-build-info ppxlib menhir
-      - name: Install pytest
-        run: python3 -m pip install pytest
-      - name: Test
         run: |
-          make test
-          make test-upstream
-          make check-no-js
+          opam install -y 'dune>=3.21' ocamlfind melange.7.0.1-53 cmdliner cppo dune-build-info ppxlib menhir
+      - name: Set up development environment
+        run: opam exec -- ./scripts/setup-dev.sh
+      - name: Run project tests
+        run: opam exec -- make test
+      - name: Check upstream JavaScript target
+        run: opam exec -- make test-upstream
+      - name: Check for handwritten JavaScript
+        run: opam exec -- make check-no-js

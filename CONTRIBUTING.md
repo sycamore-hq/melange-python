@@ -1,6 +1,6 @@
 # Contributing
 
-Changes land through a pull request that includes tests. Do not push directly to `main`. Do not merge without Nathan's approval.
+Changes land through an ordinary GitHub pull request that includes tests. Do not push directly to `main`. Only the Coordinator merges a pull request to `main`, keeping all GitHub access rules and checks in effect.
 
 ## Rules
 
@@ -17,15 +17,25 @@ Changes land through a pull request that includes tests. Do not push directly to
 - `make check-no-js` passes.
 - If anything under `compiler/` changed, `make test-upstream` passes.
 - The pull request description lists which M1 issues it satisfies, with the command output that shows it.
-- Nathan has approved the pull request. Do not merge it yourself.
+- An independent Reviewer who did not write the change has accepted the exact head commit, with no open findings.
+- CI is green on that head commit, and the pull request is up to date with `main`.
+- Only the Coordinator merges, using the reviewed commit as the expected head. If the head changes, repeat the independent review and CI checks before merge.
 
 ## Commands
 
 ```sh
-./scripts/setup-dev.sh
-make test
-make test-upstream
-make check-no-js
+opam exec -- ./scripts/setup-dev.sh
+opam exec -- make test
+opam exec -- make test-upstream
+opam exec -- make check-no-js
 ```
 
 `scripts/setup-dev.sh` checks the current opam switch. This repo links Melange 7.0.1-53, which requires OCaml 5.3.
+Install the build dependencies in that switch before setup:
+
+```sh
+opam install -y 'dune>=3.21' ocamlfind melange.7.0.1-53 cmdliner cppo dune-build-info ppxlib menhir
+```
+
+The setup script creates `.venv` and installs the Python runtime and pytest there.
+For a named local switch, add `--switch=melange-python` to each `opam exec` command.
