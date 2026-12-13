@@ -688,6 +688,172 @@ let () =
       let path = Filename.concat dir "imports.py" in
       write_file path (Py_dump.render dotted_program);
       check_python "dotted import package identity" path true);
+  execution "keyword collision across nested bindings"
+    (Py_pass_scope.apply
+       [
+         Assign ("class_", Int 17);
+         Assign ("class__", Int 19);
+         Assign ("class", Int 23);
+         assert_equal (n "class_") (Int 17);
+         assert_equal (n "class") (Int 23);
+         Function
+           {
+             name = "outer";
+             params = [ "if_" ];
+             body =
+               [
+                 Assign ("if", Int 29);
+                 Function
+                   {
+                     name = "inner";
+                     params = [];
+                     body =
+                       [
+                         Nonlocal [ "if" ];
+                         AugAssign (TargetName "if", Add, Int 1);
+                         Return (n "if_");
+                       ];
+                   };
+                 assert_equal (Call (n "inner", [])) (Int 17);
+                 Return (Tuple [ n "if_"; n "if" ]);
+               ];
+           };
+         assert_equal (Call (n "outer", [ Int 17 ])) (Tuple [ Int 17; Int 30 ]);
+       ]);
+  let import_cases =
+    [
+      ( "import collision inside conditional",
+        [
+          Assign ("__melange_builtins", Int 31);
+          Function
+            {
+              name = "load";
+              params = [ "match_"; "match__" ];
+              body =
+                [
+                  If (Bool true, [ Import [ ("match.sub", None) ] ], []);
+                  Return
+                    (Tuple
+                       [
+                         n "match_";
+                         n "match__";
+                         Attr (n "match", "__name__");
+                         Attr (Attr (n "match", "sub"), "marker");
+                         Call
+                           ( Lambda
+                               {
+                                 params = [];
+                                 body = Attr (n "match", "__name__");
+                               },
+                             [] );
+                       ]);
+                ];
+            };
+          assert_equal
+            (Call (n "load", [ Int 17; Int 19 ]))
+            (Tuple [ Int 17; Int 19; Str "match"; Int 42; Str "match" ]);
+          assert_equal (n "__melange_builtins") (Int 31);
+        ] );
+      ( "hard keyword import root and alias",
+        [
+          Assign ("__import__", Int 11);
+          Assign ("getattr", Int 12);
+          Assign ("__melange_builtins", Int 13);
+          Assign ("__melange_import_module", Int 14);
+          Assign ("from_", Int 17);
+          Import [ ("from.sub", None); ("from.sub", Some "subalias") ];
+          assert_equal (n "from_") (Int 17);
+          assert_equal (Attr (n "from", "__name__")) (Str "from");
+          assert_equal (Attr (Attr (n "from", "sub"), "marker")) (Int 42);
+          assert_equal (Attr (n "subalias", "__name__")) (Str "from.sub");
+          If
+            ( Compare (IsNot, Attr (n "from", "sub"), n "subalias"),
+              [ Raise { exc = Some (n "AssertionError"); cause = None } ],
+              [] );
+          ImportFrom
+            {
+              module_ = "from.sub";
+              names =
+                [ ("marker", Some "class"); ("class", Some "keyword_value") ];
+            };
+          assert_equal (n "class") (Int 42);
+          assert_equal (n "keyword_value") (Int 23);
+          assert_equal (n "__melange_builtins") (Int 13);
+          assert_equal (n "__melange_import_module") (Int 14);
+          ImportFrom { module_ = "match.sub"; names = [ ("class", None) ] };
+          assert_equal (n "class") (Int 23);
+        ] );
+      ( "hard keyword nested segment and function import",
+        [
+          Function
+            {
+              name = "load";
+              params = [ "class_" ];
+              body =
+                [
+                  If
+                    ( Bool true,
+                      [
+                        Import
+                          [
+                            ("class.sub", None); ("normal.class", Some "aliased");
+                          ];
+                      ],
+                      [] );
+                  ImportFrom
+                    {
+                      module_ = "normal.class";
+                      names = [ ("marker", Some "value") ];
+                    };
+                  Return
+                    (Tuple
+                       [
+                         n "class_";
+                         Attr (n "class", "__name__");
+                         Attr (Attr (n "class", "sub"), "marker");
+                         Attr (n "aliased", "__name__");
+                         n "value";
+                       ]);
+                ];
+            };
+          assert_equal
+            (Call (n "load", [ Int 17 ]))
+            (Tuple [ Int 17; Str "class"; Int 42; Str "normal.class"; Int 42 ]);
+        ] );
+      ( "renamed import with global binding",
+        [
+          Assign ("match_", Int 17);
+          Function
+            {
+              name = "load";
+              params = [];
+              body = [ Global [ "match" ]; Import [ ("match.sub", None) ] ];
+            };
+          Expr (Call (n "load", []));
+          assert_equal (n "match_") (Int 17);
+          assert_equal (Attr (n "match", "__name__")) (Str "match");
+        ] );
+    ]
+  in
+  with_temp_dir (fun dir ->
+      List.iter
+        (fun package ->
+          let pkg = Filename.concat dir package in
+          Unix.mkdir pkg 0o700;
+          write_file (Filename.concat pkg "__init__.py") "";
+          write_file
+            (Filename.concat pkg "sub.py")
+            "marker = 42\nglobals()[\"class\"] = 23\n")
+        [ "match"; "from"; "class"; "normal" ];
+      write_file (Filename.concat dir "normal/class.py") "marker = 42\n";
+      List.iteri
+        (fun i (name, program) ->
+          let path =
+            Filename.concat dir (Printf.sprintf "regression_%d.py" i)
+          in
+          write_file path (Py_dump.render (Py_pass_scope.apply program));
+          check_python name path true)
+        import_cases);
   Printf.printf
     "Passed %d printer fixtures and %d execution regressions with %s\n" !count
     !execution_count
