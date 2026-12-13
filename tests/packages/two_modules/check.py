@@ -108,7 +108,7 @@ assert subprocess.check_output([sys.executable, '-c', probe],
 print('unit keyword, builtin, constructor collisions and sorted imports passed')
 
 
-def regression(name, sources, expected, interfaces=None):
+def regression(name, sources, expected, interfaces=None, entry="a"):
     """Build Python and native in separate directories, compare stdout bytes."""
     Path(name).mkdir()
     run(sys.executable, str(installer), str(runtime), name)
@@ -122,7 +122,7 @@ def regression(name, sources, expected, interfaces=None):
         run(compiler, '--target', 'python', '-I', '.', '-o',
             filename.capitalize() + '.py', filename + '.ml')
         ast.parse(Path(filename.capitalize() + '.py').read_text())
-    output = subprocess.check_output([sys.executable, 'A.py'])
+    output = subprocess.check_output([sys.executable, entry.capitalize() + '.py'])
     assert output == expected, (name, output)
     Path('native').mkdir()
     for filename in sources:
@@ -138,7 +138,7 @@ def regression(name, sources, expected, interfaces=None):
     native = subprocess.check_output(['./program'])
     assert native == output, (name, native, output)
     os.chdir('..')
-    source = Path('A.py').read_text()
+    source = Path(entry.capitalize() + '.py').read_text()
     os.chdir('..')
     print(name + ': Python stdout matches native OCaml 5.3.0 byte-for-byte')
     return source
@@ -362,3 +362,21 @@ assert B.__melange_export_names == {'x': 'x', 'y': 'y'}
 '''
 run(sys.executable, '-c', probe)
 print('shadowed exports without interface: only final x and alias y published')
+
+
+regression('packed_module_erased_alias', {
+    'Mods': '''module L = struct let f x = x + 1 end
+module type S = sig module Alias = L val i : int end
+module A : S = struct module Alias = L let i = 1 end
+module B : S = struct module Alias = L let i = 1 end
+''',
+    'Client': '''external hash : int -> int -> int -> 'a -> int = "caml_hash"
+let a = Sys.opaque_identity (module Mods.A : Mods.S)
+let b = Sys.opaque_identity (module Mods.B : Mods.S)
+let () =
+  print_endline (string_of_bool (a = b));
+  print_int (compare a b); print_newline ();
+  print_endline (string_of_bool (hash 10 100 0 a = hash 10 100 0 b));
+  print_int (hash 10 100 0 a); print_newline ()
+''',
+}, b'true\n0\ntrue\n333416126\n', entry='Client')

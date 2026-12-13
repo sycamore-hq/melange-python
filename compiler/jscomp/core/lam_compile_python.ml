@@ -1172,6 +1172,10 @@ let render ~typing_env ~signature ~exports ~dependencies ~required_globals group
   let program = python_module_imports ctx @ module_imports ctx @ program @
     [Py.Assign ("__melange_export_names", export_name_map ~erased:(List.filter_map fields
        ~f:(fun (_, export, alias, _) -> Option.map alias ~f:(fun _ -> export))) ctx.names);
+     Py.Assign ("_mel_runtime_fields", Py.Tuple (List.map
+       (if signature = [] then exports else List.filter_map fields
+          ~f:(fun (_, export, alias, _) -> if alias = None then Some export else None))
+       ~f:(fun id -> Py.Str (binding_name ctx id))));
      Py.Assign ("__all__", Py.List (List.map exports ~f:(fun id ->
        Py.Str (binding_name ctx id))))] @ completion in
   (* A try suite retains module scope, unlike a main() function. Snapshot the

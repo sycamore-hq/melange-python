@@ -124,3 +124,90 @@ def test_constructor_allocation_order():
         Block({"MEL_EXN_ID":"Failure","_1":"x"},tag=0,fields=("MEL_EXN_ID","_1"))) > 0
     ids = [create("Repeated") for _ in range(12)]
     assert c.caml_compare(nullary(ids[8]), nullary(ids[10])) < 0
+
+
+@pytest.mark.parametrize("op", [c.caml_equal, c.caml_notequal, c.caml_compare,
+                               c.caml_lessthan, c.caml_lessequal])
+def test_foreign_exception_lifetime(op):
+    import gc
+    import weakref
+
+    class E(Exception):
+        __hash__ = None
+
+    a, b = E(), E()
+    ref = weakref.ref(a)
+    op(a, b)
+    del a, b
+    gc.collect()
+    assert ref() is None
+
+
+def test_nonweakrefable_exception_order_does_not_register():
+    before = len(c._foreign_ordinals)
+    a, b = ValueError(), ValueError()
+    assert c.caml_compare(a,b) == -c.caml_compare(b,a)
+    assert len(c._foreign_ordinals) == before
+
+
+def test_wide_blocks_read_fields_lazily():
+    class CountingBlock(Block):
+        reads = 0
+
+        def __getitem__(self, key):
+            self.reads += 1
+            return super().__getitem__(key)
+
+    names = tuple(str(i) for i in range(10000))
+    a = CountingBlock(dict.fromkeys(names, 0), tag=0, fields=names)
+    b = CountingBlock(dict.fromkeys(names, 1), tag=0, fields=names)
+    assert c.caml_compare(a,b) < 0
+    assert a.reads == b.reads == 1
+    a.reads = 0
+    shorter = Block({}, tag=0, fields=())
+    assert c.caml_compare(a,shorter) > 0
+    assert a.reads == 0
+
+
+def test_caml_error_unwraps_for_comparison():
+    from melange_runtime.caml_exceptions import CamlError, Failure
+    wrapped = CamlError(Failure)
+    assert c.caml_equal(wrapped, Failure)
+    assert c.caml_compare(wrapped, Failure) == 0
+
+
+def test_module_coercion_checks_runtime_layout_not_public_exports():
+    from types import ModuleType, SimpleNamespace
+    from melange_runtime import caml_module
+    from melange_runtime.caml_hash import caml_hash
+
+    module = ModuleType("Layout")
+    module.Alias = SimpleNamespace(f=lambda x:x)
+    module.i = 1
+    module.__melange_export_names = {"Alias":"Alias", "i":"i"}
+    module.__all__ = ["Alias", "i"]
+    module._mel_runtime_fields = ("i",)
+    source = SimpleNamespace(M=module)
+
+    def restored(_module):
+        return (module.__melange_export_names, module.__all__,
+                {"Alias":"Alias", "i":"i"}, {}, {})
+
+    caml_module.complete_unit(vars(source), {}, {"M":restored})
+    assert source.M is not module
+    assert source.M._mel_runtime_fields == ("Alias","i")
+    with pytest.raises(CamlError):
+        c.caml_equal(source.M, source.M)
+
+    module._mel_runtime_fields = ("Alias","i")
+    source = SimpleNamespace(M=module)
+
+    def erased(_module):
+        return (module.__melange_export_names, module.__all__, {"i":"i"},
+                {"Alias":(lambda:module.Alias, False, ("test","Alias"))}, {})
+
+    caml_module.complete_unit(vars(source), {}, {"M":erased})
+    assert source.M is not module
+    assert source.M._mel_runtime_fields == ("i",)
+    assert c.caml_equal(source.M, (1,))
+    assert caml_hash(10,100,0,source.M) == caml_hash(10,100,0,(1,))

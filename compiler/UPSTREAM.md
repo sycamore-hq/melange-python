@@ -636,3 +636,6 @@ negative allocations, invalid subranges and overlong Int64 format strings.
 NAT-807 adds Python structural comparison/hash dispatch and runtime imports in
 `py_dispatch_primitive.ml`, `lam_compile_python.ml`, and `py_dump.ml`. Native
 NaN and functional-value semantics are covered by structural_compare.
+
+NAT-807 review: module publication now emits an ordered runtime-field descriptor
+separate from public exports, so erased aliases do not enter structural traversal.

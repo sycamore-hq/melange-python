@@ -4,7 +4,9 @@ from types import ModuleType, SimpleNamespace
 
 
 def make(export_names, fields, values):
+    fields = tuple(fields)
     module = _Module(**dict(zip(fields, values, strict=True)))
+    module._mel_runtime_fields = fields
     module.__melange_export_names = export_names
     return module
 
@@ -65,10 +67,11 @@ def _install(namespace, aliases, pending):
 
 
 def _same_signature(module, spec):
-    names, exports, _, _, children = spec(module)
+    names, exports, fields, _, children = spec(module)
     namespace = vars(module)
     return (namespace.get('__melange_export_names') == names
             and namespace.get('__all__') == exports
+            and namespace.get('_mel_runtime_fields') == tuple(fields)
             and all(name in namespace and _same_signature(namespace[name], child)
                     for name, child in children.items()))
 
@@ -154,6 +157,7 @@ def _complete(module, spec, pending, memo, plans):
     view.__dict__.update(values)
     view.__melange_export_names = names
     view.__all__ = exports
+    view._mel_runtime_fields = tuple(runtime_fields)
     view._mel_published_spec = signature
     _install(view.__dict__, aliases, pending)
     for name, child in children.items():

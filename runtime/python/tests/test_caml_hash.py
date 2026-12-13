@@ -42,6 +42,13 @@ def test_native_vectors():
     assert caml_string_hash(0, "hello") == 840920576
     assert caml_hash(10,100,0,0) == 129913994
     assert caml_hash(10,100,0,1) == 883721435
+    assert caml_hash(10,100,0,-1) == 911466517
+    assert caml_hash(10,100,0,(1,"abc")) == 136873487
+    assert caml_hash(10,100,0,0.0) == 256347020
+    assert caml_hash(10,100,0,float("nan")) == 841516429
+    from melange_runtime.caml_exceptions import Failure
+    assert caml_hash(10,100,0,Failure) == 142070460
+    assert caml_string_hash(42,"hello") == 65176872
 
 
 def test_randomized_python_hash_seed():
@@ -70,3 +77,27 @@ def test_exception_and_record_descriptors():
     a = Block({"MEL_EXN_ID":"Failure", "_1":"x"}, tag=0, fields=("MEL_EXN_ID","_1"))
     b = Block(dict(a), tag=0, fields=a.ocaml_fields)
     assert caml_hash(10,100,42,a) == caml_hash(10,100,42,b)
+
+
+def test_wide_block_hash_only_reads_enqueued_children():
+    class CountingBlock(Block):
+        reads = 0
+
+        def __getitem__(self, key):
+            self.reads += 1
+            return super().__getitem__(key)
+
+    names = tuple(str(i) for i in range(10000))
+    value = CountingBlock(dict.fromkeys(names, 0), tag=0, fields=names)
+    caml_hash(1,1,0,value)
+    assert value.reads == 0
+    caml_hash(1,3,0,value)
+    assert value.reads == 2
+
+
+def test_caml_error_hashes_its_ocaml_payload():
+    from melange_runtime.caml_exceptions import CamlError, Failure
+    payloads = [Failure, Block({"MEL_EXN_ID":"Failure", "_1":"x"},
+                              tag=0, fields=("MEL_EXN_ID","_1"))]
+    for value in payloads:
+        assert caml_hash(10,100,0,CamlError(value)) == caml_hash(10,100,0,value)
