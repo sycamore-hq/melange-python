@@ -588,7 +588,7 @@ let () =
   let protected_function =
     Function { name = "f"; params = [ "x" ]; body = [ protected_call ] }
   in
-  if Py_pass_tco.apply [ protected_function ] <> [ protected_function ] then
+  if Py_pass_tco.apply ~recursive:["f"; "cells"] [ protected_function ] <> [ protected_function ] then
     failwith "TCO crossed a finally boundary";
   let nested =
     Try
@@ -599,18 +599,18 @@ let () =
         finalbody = Some [];
       }
   in
-  (match Py_pass_tco.apply [ nested ] with
+  (match Py_pass_tco.apply ~recursive:["f"; "cells"] [ nested ] with
   | [ Try { body = [ Function { body = [ While _ ]; _ } ]; _ } ] -> ()
   | _ -> failwith "TCO missed nested function inside try");
   let nested_for = For {target = "i"; iter = List [];
     body = [Function {name = "f"; params = ["x"]; body = [tail]}]} in
-  (match Py_pass_tco.apply [nested_for] with
+  (match Py_pass_tco.apply ~recursive:["f"; "cells"] [nested_for] with
    | [For {body = [Function {body = [While _]; _}]; _}] -> ()
    | _ -> failwith "TCO missed function inside for");
   let captured_for = Function {name = "f"; params = ["x"];
     body = [For {target = "i"; iter = List [];
       body = [Assign ("capture", Lambda {params = []; body = n "x"})]}; tail]} in
-  if Py_pass_tco.apply [captured_for] <> [captured_for] then
+  if Py_pass_tco.apply ~recursive:["f"; "cells"] [captured_for] = [captured_for] then
     failwith "TCO missed closure inside for";
   let branch_function =
     Function
@@ -623,7 +623,7 @@ let () =
           ];
       }
   in
-  (match Py_pass_tco.apply [ branch_function ] with
+  (match Py_pass_tco.apply ~recursive:["f"; "cells"] [ branch_function ] with
   | [ Function { body = [ While _ ]; _ } ] -> ()
   | _ -> failwith "TCO missed elif tail call");
   let assert_equal a b =
@@ -640,12 +640,12 @@ let () =
       assert_equal (Call (n "f", [Int 0])) (Int 42) ]
   in
   execution "for rebinds self before TCO" rebound_program;
-  execution "for rebinds self after TCO" (Py_pass_tco.apply rebound_program);
+  execution "for rebinds self after TCO" (Py_pass_tco.apply ~recursive:["f"; "cells"] rebound_program);
   (* Exercise every binding form, including nested blocks and imports. These
      examples need not be executable; each must preserve its original call. *)
   List.iter (fun binding ->
     let fn = Function {name = "f"; params = ["x"]; body = [binding; tail]} in
-    if Py_pass_tco.apply [fn] <> [fn] then
+    if Py_pass_tco.apply ~recursive:["f"; "cells"] [fn] <> [fn] then
       failwith "TCO rewrote a call through a rebound function name")
     [ Assign ("f", Int 0);
       Set (TargetTuple [TargetName "other"; TargetName "f"], Tuple [Int 0; Int 1]);
@@ -663,7 +663,7 @@ let () =
       ImportFrom {module_ = "module"; names = [("other", Some "f")]} ];
   let parameter_self = Function {name = "f"; params = ["f"]; body =
     [Return (Call (n "f", [Int 0]))]} in
-  if Py_pass_tco.apply [parameter_self] <> [parameter_self] then
+  if Py_pass_tco.apply ~recursive:["f"; "cells"] [parameter_self] <> [parameter_self] then
     failwith "TCO rewrote a call through a parameter named self";
   let captured closure =
     [
@@ -718,7 +718,7 @@ let () =
     (fun kind ->
       let program = captured kind in
       execution "closure before TCO" program;
-      execution "closure after TCO" (Py_pass_tco.apply program))
+      execution "closure after TCO" (Py_pass_tco.apply ~recursive:["f"; "cells"] program))
     [ "lambda"; "function"; "local" ];
   let dotted_program =
     Py_pass_scope.apply
@@ -1143,3 +1143,34 @@ let () =
     "Passed %d printer fixtures and %d execution regressions with %s\n" !count
     !execution_count
     (String.concat ", " python_versions)
+
+let () =
+  let open Py in
+  let n x = Name x in
+  let call f args = Call (n f, args) in
+  let program =
+    [ Function {name="cells"; params=["x";"saved"]; body=[
+        Assign ("local", n "x");
+        Function {name="mutate";params=[];body=[
+          Nonlocal ["local"];
+          Assign ("local", Binary (Add,n "local",Int 1));
+          Return (Tuple [n "x";n "local"])]};
+        If (Compare (Eq,n "x",Int 0),
+          [Return (List [call "saved" [];call "saved" [];call "mutate" []])],
+          [Return (call "cells" [Int 0;n "mutate"])])]};
+      Assign ("result",call "cells" [Int 10000;Unit]);
+      If (Compare (NotEq,n "result",
+          List [Tuple [Int 10000;Int 10001];
+                Tuple [Int 10000;Int 10002];Tuple [Int 0;Int 1]]),
+          [Raise {exc=Some (call "AssertionError" []);cause=None}],[]) ] in
+  execution "TCO fresh cells with nonlocal writes" (Py_pass_tco.apply ~recursive:["f"; "cells"] program)
+
+
+let () =
+  let fn = Function {name="f";params=["x"];
+    body=[Return (Call (Name "f",[Name "x"]))]} in
+  if Py_pass_tco.apply [fn] <> [fn] then
+    failwith "non-recursive function calling outer f was optimized";
+  match Py_pass_tco.apply ~recursive:["f"] [fn] with
+  | [Function {body=[While _];_}] -> ()
+  | _ -> failwith "explicit Recursive eligibility was ignored"
