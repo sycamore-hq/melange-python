@@ -444,3 +444,73 @@ reexports through a separately compiled interface.
   File "user_nan.ml", line 1:
   Error: not supported for --target python: JavaScript FFI
   [2]
+
+Chained as-ppx bridges preserve outgoing target context on both source kinds.
+
+  $ printf '%s\n' 'type t = int' > probe.ml
+  $ cp probe.ml probe.mli
+  $ melpy --target js --ppx 'melc --as-ppx --target python' --ppx 'melc --as-ppx' --mel-cmi-only probe.ml
+  File "probe.ml", line 1, characters 0-12:
+  1 | type t = int
+      ^^^^^^^^^^^^
+  Error: PPX target mismatch: explicit --target conflicts with compiler context
+  [2]
+  $ melpy --target js --ppx 'melc --as-ppx --target python' --ppx 'melc --as-ppx' --mel-cmi-only probe.mli
+  File "probe.mli", line 1, characters 0-12:
+  1 | type t = int
+      ^^^^^^^^^^^^
+  Error: PPX target mismatch: explicit --target conflicts with compiler context
+  [2]
+
+Setters require unit immediately after operand two, even through an alias to
+an arrow. Getters may return a callable attribute and still have one operand.
+
+  $ check_types 'type fn = int -> unit external f : int -> int -> fn = "f" [@@py.set]'
+  File "resolved.ml", line 1, characters 22-68:
+  1 | type fn = int -> unit external f : int -> int -> fn = "f" [@@py.set]
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Error: py.set: expected receiver and value arguments with a unit result
+  File "resolved.mli", line 1, characters 22-68:
+  1 | type fn = int -> unit external f : int -> int -> fn = "f" [@@py.set]
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Error: py.set: expected receiver and value arguments with a unit result
+  [2]
+
+Published CMI payloads, primitive arities and unit conversions use resolved
+types in implementations and interfaces, including labelled/optional unit.
+
+  $ export PROBE=../../compiler/python-tests/ffi_payload_probe.exe
+  $ payload () { printf '%s\n' "$2" > "$1.ml"; cp "$1.ml" "${1}_iface.mli"; melpy --target python --ppx melppx -c "$1.ml"; melpy --target python --ppx melppx -c "${1}_iface.mli"; "$PROBE" --compare "$1.cmi" "${1}_iface.cmi"; "$PROBE" "$1.cmi"; }
+  $ payload plain_unit 'external f : unit -> unit = "f" [@@py.module "math"]'
+  published FFI payloads match
+  arity=1 params=[erased-unit] result=unit operation=call
+  $ payload alias_unit 'type u = unit external f : u -> u = "f" [@@py.module "math"]'
+  published FFI payloads match
+  arity=1 params=[erased-unit] result=unit operation=call
+  $ "$PROBE" --compare plain_unit.cmi alias_unit.cmi
+  published FFI payloads match
+  $ payload plain_string 'external f : string -> string = "f" [@@py.module "math"]'
+  published FFI payloads match
+  arity=1 params=[value] result=identity operation=call
+  $ payload shadow_unit 'type unit = string external f : unit -> unit = "f" [@@py.module "math"]'
+  published FFI payloads match
+  arity=1 params=[value] result=identity operation=call
+  $ "$PROBE" --compare plain_string.cmi shadow_unit.cmi
+  published FFI payloads match
+  $ payload label_unit 'type u = unit external f : x:u -> u = "f" [@@py.module "math"]'
+  published FFI payloads match
+  arity=1 params=[label:value] result=unit operation=call
+  $ payload optional_unit 'type u = unit external f : ?x:u -> u = "f" [@@py.module "math"]'
+  published FFI payloads match
+  arity=1 params=[optional:value] result=unit operation=call
+  $ payload callable 'type fn = int -> int external f : fn = "f" [@@py.module "math"]'
+  published FFI payloads match
+  arity=1 params=[value] result=identity operation=call
+  $ payload direct_call 'external f : int -> int = "f" [@@py.module "math"]'
+  published FFI payloads match
+  arity=1 params=[value] result=identity operation=call
+  $ "$PROBE" --compare callable.cmi direct_call.cmi
+  published FFI payloads match
+  $ payload get_callable 'type fn = int -> int external f : int -> fn = "f" [@@py.get]'
+  published FFI payloads match
+  arity=1 params=[value] result=identity operation=get

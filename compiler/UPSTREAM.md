@@ -415,13 +415,12 @@ and `Pjs_call` through Lambda/grouped Lam without changing the JS CMJ layout.
 eta-expanded interface externals. `lam_compile_external_call.ml` also rejects
 tagged grouped Lam at the JS dispatch boundary. `lam_primitive.ml` compares
 and analyzes wrapped specs without discarding provenance. Python lowering of
-the new specs is implemented by the following M4 issues; the M2 shim continues
-to recognize its existing untagged Stdlib specifications.
+the new specs is implemented by the following M4 issues; M2 compatibility
+authenticates Stdlib declaration identity before Lambda erasure.
 
 `jscomp/core/js_implementation.cppo.ml` validates serialized FFI annotations in
 both parsed implementations and interfaces before typing/optimization, even
-without a second PPX invocation. It rejects wrong-target unused declarations
-and preserves only the existing M2 console/NaN legacy specification exceptions.
+without a second PPX invocation. It rejects wrong-target unused declarations before frontend erasure.
 
 NAT-795 independent-review corrections remove erased-shape shim exemptions from
 `jscomp/core/js_implementation.cppo.ml` and reject all legacy JS serialized FFI
@@ -432,8 +431,8 @@ with compiler-owned primitives; `lam_compile_python.ml` lowers those primitives
 instead of recognizing arbitrary console/NaN shapes. This works through module
 aliases and separately compiled interfaces that retain the canonical UID.
 
-`py_ffi_type_check.cppo.ml` checks resolved receiver and setter result types
-in typed implementations and interfaces, including aliases and shadowed unit.
+`py_ffi_type_check.cppo.ml` finalizes Python primitive specifications from
+resolved declaration types, including aliases and shadowed unit.
 `jscomp/core/dune` builds its version-portable constant inspection. The
 `builtin_ast_mapper.ml` Python path reports embedded PPX errors before fallback
 unprocessed-attribute alerts inspect retained source declarations.
@@ -450,3 +449,23 @@ for PEP 3131 validation with strict UTF-8 decoding; regenerate them with Python
 3.12 and `scripts/generate-python-identifiers.py`. No build dependency is added.
 `python-tests/dune` builds a project-owned MIT composition regression driver.
 New compiler modules use Nathan Sculli's LGPL-2.1-or-later notices.
+
+NAT-795 round-2 corrections reattach outgoing PPX context in both branches of
+`bin/melc.ml`'s as-ppx bridge, including embedded error ASTs. Chained rewriters
+therefore retain the target cookie. The setter check stops after its second
+operand and requires that immediate resolved result to be unit; getters stop
+after their one receiver and may return callable attributes.
+
+`vendor/melange-compiler-libs/typing/typedecl.ml` and `.mli` expose a default
+identity external-finalization hook after type resolution and before environment
+insertion/CMI publication. `jscomp/core/js_implementation.cppo.ml` installs the
+Python finalizer before either source kind is typed. The hook is a no-op for JS,
+introduces no compiler-library dependency on the backend, and leaves existing
+JS serialized representations unchanged. The Python finalizer recomputes unit
+argument erasure, unit result replacement, call versus value shape, and primitive
+arity from resolved types. An internal arity attribute carries the resolved
+operand count to the existing primitive parser. Finalized attributes enter both
+typed declarations and their environment signatures before CMI serialization,
+including inferred implementation signatures. Cram reads published CMI payloads
+to compare aliases against canonical types, labelled/optional unit parameters,
+and callable aliases, in addition to checking chained context and setter errors.

@@ -61,3 +61,7 @@ ppx/melange_ppx.cppo.ml
 
 # NAT-795 independent-review corrections: pre-erasure validation and PPX composition.
 jscomp/core/builtin_ast_mapper.ml
+
+# NAT-795: finalize target metadata before environment insertion/CMI publication.
+vendor/melange-compiler-libs/typing/typedecl.ml
+vendor/melange-compiler-libs/typing/typedecl.mli

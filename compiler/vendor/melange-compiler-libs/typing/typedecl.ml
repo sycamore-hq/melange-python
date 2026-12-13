@@ -1643,10 +1643,15 @@ let check_unboxable env loc ty =
     all_unboxable_types
     ()
 
+(* Target backends may finalize external metadata after aliases are resolved,
+   before the value enters the environment and before CMI publication. *)
+let finalize_external = ref (fun (_ : Env.t) value (_ : Types.type_expr) -> value)
+
 (* Translate a value declaration *)
 let transl_value_decl env loc valdecl =
   let cty = Typetexp.transl_type_scheme env valdecl.pval_type in
   let ty = cty.ctyp_type in
+  let valdecl = !finalize_external env valdecl ty in
   let v =
   match valdecl.pval_prim with
     [] when Env.is_in_signature env ->

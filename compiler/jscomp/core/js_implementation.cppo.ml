@@ -126,9 +126,8 @@ let after_parsing_sig ppf fname ast =
     let modulename = module_name outputprefix in
     Env.set_unit_name modulename;
 #endif
+    Py_ffi_type_check.install ();
     let tsg = Typemod.type_interface initial_env ast in
-    if !Js_config.emit_target = Python then
-      Py_ffi_type_check.signature tsg;
     if !Clflags.dump_typedtree then
       Format.fprintf ppf "%a@." Printtyped.interface tsg;
     let sg = tsg.sig_type in
@@ -235,6 +234,7 @@ let after_parsing_impl ppf fname (ast : Parsetree.structure) =
 #if OCAML_VERSION < (5,3,0)
     Env.set_unit_name modulename;
 #endif
+    Py_ffi_type_check.install ();
     let ({ Typedtree.structure = typedtree; coercion; _ } as implementation) =
 #if OCAML_VERSION >= (5,2,0)
       Typemod.type_implementation unit_info env ast
@@ -245,7 +245,6 @@ let after_parsing_impl ppf fname (ast : Parsetree.structure) =
     let typedtree = Raw_target.typed_structure typedtree in
     let typedtree =
       if !Js_config.emit_target = Python then (
-        Py_ffi_type_check.structure typedtree;
         (* Reject before Lambda optimization can erase unused recursive modules. *)
         let structure_item iterator item =
           (match item.Typedtree.str_desc with

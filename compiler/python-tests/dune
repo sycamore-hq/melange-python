@@ -27,3 +27,10 @@
  (modules ppx_composition_driver)
  (libraries melange.ppx ppxlib)
  (preprocess (pps ppxlib.metaquot)))
+
+(copy_files ../../tests/lowering/ffi_payload_probe.ml)
+(executable
+ (name ffi_payload_probe)
+ (modules ffi_payload_probe)
+ (libraries melangelib melange_ffi)
+ (flags :standard -open Melange_compiler_libs))

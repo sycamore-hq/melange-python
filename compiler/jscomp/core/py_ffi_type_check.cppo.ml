@@ -15,55 +15,83 @@
  * <https://www.gnu.org/licenses/>. *)
 
 open Import
+open Asttypes
 
-let check (v : Typedtree.value_description) =
-  let module F = Melange_ffi.External_ffi_types in
-  let env = v.val_desc.ctyp_env in
+module F = Melange_ffi.External_ffi_types
+module A = Melange_ffi.External_arg_spec
+
+let finalize env (value : Parsetree.value_description) ty =
   let resolved t = Types.get_desc (Ctype.expand_head env t) in
   let unit_type t = match resolved t with
     | Tconstr (path, [], _) -> Path.same path Predef.path_unit
     | _ -> false in
-  let rec arrows t = match resolved t with
-    | Tarrow (_, arg, result, _) ->
-        let args, result = arrows result in arg :: args, result
+  let rec arrows ?limit t =
+    if limit = Some 0 then [], t else
+    match resolved t with
+    | Tarrow (label, arg, result, _) ->
+        let limit = Option.map limit ~f:(fun n -> n - 1) in
+        let args, result = arrows ?limit result in (label, arg) :: args, result
     | _ -> [], t in
-  let args, result = arrows v.val_val.val_type in
-  let attrs = match v.val_val.val_kind with
-    | Val_prim p -> p.Primitive.prim_attrs | _ -> [] in
-  List.iter attrs ~f:(fun a ->
-    if a.Parsetree.attr_name.txt = "mel.internal.ffi" then
-      match a.attr_payload with
-      | PStr [{pstr_desc = Pstr_eval ({pexp_desc = Pexp_constant c; _}, _); _}] ->
-          (match
+  let arity = ref None in
+  let attrs = List.map value.pval_attributes ~f:(fun attr ->
+    if attr.Parsetree.attr_name.txt <> "mel.internal.ffi" then attr else
+    match attr.attr_payload with
+    | PStr [{pstr_desc = Pstr_eval ({pexp_desc = Pexp_constant c; _}, _); _}] ->
+        (match
 #if OCAML_VERSION >= (5, 3, 0)
-            c.pconst_desc
+          c.pconst_desc
 #else
-            c
+          c
 #endif
-          with
-          | Pconst_string (encoded, _, _) ->
-              (match F.from_string encoded with
-              | Ffi_mel (_, _, Python (_, spec)) ->
-                  let op = match spec with
-                    | Js_send _ -> Some "py.send" | Js_get _ -> Some "py.get"
-                    | Js_set _ -> Some "py.set" | _ -> None in
-                  Option.iter op ~f:(fun op ->
-                    let fail msg = Location.raise_errorf ~loc:v.val_loc "%s: %s" op msg in
-                    (match args with
-                    | first :: _ when unit_type first -> fail "unit receiver is not supported"
-                    | _ -> ());
-                    if op = "py.set" && not (unit_type result) then
-                      fail "expected receiver and value arguments with a unit result")
-              | _ -> ())
-          | _ -> ())
-      | _ -> ())
+        with
+        | Pconst_string (encoded, _, _) ->
+            (match F.from_string encoded with
+            | Ffi_mel (_, _, Python (origins, spec)) ->
+                let op, limit = match spec with
+                  | Js_get _ -> Some "py.get", Some 1
+                  | Js_set _ -> Some "py.set", Some 2
+                  | Js_send _ -> Some "py.send", None
+                  | _ -> None, None in
+                let args, result = arrows ?limit ty in
+                Option.iter op ~f:(fun op ->
+                  let fail msg = Location.raise_errorf ~loc:value.pval_loc "%s: %s" op msg in
+                  (match args with
+                  | [] -> fail "expected a receiver argument"
+                  | (_, first) :: _ when unit_type first -> fail "unit receiver is not supported"
+                  | _ -> ());
+                  if op = "py.set" && (List.length args <> 2 || not (unit_type result)) then
+                    fail "expected receiver and value arguments with a unit result");
+                let params = List.mapi args ~f:(fun i (label, arg) ->
+                  let arg_label = match label with
+                    | Nolabel -> A.Arg_label.Arg_empty
+                    | Labelled _ -> Arg_label | Optional _ -> Arg_optional in
+                  let operand = Option.is_some op && (i = 0 || op = Some "py.set") in
+                  let arg_type = if label = Nolabel && not operand && unit_type arg
+                    then A.Extern_unit else A.Nothing in
+                  { A.Param.arg_label; arg_type }) in
+                let spec = match spec, args with
+                  | F.External_spec.Js_var {name; external_module_name; scopes}, _ :: _ ->
+                      F.External_spec.Js_call {name; external_module_name; scopes; variadic = false}
+                  | _ -> spec in
+                let wrapper = if unit_type result then F.Return_replaced_with_unit
+                  else F.Return_identity in
+                let encoded = F.to_string (F.ffi_mel params wrapper (Python (origins, spec))) in
+                arity := Some (List.length args);
+                { attr with attr_payload = PStr [Ast_helper.Str.eval
+                    (Ast_helper.Exp.constant (Ast_helper.Const.string encoded))] }
+            | _ -> attr)
+        | _ -> attr)
+    | _ -> attr) in
+  match !arity with
+  | None -> value
+  | Some arity ->
+      let attrs = List.filter attrs ~f:(fun a -> a.Parsetree.attr_name.txt <> "internal.arity") in
+      let arity_attr = Ast_helper.Attr.mk
+        {txt = "internal.arity"; loc = value.pval_loc}
+        (PStr [Ast_helper.Str.eval
+          (Ast_helper.Exp.constant (Ast_helper.Const.int arity))]) in
+      { value with pval_attributes = arity_attr :: attrs }
 
-let iterator =
-  let value_description self v =
-    check v;
-    Tast_iterator.default_iterator.value_description self v
-  in
-  { Tast_iterator.default_iterator with value_description }
-
-let structure ast = iterator.structure iterator ast
-let signature ast = iterator.signature iterator ast
+let install () =
+  Typedecl.finalize_external := (fun env value ty ->
+    if !Js_config.emit_target = Python then finalize env value ty else value)
