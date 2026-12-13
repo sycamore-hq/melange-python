@@ -25,3 +25,7 @@ let is_keyword = function
 
 let is_hard_keyword name =
   is_keyword name && not (List.mem name [ "match"; "case"; "type"; "_" ])
+
+(* Python forbids binding __debug__ even though it is not a keyword.
+   Attribute access with this spelling remains legal. *)
+let is_binding_reserved name = is_keyword name || name = "__debug__"

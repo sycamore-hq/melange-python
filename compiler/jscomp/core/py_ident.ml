@@ -28,7 +28,7 @@ let has_prefix prefix s =
   && String.sub s 0 (String.length prefix) = prefix
 
 let is_reserved name =
-  is_keyword name
+  Py_keywords.is_binding_reserved name
   || has_prefix "caml_" name
   || has_prefix "_mel_" name
   || has_prefix "__melange_" name

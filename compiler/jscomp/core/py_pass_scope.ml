@@ -16,8 +16,9 @@
 
 (* Rename keyword bindings without merging distinct source identifiers. *)
 
-let is_keyword = Py_keywords.is_keyword
 let is_hard_keyword = Py_keywords.is_hard_keyword
+
+let is_forbidden_target name = is_hard_keyword name || name = "__debug__"
 
 let root path = List.hd (String.split_on_char '.' path)
 let hard_path path = List.exists is_hard_keyword (String.split_on_char '.' path)
@@ -178,13 +179,13 @@ and map_block_with rename builtin stmts =
       ]
   in
   let rec has_keyword_target = function
-    | Py.TargetAttr (_, name) -> is_hard_keyword name
+    | Py.TargetAttr (_, name) -> is_forbidden_target name
     | Py.TargetTuple targets -> List.exists has_keyword_target targets
     | Py.TargetName _ | Py.TargetSubscript _ -> false
   in
   let rec assign target value =
     match target with
-    | Py.TargetAttr (obj, name) when is_hard_keyword name ->
+    | Py.TargetAttr (obj, name) when is_forbidden_target name ->
         let saved = builtin.fresh "__melange_value" in
         [
           Py.Assign (saved, value);
@@ -211,7 +212,7 @@ and map_block_with rename builtin stmts =
       | Py.Set (target, value) when has_keyword_target target ->
           assign target (map_expr_with rename builtin value)
       | Py.AugAssign (Py.TargetAttr (obj, name), op, value)
-        when is_hard_keyword name ->
+        when is_forbidden_target name ->
           let saved_obj = builtin.fresh "__melange_object" in
           let saved_value = builtin.fresh "__melange_value" in
           [
@@ -389,7 +390,7 @@ let apply program =
     }
   in
   let renamed name =
-    if not (is_keyword name) then name
+    if not (Py_keywords.is_binding_reserved name) then name
     else
       match Hashtbl.find_opt mappings name with
       | Some mapped -> mapped

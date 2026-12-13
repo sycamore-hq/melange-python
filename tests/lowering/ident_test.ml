@@ -8,7 +8,7 @@ let check label ok = if not ok then failwith label
 let id = Ident.create_local
 let () =
   List.iter (fun raw -> check ("reserved " ^ raw) (I.is_reserved raw))
-    ["False"; "None"; "True"; "and"; "as"; "assert"; "async"; "await";
+    ["__debug__"; "False"; "None"; "True"; "and"; "as"; "assert"; "async"; "await";
      "break"; "class"; "continue"; "def"; "del"; "elif"; "else"; "except";
      "finally"; "for"; "from"; "global"; "if"; "import"; "in"; "is";
      "lambda"; "nonlocal"; "not"; "or"; "pass"; "raise"; "return"; "try";
@@ -22,10 +22,10 @@ let () =
   List.iter (fun (raw, expected) ->
     let x = id raw in
     check ("stable " ^ raw) (I.name (I.create ~exports:[x]) x = expected))
-    ["foo", "foo"; "x'", "x_prime"; "x''", "x_prime_prime";
+    ["__debug__", "__debug___"; "foo", "foo"; "x'", "x_prime"; "x''", "x_prime_prime";
      "class", "class_"; "len", "len_"; "_", "__";
      "a-b", "a_x2d_b"; "9x", "n_9x"];
-  let raws = ["x'"; "x_prime"; "x_prime_"; "x''"; "class"; "class_";
+  let raws = ["__debug__"; "__debug___"; "x'"; "x_prime"; "x_prime_"; "x''"; "class"; "class_";
               "len"; "len_"; "a-b"; "a_x2d_b"; "_mel_tmp_0_";
               "__melange_builtins"; "source_mel_tmp_0_"; ""; "empty"] in
   let xs = List.map id raws in
@@ -81,4 +81,14 @@ let () =
      | Py.Import [("builtins", Some "__melange_builtins")] ::
        Py.Assign ("source__melange_builtins", _) :: _ -> true
      | _ -> false);
+  let debug, literal = id "__debug__", id "__debug___" in
+  let names = I.create ~exports:[literal; debug] in
+  check "debug export collision"
+    (I.name names debug = "__debug___" && I.name names literal = "__debug____");
+  check "debug scope collision"
+    (Py_pass_scope.apply
+       [Py.Assign ("__debug__", Py.Int 1); Py.Assign ("__debug___", Py.Int 2);
+        Py.Expr (Py.Name "__debug__")] =
+     [Py.Assign ("__debug____", Py.Int 1); Py.Assign ("__debug___", Py.Int 2);
+      Py.Expr (Py.Name "__debug____")]);
   print_endline "Identifier translation tests passed"
