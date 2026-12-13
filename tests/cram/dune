@@ -4,6 +4,7 @@
   %{bin:melc}
   %{bin:melppx}
   ../ppx_raw_driver/combined.exe
+  ../../compiler/python-tests/ppx_composition_driver.exe
   ../golden/partial_app/main.ml
   ../golden/if_value/main.ml
   check_if_value.py

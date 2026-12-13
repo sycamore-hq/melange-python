@@ -1,26 +1,18 @@
 (* Copyright (C) 2026 Nathan Sculli
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU Lesser General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * In addition to the permissions granted to you by the LGPL, you may combine
- * or link a "work that uses the Library" with a publicly distributed version
- * of this file to produce a combined library or application, then distribute
- * that combined work under the terms of your choosing, with no requirement
- * to comply with the obligations normally placed on you by section 4 of the
- * LGPL version 3 (or the corresponding section of a later version of the LGPL
- * should you choose to use a later version).
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
  *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU Lesser General Public License for more details.
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
  *
- * You should have received a copy of the GNU Lesser General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA. *)
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this program. If not, see
+ * <https://www.gnu.org/licenses/>. *)
 
 open Import
 module F = Melange_ffi.External_ffi_types
@@ -36,9 +28,7 @@ let has_ffi attrs =
   && List.exists ~f:(fun a -> is_ffi a.attr_name.txt) attrs
 
 let identifier s =
-  let first = function 'a'..'z' | 'A'..'Z' | '_' -> true | _ -> false in
-  let rest c = first c || (c >= '0' && c <= '9') in
-  String.length s > 0 && first s.[0] && String.for_all s ~f:rest
+  Python_identifier.valid s
   && not (List.mem s ~set:
     ["False"; "None"; "True"; "and"; "as"; "assert"; "async"; "await";
      "break"; "class"; "continue"; "def"; "del"; "elif"; "else"; "except";
@@ -86,7 +76,6 @@ end
 
 let parse ~loc typ attrs ~pval_name ~prim_name =
   let fail name msg = Location.raise_errorf ~loc "%s: %s" name msg in
-  let seen = Hashtbl.create 5 in
   let module_name = ref None and scopes = ref [] and operation = ref None in
   let string name a =
     match Ast_payload.is_single_string a.attr_payload with
@@ -96,13 +85,14 @@ let parse ~loc typ attrs ~pval_name ~prim_name =
   List.iter attrs ~f:(fun a ->
     let name = canonical a.attr_name.txt in
     if is_ffi a.attr_name.txt then (
-      if Hashtbl.mem seen name then fail name "duplicate attribute";
-      Hashtbl.add seen ~key:name ~data:();
       match name with
       | "py.module" ->
           let s = string name a in
           if not (List.for_all (String.split_on_char ~sep:'.' s) ~f:identifier)
           then fail name "expected a nonempty absolute dotted Python module path";
+          (match !module_name with
+          | Some old when old.F.External_module_name.bundle <> s -> fail name "conflicting attributes"
+          | _ -> ());
           module_name := Some { F.External_module_name.bundle = s;
             module_bind_name = Phint_nothing }
       | "py.scope" ->
@@ -115,11 +105,12 @@ let parse ~loc typ attrs ~pval_name ~prim_name =
           in
           if parts = [] || not (List.for_all parts ~f:identifier)
           then fail name "expected Python identifier components";
+          if !scopes <> [] && !scopes <> parts then fail name "conflicting attributes";
           scopes := parts
       | _ ->
           (match a.attr_payload with PStr [] -> ()
            | _ -> fail name "does not expect a payload");
-          if Option.is_some !operation then fail name "conflicting receiver operations";
+          if Option.is_some !operation && !operation <> Some name then fail name "conflicting receiver operations";
           operation := Some name));
   let name = if prim_name = "" then pval_name else prim_name in
   let diagnostic = Option.value !operation ~default:
@@ -139,10 +130,9 @@ let parse ~loc typ attrs ~pval_name ~prim_name =
       if Option.is_some !module_name then fail op "cannot be combined with py.module";
       (match args with
       | [] -> fail op "expected a receiver argument"
-      | (_, t) :: _ when unit_type t -> fail op "unit receiver is not supported"
       | _ -> ());
       if op = "py.get" && List.length args <> 1 then fail op "expected exactly one receiver argument";
-      if op = "py.set" && (List.length args <> 2 || not (unit_type result))
+      if op = "py.set" && List.length args <> 2
       then fail op "expected receiver and value arguments with a unit result");
   let specs = List.mapi args ~f:(fun i (label, ty) ->
     let arg_label = match label with

@@ -22,12 +22,26 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA. *)
 
+(* ppxlib can retain the original declaration beside an embedded error.
+   Report that error before fallback alerts inspect the retained attributes. *)
+open Import
+
+let error_iterator =
+  let extension self ((name, _) as ext) =
+    if name.Location.txt = "ocaml.error" then
+      raise (Typemod.Error_forward (Builtin_attributes.error_of_extension ext));
+    Ast_iterator.default_iterator.extension self ext
+  in
+  { Ast_iterator.default_iterator with extension }
+
 let rewrite_signature (ast : Parsetree.signature) : Parsetree.signature =
+  if !Js_config.emit_target = Python then error_iterator.signature error_iterator ast;
   Ast_config.iter_on_mel_config_sigi ast;
   Mel_ast_invariant.emit_external_warnings_on_signature ast;
   ast
 
 let rewrite_structure (ast : Parsetree.structure) : Parsetree.structure =
+  if !Js_config.emit_target = Python then error_iterator.structure error_iterator ast;
   Ast_config.iter_on_mel_config_stru ast;
   let ast = Melange_ffi.Utf8_string.rewrite_structure ast in
   Mel_ast_invariant.emit_external_warnings_on_structure ast;

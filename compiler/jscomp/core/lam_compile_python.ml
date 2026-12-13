@@ -917,9 +917,9 @@ and lower_prim ctx ~loc primitive args =
       match args with
       | [ arg ] -> lower_expr ctx arg
       | _ -> unsupported_prim ~loc primitive)
-  | Lam_primitive.Pjs_call { ffi; _ } when Py_js_ffi_shim.is_float_nan ffi ->
+  | Lam_primitive.Pccall { prim_name = "caml_m2_float_nan" } ->
       ([], Py.Runtime ("caml_float.of_string", [Py.Str "nan"]))
-  | Lam_primitive.Pjs_call { ffi; _ } when Py_js_ffi_shim.is_console_log ffi ->
+  | Lam_primitive.Pccall { prim_name = "caml_m2_print_endline" } ->
       let stmts, exprs = lower_args ctx args in
       (stmts, Py.Runtime ("print_endline", exprs))
   | Lam_primitive.Pccall { prim_name = "caml_m2_string_of_int" } ->

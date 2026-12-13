@@ -20,3 +20,10 @@
  (modules static_exits_test)
  (libraries melangelib)
  (flags :standard -open Melange_compiler_libs))
+
+(copy_files ../../tests/lowering/ppx_composition_driver.ml)
+(executable
+ (name ppx_composition_driver)
+ (modules ppx_composition_driver)
+ (libraries melange.ppx ppxlib)
+ (preprocess (pps ppxlib.metaquot)))

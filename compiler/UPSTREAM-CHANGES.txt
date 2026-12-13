@@ -58,3 +58,6 @@ jscomp/core/lam_compile_external_call.ml
 ppx/ast_external.ml
 ppx/ast_external_process.ml
 ppx/melange_ppx.cppo.ml
+
+# NAT-795 independent-review corrections: pre-erasure validation and PPX composition.
+jscomp/core/builtin_ast_mapper.ml

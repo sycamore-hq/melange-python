@@ -91,9 +91,7 @@ let ffi_target_mapper =
                   Location.raise_errorf ~loc:attr.attr_loc
                     "Python FFI is not supported for --target js"
               | Python, Ffi_mel (_, _, Python _) -> ()
-              | Python, Ffi_mel (_, _, spec)
-                  when not (Py_js_ffi_shim.is_console_log spec
-                            || Py_js_ffi_shim.is_float_nan spec) ->
+              | Python, (Ffi_mel _ | Ffi_obj_create _ | Ffi_inline_const _) ->
                   Location.raise_errorf ~loc:attr.attr_loc
                     "not supported for --target python: JavaScript FFI"
               | _ -> ())
@@ -129,6 +127,8 @@ let after_parsing_sig ppf fname ast =
     Env.set_unit_name modulename;
 #endif
     let tsg = Typemod.type_interface initial_env ast in
+    if !Js_config.emit_target = Python then
+      Py_ffi_type_check.signature tsg;
     if !Clflags.dump_typedtree then
       Format.fprintf ppf "%a@." Printtyped.interface tsg;
     let sg = tsg.sig_type in
@@ -245,6 +245,7 @@ let after_parsing_impl ppf fname (ast : Parsetree.structure) =
     let typedtree = Raw_target.typed_structure typedtree in
     let typedtree =
       if !Js_config.emit_target = Python then (
+        Py_ffi_type_check.structure typedtree;
         (* Reject before Lambda optimization can erase unused recursive modules. *)
         let structure_item iterator item =
           (match item.Typedtree.str_desc with
@@ -256,7 +257,7 @@ let after_parsing_impl ppf fname (ast : Parsetree.structure) =
         in
         let iterator = {Tast_iterator.default_iterator with structure_item} in
         iterator.structure iterator typedtree;
-        Py_js_ffi_shim.preserve_stdlib_string_of_int typedtree)
+        Py_js_ffi_shim.preserve_stdlib_primitives typedtree)
       else typedtree
     in
     let typedtree_coercion = (typedtree, coercion) in
