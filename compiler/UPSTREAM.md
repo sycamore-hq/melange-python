@@ -375,4 +375,18 @@ NAT-796 supports preprocessing and typing (`--mel-cmi-only`) of Python raw.
 NAT-797 owns Python raw printing, lexical string/delimiter checks, indentation
 and context containment from ADR 0004. Until that implementation lands, full
 Python emission fails closed on `Praw_python_code`; no verbatim output bypasses
-those checks. New compiler modules retain LGPL notices.
+those checks. Newly authored `ppx/target_context.ml` and
+`jscomp/core/raw_target.ml` carry Nathan Sculli's copyright and the project's
+LGPL-2.1-or-later header, as required by ADR 0001.
+
+NAT-796 review corrections in `bin/melc.ml` and `cmd_ppx_apply.ml`/`.mli` preserve
+the incoming target when the compiler itself runs as a PPX. Explicit inner
+flags must agree; errors travel as located AST error extensions. The PPX uses
+composable before-expansion instrumentation for implementations and a signature
+lint check (ppxlib's instrumentation API is implementation-only), leaving the
+exclusive preprocessing hook free for combined drivers. Raw handlers also check
+the target before parsing newly introduced syntax. `ppx/ast_extensions.ml`
+normalizes decoded Python literals to an ordinary string delimiter while
+retaining their source location, preventing JS interpolation of `{j|...|j}` and
+`{js|...|js}` payloads. Combined-driver and nested-compiler regressions are in
+`tests/cram/ppx-py-raw.t`.

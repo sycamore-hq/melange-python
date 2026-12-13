@@ -3,6 +3,7 @@
   %{bin:melpy}
   %{bin:melc}
   %{bin:melppx}
+  ../ppx_raw_driver/combined.exe
   ../golden/partial_app/main.ml
   ../golden/if_value/main.ml
   check_if_value.py

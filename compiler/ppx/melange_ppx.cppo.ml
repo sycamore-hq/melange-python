@@ -1107,8 +1107,11 @@ let () =
   Driver.add_arg "-alert" (String Ocaml_common.Warnings.parse_alert_option)
     ~doc:"[unused|fragile|redundant|deprecated] Turn off alerting from the PPX";
   Driver.V2.register_transformation "melange"
-    ~preprocess_impl:(fun _ str -> Target_context.structure str)
-    ~preprocess_intf:(fun _ sg -> Target_context.signature sg)
+    ~instrument:(Driver.Instrument.make Target_context.structure ~position:Before)
+    (* Instrumentation is implementation-only in ppxlib. Signature lint hooks
+       also run before context-free expansion and compose with other drivers.
+       Raw handlers recheck syntax introduced after either preflight. *)
+    ~lint_intf:(fun _ sg -> ignore (Target_context.signature sg); [])
     ~rules:
       (Raw.rules
       @ [

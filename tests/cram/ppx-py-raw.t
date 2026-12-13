@@ -180,3 +180,78 @@ Legacy JS raw in a separately preprocessed AST cannot become Python raw.
                     ^^^^^^^^^^^^^^^^^^
   Error: not supported for --target python: mel.raw
   [2]
+
+A compiler used as a PPX inherits its caller's target on both AST kinds, while
+an explicit inner target must agree even when the file contains no extensions.
+
+  $ cat > nested.ml <<'ML'
+  > let x : int = [%py.raw "1"]
+  > ML
+  $ melc --target python -ppx 'melc --as-ppx' --mel-cmi-only nested.ml
+  $ melc --target python -ppx 'melc --as-ppx --target python' --mel-cmi-only nested.ml
+  $ cat > nested_js.ml <<'ML'
+  > let x : int = [%mel.raw "1"]
+  > ML
+  $ melc --target js -ppx 'melc --as-ppx' --mel-cmi-only nested_js.ml
+  $ cat > nested.mli <<'ML'
+  > val v : int [@@meta [%py.raw "1"]]
+  > ML
+  $ melc --target python -ppx 'melc --as-ppx' nested.mli
+  $ cat > nested_bad.mli <<'ML'
+  > val v : int [@@meta [%mel.raw "1 if r else 0"]]
+  > ML
+  $ melc --target python -ppx 'melc --as-ppx' nested_bad.mli
+  File "nested_bad.mli", line 1, characters 22-29:
+  1 | val v : int [@@meta [%mel.raw "1 if r else 0"]]
+                            ^^^^^^^
+  Error: not supported for --target python: mel.raw
+  [2]
+  $ cat > plain.ml <<'ML'
+  > let x = 1
+  > ML
+  $ melc --target js -ppx 'melc --as-ppx --target python' --mel-cmi-only plain.ml
+  File "plain.ml", line 1, characters 0-9:
+  1 | let x = 1
+      ^^^^^^^^^
+  Error: PPX target mismatch: --target python conflicts with compiler target js
+  [2]
+  $ cat > plain.mli <<'ML'
+  > val x : int
+  > ML
+  $ melc --target python -ppx 'melc --as-ppx --target js' plain.mli
+  File "plain.mli", line 1, characters 0-11:
+  1 | val x : int
+      ^^^^^^^^^^^
+  Error: PPX target mismatch: --target js conflicts with compiler target python
+  [2]
+
+Special OCaml delimiters carry decoded Python text, never JS interpolation.
+
+  $ cat > delimiters.ml <<'ML'
+  > let x : string = [%py.raw {j|"hello $name"|j}]
+  > let y : string = [%py.raw {js|"hello $name"|js}]
+  > [%%py.raw {j|x = "hello $name"|j}]
+  > [%%py.raw {js|y = "hello $name"|js}]
+  > ML
+  $ melc --target python -ppx melppx --mel-cmi-only delimiters.ml
+
+The Melange preflight composes with a driver's own implementation and interface
+preprocessor. Both forms still reject wrong-target raw before Flow parsing.
+
+  $ melc --target js -ppx ../ppx_raw_driver/combined.exe --mel-cmi-only nested_js.ml
+  $ melc --target js -ppx ../ppx_raw_driver/combined.exe plain.mli
+  $ melc --target js -I . -ppx ../ppx_raw_driver/combined.exe --mel-cmi-only plain.ml
+  $ melc --target python -ppx ../ppx_raw_driver/combined.exe --mel-cmi-only delimiters.ml
+  $ melc --target python -ppx ../ppx_raw_driver/combined.exe nested.mli
+  $ melc --target python -ppx ../ppx_raw_driver/combined.exe --mel-cmi-only js.ml
+  File "js.ml", line 1, characters 10-17:
+  1 | let x = [%mel.raw "1 if ready else 0"]
+                ^^^^^^^
+  Error: not supported for --target python: mel.raw
+  [2]
+  $ melc --target python -ppx ../ppx_raw_driver/combined.exe nested_bad.mli
+  File "nested_bad.mli", line 1, characters 22-29:
+  1 | val v : int [@@meta [%mel.raw "1 if r else 0"]]
+                            ^^^^^^^
+  Error: not supported for --target python: mel.raw
+  [2]

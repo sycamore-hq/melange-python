@@ -46,14 +46,47 @@ let rewrite kind ppxs ast =
   List.iter ~f:Misc.remove_file (temp_file :: temp_files);
   out
 
-let apply_rewriters ?(restore = true) ~tool_name (type a)
+let apply_rewriters ?(restore = true) ?target ~tool_name (type a)
     (kind : a Ml_binary.kind) (ast : a) : a =
-  (* Transport the resolved target across the PPX subprocess boundary. *)
-  let target = match !Js_config.emit_target with
-    | Javascript -> "js" | Python -> "python" in
+  let ppxs = !Clflags.all_ppx in
+  (* A driver used as a rewriter must restore its caller's context before
+     adding a context for its own subprocess. Its default target is not an
+     explicit override of the caller's resolved target. *)
+  let ast, target =
+    if !Js_config.as_ppx then (
+      let ast : a = match kind with
+        | Ml_binary.Ml -> Ast_mapper.drop_ppx_context_str ~restore:true ast
+        | Ml_binary.Mli -> Ast_mapper.drop_ppx_context_sig ~restore:true ast
+      in
+      let loc = match kind with
+        | Ml_binary.Ml -> (match ast with [] -> Location.none | x :: _ -> x.pstr_loc)
+        | Ml_binary.Mli -> (match ast with [] -> Location.none | x :: _ -> x.psig_loc)
+      in
+      let inherited = match Ast_mapper.get_cookie "melange.target" with
+        | None -> None
+        | Some {pexp_desc = Pexp_constant
+            {pconst_desc = Pconst_string (name, _, _); _}; _} ->
+            (match name with
+            | "js" -> Some Js_config.Javascript
+            | "python" -> Some Js_config.Python
+            | _ -> Location.raise_errorf ~loc "invalid compiler target context: %s" name)
+        | Some _ -> Location.raise_errorf ~loc "invalid compiler target context"
+      in
+      let name = function Js_config.Javascript -> "js" | Python -> "python" in
+      (match target, inherited with
+      | Some explicit, Some caller when explicit <> caller ->
+          Location.raise_errorf ~loc
+            "PPX target mismatch: --target %s conflicts with compiler target %s"
+            (name explicit) (name caller)
+      | _ -> ());
+      ast, Option.value ~default:(Option.value ~default:!Js_config.emit_target target) inherited)
+    else ast, !Js_config.emit_target
+  in
+  let target = match target with
+    | Js_config.Javascript -> "js" | Python -> "python" in
   Ast_mapper.set_cookie "melange.target"
     (Ast_helper.Exp.constant (Ast_helper.Const.string target));
-  match !Clflags.all_ppx with
+  match ppxs with
   | [] -> ast
   | ppxs -> (
       match kind with

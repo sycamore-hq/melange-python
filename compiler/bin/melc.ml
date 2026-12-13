@@ -80,9 +80,19 @@ let ppf = Format.err_formatter
 module As_ppx = struct
   open Melangelib
 
-  let apply: 'a. kind:'a Ml_binary.kind -> 'a -> 'a = fun ~kind ast ->
+  let explicit_target = ref None
+
+  let apply (type a) ~(kind : a Ml_binary.kind) (ast : a) : a =
     Clflags.all_ppx := [ "melppx" ];
-    Cmd_ppx_apply.apply_rewriters ~tool_name:"melppx" kind ast
+    try
+      Cmd_ppx_apply.apply_rewriters ?target:!explicit_target ~tool_name:"melppx" kind ast
+    with Location.Error error ->
+      (* Rewriters transport located errors in the output AST. Exiting here
+         instead would make the calling compiler report a subprocess failure. *)
+      let extension = Ast_mapper.extension_of_error error in
+      match kind with
+      | Ml_binary.Ml -> [Ast_helper.Str.extension extension]
+      | Ml_binary.Mli -> [Ast_helper.Sig.extension extension]
 
 
 module Melange_ast_version = Melangelib.Ast_io.Melange_ast_version
@@ -349,6 +359,8 @@ let main: Melc_cli.t -> _ Cmdliner.Term.ret
         raise
           (Arg.Bad
              ("invalid --target " ^ other ^ " (expected javascript or python)")));
+    As_ppx.explicit_target :=
+      (match target with None -> None | Some _ -> Some !Js_config.emit_target);
     if where then print_standard_library ();
     if verbose then begin
       Log.set_level Verbose;

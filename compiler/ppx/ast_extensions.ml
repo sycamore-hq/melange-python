@@ -180,7 +180,11 @@ let handle_raw_structure ~loc payload =
 let handle_python_raw ~statement ~loc payload =
   match payload with
   | PStr [{pstr_desc = Pstr_eval
-      (({pexp_desc = Pexp_constant (Pconst_string (_, _, _)); _} as arg), []); _}] ->
+      (({pexp_desc = Pexp_constant (Pconst_string (text, payload_loc, _)); _} as arg), []); _}] ->
+      (* Delimiters such as {j|...|j} are OCaml spelling, not permission for
+         Melange's JavaScript interpolation pass to rewrite Python text. *)
+      let arg = {arg with pexp_desc =
+        Pexp_constant (Pconst_string (text, payload_loc, None))} in
       Exp.mk ~loc
         (local_external_apply ~loc
            ~pval_prim:[if statement then "#py_raw_stmt" else "#py_raw_expr"]
