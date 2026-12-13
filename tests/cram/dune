@@ -9,6 +9,14 @@
   (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
   (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmi)
   (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmj)
+  (alias ../packages/three_modules/py)
+  (source_tree ../packages/three_modules)
+  ../packages/three_modules/dist/Main.py
+  ../packages/three_modules/dist/Foo.py
+  ../packages/three_modules/dist/Bar.py
+  ../packages/three_modules/dist/__init__.py
+  ../packages/three_modules/dist/melange_runtime
+  ../../scripts/gen_py_rules.py
   ../../test/hello/dist/hello.py
   ../../test/hello/dist/melange_runtime
   ../../scripts/install-python-runtime.py
