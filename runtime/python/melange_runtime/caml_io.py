@@ -2,12 +2,14 @@
 """OCaml byte channels, including non-consuming line scans and exit flushing."""
 
 import atexit
+import errno
 import functools
+import io
 import os
 import sys
 
 from .caml_block import Block
-from .caml_exceptions import CamlError, End_of_file
+from .caml_exceptions import CamlError, End_of_file, Sys_blocked_io
 from .caml_string import encode, decode, invalid
 
 BUFFER_SIZE = 65536
@@ -24,7 +26,11 @@ def io_operation(fn):
     def checked(*args, **kwargs):
         try:
             return fn(*args, **kwargs)
-        except (OSError, ValueError) as error:
+        except OSError as error:
+            if isinstance(error, BlockingIOError) or error.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
+                raise CamlError(Sys_blocked_io) from None
+            sys_error(error)
+        except ValueError as error:
             sys_error(error)
     return checked
 
@@ -75,6 +81,8 @@ def caml_ml_close_channel(ch):
 
 @io_operation
 def caml_ml_flush(ch):
+    if ch.output and (ch.closed or ch.file.closed):
+        return
     ch.check(True)
     ch.file.flush()
 
@@ -107,7 +115,6 @@ def _range(data, offset, length, name):
 def _write(ch, data):
     ch.check(True)
     # Text-only streams are useful for embedding and pytest's capture streams.
-    import io
     if isinstance(ch.file, io.TextIOBase):
         ch.file.write(decode(data))
     else:
@@ -138,17 +145,31 @@ def caml_ml_output_int(ch, value):
     _write(ch, (value & 0xffffffff).to_bytes(4, "big"))
 
 
+def _read_chunk(ch, length):
+    if isinstance(ch.file, io.TextIOBase):
+        raw = ch.file.read(1)
+    else:
+        read = getattr(ch.file, "read1", ch.file.read)
+        # BufferedReader.read1 turns EAGAIN into b"", losing the distinction
+        # from EOF. Its read method retains None for a nonblocking descriptor.
+        if isinstance(ch.file, io.BufferedReader) and not os.get_blocking(ch.file.fileno()):
+            read = ch.file.read
+        raw = read(length)
+    if raw is None:
+        raise CamlError(Sys_blocked_io)
+    return encode(raw) if isinstance(raw, str) else raw
+
+
 @io_operation
 def _read(ch, length):
     ch.check(False)
     if not length:
         return b""
-    if ch.pending:
-        data = bytes(ch.pending[:length])
-        del ch.pending[:length]
-        return data
-    data = getattr(ch.file, "read1", ch.file.read)(length)
-    return encode(data) if isinstance(data, str) else data
+    if not ch.pending:
+        ch.pending.extend(_read_chunk(ch, length))
+    data = bytes(ch.pending[:length])
+    del ch.pending[:length]
+    return data
 
 
 def caml_ml_input(ch, data, offset, length):
@@ -179,26 +200,25 @@ def caml_ml_input_int(ch):
 def caml_ml_input_scan_line(ch):
     ch.check(False)
     while True:
-        newline = ch.pending.find(b"\n")
+        newline = ch.pending.find(b"\n", 0, BUFFER_SIZE)
         if newline >= 0:
             return newline + 1
         if len(ch.pending) >= BUFFER_SIZE:
-            return -len(ch.pending)
-        read = getattr(ch.file, "read1", ch.file.read)
-        raw = read(BUFFER_SIZE - len(ch.pending))
+            return -BUFFER_SIZE
+        raw = _read_chunk(ch, BUFFER_SIZE - len(ch.pending))
         if not raw:
             return -len(ch.pending)
-        ch.pending.extend(encode(raw) if isinstance(raw, str) else raw)
+        ch.pending.extend(raw)
 
 
 @io_operation
-def caml_ml_pos_in(ch):
+def caml_ml_pos_in_64(ch):
     ch.check(False)
     return ch.file.tell() - len(ch.pending)
 
 
 @io_operation
-def caml_ml_pos_out(ch):
+def caml_ml_pos_out_64(ch):
     ch.check(True)
     return ch.file.tell()
 
@@ -217,18 +237,35 @@ def caml_ml_seek_out(ch, position):
 
 
 @io_operation
-def caml_ml_channel_size(ch):
+def caml_ml_channel_size_64(ch):
     ch.check()
     if ch.output:
         ch.file.flush()
     return os.fstat(ch.file.fileno()).st_size
 
 
-caml_ml_pos_in_64 = caml_ml_pos_in
-caml_ml_pos_out_64 = caml_ml_pos_out
 caml_ml_seek_in_64 = caml_ml_seek_in
 caml_ml_seek_out_64 = caml_ml_seek_out
-caml_ml_channel_size_64 = caml_ml_channel_size
+
+
+def _int_position(value):
+    # OCaml runtime/io.c checks Max_long and raises EOVERFLOW. Our int is
+    # signed 32-bit (ADR 0002), independent of Python's host pointer size.
+    if value > 0x7fffffff:
+        sys_error(os.strerror(errno.EOVERFLOW))
+    return value
+
+
+def caml_ml_pos_in(ch):
+    return _int_position(caml_ml_pos_in_64(ch))
+
+
+def caml_ml_pos_out(ch):
+    return _int_position(caml_ml_pos_out_64(ch))
+
+
+def caml_ml_channel_size(ch):
+    return _int_position(caml_ml_channel_size_64(ch))
 
 
 @io_operation

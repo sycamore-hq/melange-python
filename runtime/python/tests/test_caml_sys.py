@@ -85,3 +85,35 @@ def test_signals():
             assert s.caml_install_signal_handler(-12, 1) is action
         finally:
             s.caml_install_signal_handler(-12, old)
+
+
+def test_argv_identity_and_mutation(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["program", "one"])
+    argv = s.caml_sys_argv()
+    assert s.caml_sys_argv() is argv
+    argv[0] = "changed"
+    sys.argv.append("host mutation")
+    assert s.caml_sys_argv() is argv
+    assert s.caml_sys_argv() == ["changed", "one"]
+    monkeypatch.setattr(sys, "argv", ["replacement"])
+    assert s.caml_sys_argv() == ["replacement"]
+    assert s.caml_sys_argv() is not argv
+
+
+@pytest.mark.parametrize("portable,name", [(-29, "SIGIO"), (-30, "SIGWINCH")])
+def test_additional_signals(portable, name):
+    if not hasattr(signal, name):
+        pytest.skip("signal unavailable")
+    native = getattr(signal, name)
+    assert s.caml_sys_convert_signal_number(portable) == native
+    assert s.caml_sys_rev_convert_signal_number(native) == portable
+    old = s.caml_install_signal_handler(portable, 1)
+    try:
+        assert signal.getsignal(native) == signal.SIG_IGN
+        assert s.caml_install_signal_handler(portable, 0) == 1
+    finally:
+        s.caml_install_signal_handler(portable, old)
+
+
+def test_command_signaled_shell():
+    assert s.caml_sys_system_command("kill -TERM $$") == 255

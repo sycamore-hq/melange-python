@@ -414,15 +414,19 @@ let lam_prim =
     | Pbigarrayref _ | Pbigarrayset _ ->
         Location.raise_errorf ~loc "unsupported primitive"
     | Pctconst x -> (
+        let folded value =
+          if !Js_config.emit_target = Python then
+            List.fold_right args ~init:value ~f:Lam.seq
+          else value in
         match x with
         | Word_size | Int_size ->
-            Lam.const (Const_int { i = 32l; comment = None })
+            folded (Lam.const (Const_int { i = 32l; comment = None }))
         | Max_wosize ->
-            Lam.const (Const_int { i = 2147483647l; comment = Some "Max_wosize" })
+            folded (Lam.const (Const_int { i = 2147483647l; comment = Some "Max_wosize" }))
         | Big_endian -> Lam.prim ~primitive:(Pctconst Big_endian) ~args ~loc
         | Ostype_unix -> Lam.prim ~primitive:(Pctconst Ostype_unix) ~args ~loc
         | Ostype_win32 -> Lam.prim ~primitive:(Pctconst Ostype_win32) ~args ~loc
-        | Ostype_cygwin -> Lam.false_
+        | Ostype_cygwin -> folded Lam.false_
         | Backend_type -> Lam.prim ~primitive:(Pctconst Backend_type) ~args ~loc
 #if OCAML_VERSION >= (5, 5, 0)
         | Standard_library_default -> Lam.prim ~primitive:(Pctconst Standard_library_default) ~args ~loc

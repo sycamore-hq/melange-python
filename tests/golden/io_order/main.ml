@@ -25,3 +25,28 @@ let () =
   assert (unix ()); assert (not (win32 ())); assert (not (cygwin ()));
   ignore arguments;
   (match backend () with Native | Bytecode -> () | Other name -> assert (name = "Python"))
+
+let () =
+  let hit = ref 0 in
+  ignore (big_endian (incr hit));
+  assert (!hit = 1);
+  ignore (unix (incr hit));
+  assert (!hit = 2);
+  ignore (win32 (incr hit));
+  assert (!hit = 3);
+  ignore (backend (incr hit));
+  assert (!hit = 4);
+  ignore (word_size (incr hit));
+  assert (!hit = 5);
+  ignore (int_size (incr hit));
+  assert (!hit = 6);
+  ignore (max_wosize (incr hit));
+  assert (!hit = 7);
+  ignore (cygwin (incr hit));
+  assert (!hit = 8);
+  (try ignore (big_endian (raise Not_found)); assert false with Not_found -> ());
+  assert (arguments == arguments)
+
+
+external command : string -> int = "caml_sys_system_command"
+let () = assert (command "kill -TERM $$" = 255)

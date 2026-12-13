@@ -37,8 +37,16 @@ def caml_sys_getenv_opt(name):
         return caml_option.NONE
 
 
+_argv_source = None
+_argv = None
+
+
 def caml_sys_argv(_unit=None):
-    return [_text(arg) for arg in sys.argv]
+    global _argv_source, _argv
+    if _argv_source is not sys.argv:
+        _argv_source = sys.argv
+        _argv = [_text(arg) for arg in sys.argv]
+    return _argv
 
 
 def caml_sys_executable_name(_unit=None):
@@ -128,7 +136,7 @@ def caml_sys_read_directory(path):
 @io_operation
 def caml_sys_system_command(command):
     code = subprocess.call(encode(command), shell=True)
-    return code if code >= 0 else 128 - code
+    return code if code >= 0 else 255
 
 
 def caml_sys_os_type(_unit=None):
@@ -156,7 +164,7 @@ def caml_ml_enable_runtime_warnings(enabled):
 # OCaml's portable negative signal numbers, in runtime/signals.c order.
 _signal_names = ("ABRT ALRM FPE HUP ILL INT KILL PIPE QUIT SEGV TERM USR1 USR2 "
                  "CHLD CONT STOP TSTP TTIN TTOU VTALRM PROF BUS POLL SYS TRAP "
-                 "URG XCPU XFSZ").split()
+                 "URG XCPU XFSZ IO WINCH").split()
 _signals = [getattr(signal, "SIG" + name, None) for name in _signal_names]
 _handlers = {}
 
@@ -170,10 +178,11 @@ def caml_sys_convert_signal_number(number):
 
 
 def caml_sys_rev_convert_signal_number(number):
-    try:
-        return -1 - _signals.index(number)
-    except ValueError:
-        return number
+    # Prefer the later portable name when native constants alias (IO/POLL).
+    for index in range(len(_signals) - 1, -1, -1):
+        if _signals[index] == number:
+            return -1 - index
+    return number
 
 
 @io_operation

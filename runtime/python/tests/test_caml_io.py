@@ -56,7 +56,7 @@ def test_file_roundtrip(tmp_path):
     assert channels["hd"] is out
     io.caml_ml_close_channel(out)
     assert out.closed
-    raises_ocaml("Sys_error", io.caml_ml_flush, out)
+    io.caml_ml_flush(out)
     raises_ocaml("Sys_error", io.caml_ml_output_char, out, 65)
     io.caml_ml_close_channel(out)
 
@@ -190,3 +190,101 @@ os.close(writer)
 io.caml_ml_close_channel(ch)
 """], env=env, capture_output=True, timeout=10)
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("operation", ["input", "char", "int", "scan"])
+def test_nonblocking_fifo(tmp_path, operation):
+    path = tmp_path / "fifo"
+    os.mkfifo(path)
+    flags = {"hd": 0, "tl": {"hd": 8, "tl": 0}}
+    ch = io.caml_ml_open_descriptor_in(system.caml_sys_open(str(path), flags, 0))
+    writer = os.open(path, os.O_WRONLY | os.O_NONBLOCK)
+    fn, args = {
+        "input": (io.caml_ml_input, (ch, bytearray(4), 0, 4)),
+        "char": (io.caml_ml_input_char, (ch,)),
+        "int": (io.caml_ml_input_int, (ch,)),
+        "scan": (io.caml_ml_input_scan_line, (ch,)),
+    }[operation]
+    try:
+        raises_ocaml("Sys_blocked_io", fn, *args)
+        if operation == "scan":
+            os.write(writer, b"ab")
+            raises_ocaml("Sys_blocked_io", fn, *args)
+            assert ch.pending == b"ab"
+            os.write(writer, b"\n")
+            assert io.caml_ml_input_scan_line(ch) == 3
+            assert bytes(io.caml_ml_input_char(ch) for _ in range(3)) == b"ab\n"
+        os.close(writer)
+        writer = None
+        if operation in ("char", "int"):
+            raises_ocaml("End_of_file", fn, *args)
+        else:
+            assert fn(*args) == 0
+    finally:
+        if writer is not None:
+            os.close(writer)
+        io.caml_ml_close_channel(ch)
+
+
+def test_text_only_stdin(monkeypatch):
+    import io as host_io
+    monkeypatch.setattr(sys, "stdin", host_io.StringIO("éZ"))
+    ch = io.caml_ml_open_descriptor_in(0)
+    data = bytearray(1)
+    assert io.caml_ml_input(ch, data, 0, 1) == 1
+    assert data == b"\xc3"
+    assert io.caml_ml_input(ch, data, 0, 1) == 1
+    assert data == b"\xa9"
+    assert io.caml_ml_input_char(ch) == ord("Z")
+    raises_ocaml("End_of_file", io.caml_ml_input_char, ch)
+
+    monkeypatch.setattr(sys, "stdin", host_io.StringIO("éZ"))
+    ch = io.caml_ml_open_descriptor_in(0)
+    assert io.caml_ml_input_char(ch) == 0xc3
+    assert io.caml_ml_input_char(ch) == 0xa9
+    assert io.caml_ml_input_scan_line(ch) == -1
+    assert io.caml_ml_input_char(ch) == ord("Z")
+    assert io.caml_ml_input_scan_line(ch) == 0
+
+
+def test_large_positions(tmp_path):
+    path = tmp_path / "sparse"
+    ch = io.caml_ml_open_descriptor_out(os.open(path, os.O_CREAT | os.O_WRONLY, 0o600))
+    try:
+        io.caml_ml_seek_out_64(ch, 2**31 - 1)
+        assert io.caml_ml_pos_out(ch) == 2**31 - 1
+        io.caml_ml_output_char(ch, 0)
+        assert io.caml_ml_pos_out_64(ch) == 2**31
+        raises_ocaml("Sys_error", io.caml_ml_pos_out, ch)
+        assert io.caml_ml_channel_size_64(ch) == 2**31
+        raises_ocaml("Sys_error", io.caml_ml_channel_size, ch)
+        io.caml_ml_output_char(ch, 0)
+        assert io.caml_ml_pos_out_64(ch) == 2**31 + 1
+    finally:
+        io.caml_ml_close_channel(ch)
+    io.caml_ml_flush(ch)
+    io.caml_ml_close_channel(ch)
+
+    ch = io.caml_ml_open_descriptor_in(os.open(path, os.O_RDONLY))
+    try:
+        assert io.caml_ml_channel_size_64(ch) == 2**31 + 1
+        raises_ocaml("Sys_error", io.caml_ml_channel_size, ch)
+        io.caml_ml_seek_in_64(ch, 2**31 - 1)
+        assert io.caml_ml_pos_in(ch) == 2**31 - 1
+        assert io.caml_ml_input_char(ch) == 0
+        assert io.caml_ml_pos_in_64(ch) == 2**31
+        raises_ocaml("Sys_error", io.caml_ml_pos_in, ch)
+    finally:
+        io.caml_ml_close_channel(ch)
+
+
+def test_read_blocked_error():
+    import errno
+    import io as host_io
+    # Exercise the exception path independently of BufferedReader's None path.
+    class Blocked(host_io.BytesIO):
+        def read1(self, length):
+            raise BlockingIOError(errno.EAGAIN, "would block")
+    ch = io.Channel(Blocked())
+    raises_ocaml("Sys_blocked_io", io.caml_ml_input_char, ch)
+    raises_ocaml("Sys_blocked_io", io.caml_ml_input_scan_line, ch)
