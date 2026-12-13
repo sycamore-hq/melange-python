@@ -5,6 +5,7 @@ Each case is a directory `tests/golden/<case>/`. Use lowercase names starting
 with a letter, followed by letters, digits, underscores, or hyphens.
 
 - `main.ml`: OCaml source compiled with the in-tree `melpy --target python`.
+- `use-ppx`: optional empty marker enabling the in-tree `melppx` for FFI cases.
 - `expected.stdout`: required, exact stdout bytes (including final newlines).
 - `expected.stderr`: optional, exact stderr bytes; absent means empty stderr.
 - `expected.exit`: optional integer process exit status; absent means `0`.
@@ -35,7 +36,8 @@ with a direct `(source_tree ../../runtime/python/melange_runtime)` dependency,
 so runtime edits, additions and deletions rebuild the output. The installer
 copies only Python sources, excluding tests and caches, and replaces stale runtime
 files without changing the generated modules or an existing `__init__.py`.
-The runner explicitly removes `PYTHONPATH` before compilation and execution.
+The runner explicitly removes `PYTHONPATH` before compilation and execution,
+and checks generated syntax with `python3 -m py_compile`.
 Library CMI/CMJ dependencies and in-tree `MELANGELIB` keep builds self-contained. Each mismatch reports the case, phase, and stream or exit
 status. Unified diffs display byte strings to make trailing newlines, CRs, and
 non-UTF-8 bytes visible.

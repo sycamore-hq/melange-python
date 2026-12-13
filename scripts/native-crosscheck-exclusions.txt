@@ -3,3 +3,6 @@
 int_bits | Intentional signed 32-bit shifts and logical right shift differ from native 63-bit int (tests/golden/INT_WIDTH_DIFFS.md).
 int_divmod | Intentional signed 32-bit minimum divided by -1 wraps; native 63-bit int represents the positive quotient (tests/golden/INT_WIDTH_DIFFS.md).
 int_wrap | Intentional signed 32-bit arithmetic wraps modulo 2^32; native 63-bit int does not overflow at these bounds (tests/golden/INT_WIDTH_DIFFS.md).
+ffi_math | Python module FFI has no native OCaml foreign symbols.
+ffi_send | Python receiver methods have no native OCaml foreign symbols.
+ffi_getset | Python attribute operations have no native OCaml foreign symbols.

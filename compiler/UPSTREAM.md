@@ -487,3 +487,11 @@ compare them byte-for-byte with canonical declarations in implementations and
 interfaces, including mel.send. A getter's one-operand shape also remains stable
 for an explicit callable result versus an aliased callable result. Invalid
 missing-operand declarations and invalid setter results remain source errors.
+
+NAT-798 adds `jscomp/core/py_compile_external_call.ml/.mli` for tagged Python
+foreign operations. It collects full module paths before lowering and assigns
+sorted, deduplicated aliases in the existing reserved `_mel_` namespace.
+`lam_compile_python.ml` evaluates operands before foreign resolution and emits
+these imports beside unit imports. Shared Lam already replaces unit returns;
+optional parameters map absence to Python None and unwrap one present layer.
+No imported upstream source paths change in this issue.

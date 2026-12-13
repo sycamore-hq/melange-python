@@ -57,7 +57,7 @@ def compare(case: Path, result: subprocess.CompletedProcess, phase: str) -> bool
     return not problems
 
 
-def run_case(case: Path, melpy: Path, melangelib: str, output: Path) -> bool:
+def run_case(case: Path, melpy: Path, melangelib: str, output: Path, melppx: Path | None = None) -> bool:
     if not (case / 'main.ml').is_file() or not (case / 'expected.stdout').is_file():
         raise ValueError(f'{case.name}: main.ml and expected.stdout are required')
     phase = validate_metadata(case)
@@ -68,8 +68,13 @@ def run_case(case: Path, melpy: Path, melangelib: str, output: Path) -> bool:
     work = output
     work.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(case / 'main.ml', work / 'main.ml')
+    command = [str(melpy), '--target', 'python', '-o', 'main.py']
+    if (case / 'use-ppx').exists():
+        if melppx is None:
+            raise ValueError('use-ppx requires --melppx')
+        command += ['-ppx', str(melppx)]
     compiled = subprocess.run(
-        [str(melpy), '--target', 'python', '-o', 'main.py', 'main.ml'],
+        command + ['main.ml'],
         cwd=work, env=env, capture_output=True,
     )
     if phase == 'compile':
@@ -79,6 +84,7 @@ def run_case(case: Path, melpy: Path, melangelib: str, output: Path) -> bool:
         sys.stderr.write(compiled.stdout.decode('utf-8', errors='backslashreplace'))
         sys.stderr.write(compiled.stderr.decode('utf-8', errors='backslashreplace'))
         return False
+    subprocess.run(['python3', '-m', 'py_compile', 'main.py'], cwd=work, env=env, check=True)
     env['PYTHONDONTWRITEBYTECODE'] = '1'
     result = subprocess.run(
         ['python3', 'main.py'], cwd=work, env=env, capture_output=True,
@@ -91,10 +97,11 @@ def main() -> int:
     parser.add_argument('--case', type=Path, required=True)
     parser.add_argument('--melpy', type=Path, required=True)
     parser.add_argument('--melangelib', required=True)
+    parser.add_argument('--melppx', type=Path)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     try:
-        return 0 if run_case(args.case.resolve(), args.melpy.resolve(), args.melangelib, args.output.resolve()) else 1
+        return 0 if run_case(args.case.resolve(), args.melpy.resolve(), args.melangelib, args.output.resolve(), args.melppx.resolve() if args.melppx else None) else 1
     except (ValueError, OSError) as error:
         print(f'{args.case.name}: {error}', file=sys.stderr)
         return 1

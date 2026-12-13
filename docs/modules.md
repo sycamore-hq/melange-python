@@ -108,3 +108,12 @@ direct calls, functor application, and interface hiding.
 `tests/cram/three-modules-missing-foo.t` removes `foo.ml` in a fresh copy,
 regenerates its rules, and checks that compiling `main.ml` reports
 `Unbound module Foo`. Both run under `make test`.
+
+## Python foreign modules
+
+With `melppx`, `py.module` (or `mel.module`) imports the full dotted Python
+module path. Used paths are sorted lexicographically, deduplicated and assigned
+reserved aliases `_mel_py_0`, `_mel_py_1`, and so on. These aliases are separate
+from OCaml unit imports and source bindings. `py.scope` traverses attributes;
+without a module or receiver its first component must exist in the embedding
+Python globals. See [ADR 0004](adr/0004-python-ffi.md) for the FFI contract.

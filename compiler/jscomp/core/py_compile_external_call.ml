@@ -1,0 +1,68 @@
+(* Copyright (C) 2026 Nathan Sculli
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this program. If not, see
+ * <https://www.gnu.org/licenses/>. *)
+
+(* All OCaml operands are evaluated before this foreign operation boundary. *)
+module F = Melange_ffi.External_ffi_types
+module A = Melange_ffi.External_arg_spec
+
+let imports groups =
+  let paths = ref [] in
+  let rec visit lam =
+    (match lam with
+    | Lam.Lprim {primitive = Pjs_call {ffi = Python (_, (Js_call {external_module_name = Some m; _} | Js_var {external_module_name = Some m; _})); _}; _} ->
+        paths := m.bundle :: !paths
+    | _ -> ());
+    ignore (Lam.inner_map lam (fun child -> visit child; child)) in
+  List.iter (function
+    | Lam_group.Single (_, _, rhs) | Nop rhs -> visit rhs
+    | Recursive bindings -> List.iter (fun (_, rhs) -> visit rhs) bindings) groups;
+  List.sort_uniq String.compare !paths
+  |> List.mapi (fun i path -> path, "_mel_py_" ^ string_of_int i)
+
+let lower ~loc ~imports spec params values =
+  let fail () = Location.raise_errorf ~loc
+    "not supported for --target python: external specification" in
+  let attrs root scopes name =
+    List.fold_left (fun root name -> Py.Attr (root, name)) root (scopes @ [name]) in
+  let target module_ scopes name = match module_ with
+    | Some m -> attrs (Py.Name (List.assoc m.F.External_module_name.bundle imports)) scopes name
+    | None -> (match scopes with
+      | first :: rest -> attrs (Py.Name first) rest name
+      | [] -> fail ()) in
+  let convert params values =
+    List.map2 (fun p value ->
+      match p.A.Param.arg_type, p.arg_label with
+      | A.Extern_unit, A.Arg_label.Arg_empty -> None
+      | (A.Nothing | A.Extern_unit), A.Arg_label.Arg_optional ->
+          Some (Py.IfExp {
+            test = Py.Compare (Py.Is, value, Py.Runtime ("caml_option.none", []));
+            body = Py.Unit;
+            orelse = Py.Runtime ("caml_option.val_from_option", [value])})
+      | (A.Nothing | A.Extern_unit), _ -> Some value
+      | _ -> fail ()) params values
+    |> List.filter_map Fun.id in
+  match spec, values, params with
+  | F.External_spec.Js_call {name; external_module_name; scopes; variadic = false}, _, _ ->
+      [], Py.Call (target external_module_name scopes name, convert params values)
+  | Js_var {name; external_module_name; scopes}, [], [] ->
+      [], target external_module_name scopes name
+  | Js_send {name; scopes; self_idx = 0; variadic = false; new_ = false}, recv :: args, _ :: params ->
+      [], Py.Call (attrs recv scopes name, convert params args)
+  | Js_get {name; scopes}, [recv], [_] -> [], attrs recv scopes name
+  | Js_set {name; scopes}, [recv; value], [_; _] ->
+      let parent = List.fold_left (fun root name -> Py.Attr (root, name)) recv scopes in
+      [Py.Set (Py.TargetAttr (parent, name), value)], Py.Unit
+  | _ -> fail ()

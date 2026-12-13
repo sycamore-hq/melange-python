@@ -125,7 +125,7 @@ type continuation = Return | Assign of string | Declare of string | Discard
 type scope = { mutable locals : string list; mutable writes : string list }
 type static_exit = { exit_id : int; flag : string; params : string list }
 
-type context = { mutable next_temp : int; names : Py_ident.t;
+type context = { mutable next_temp : int; mutable python_imports : (string * string) list; names : Py_ident.t;
   mutable recursive_functions : string list; mutable current_self : Ident.t option;
   mutable modules : (string * string) list; mutable module_fields : (string * Py_ident.t) list;
   mutable exits : static_exit list; mutable scopes : scope list; mutable arities : (Ident.t * int) list }
@@ -146,7 +146,7 @@ let rec contains_function = function
       !found
 
 let create_context ?(exports = []) () =
-  { next_temp = 0; modules = []; module_fields = []; names = Py_ident.create ~exports; scopes = [new_scope ()]; arities = []; recursive_functions = []; current_self = None; exits = [] }
+  { next_temp = 0; python_imports = []; modules = []; module_fields = []; names = Py_ident.create ~exports; scopes = [new_scope ()]; arities = []; recursive_functions = []; current_self = None; exits = [] }
 
 let binding_name ctx id = Py_ident.name ctx.names id
 
@@ -665,6 +665,16 @@ and lower_args ctx args =
 
 and lower_prim ctx ~loc primitive args =
   match primitive with
+  | Lam_primitive.Pjs_call {ffi = Python (_, spec); arg_types; dynamic_import = false; _} ->
+      (* Snapshot operands before resolving the foreign member, including
+         erased unit expressions and optional parameters. *)
+      let pre, values = List.fold_left args ~init:([], []) ~f:(fun (pre, values) arg ->
+        let setup, value = lower_expr ctx arg in
+        let tmp = fresh_temp ctx in
+        pre @ setup @ [Py.Assign (tmp, value)], values @ [Py.Name tmp]) in
+      let operation, result = Py_compile_external_call.lower ~loc
+        ~imports:ctx.python_imports spec arg_types values in
+      pre @ operation, result
   | Lam_primitive.Pinit_mod | Pupdate_mod ->
       unsupported_at loc "recursive modules (module rec init/update)"
   | Lam_primitive.Psequand | Psequor ->
@@ -993,6 +1003,7 @@ let render ~typing_env ~signature ~exports ~dependencies ~required_globals group
     List.map fields ~f:(fun (_, export, _, _) -> export) in
   dump_groups groups;
   let ctx = create_context ~exports () in
+  ctx.python_imports <- Py_compile_external_call.imports groups;
   let program = List.concat (List.map groups ~f:(lower_group ctx)) in
   let root_scope = List.map fields ~f:(fun (id, export, _, _) ->
     (id, Py.Call (Py.Name "getattr", [
@@ -1070,7 +1081,8 @@ let render ~typing_env ~signature ~exports ~dependencies ~required_globals group
      aliases and reordered .mli fields. Allocate only those identifiers: hidden
      or shadowed bindings must neither affect public collisions nor enter the
      runtime lookup map. Preserve signature order in Python's star-import API. *)
-  let program = module_imports ctx @ program @
+  let program = List.map ctx.python_imports ~f:(fun (path, alias) ->
+      Py.Import [(path, Some alias)]) @ module_imports ctx @ program @
     [Py.Assign ("__melange_export_names", export_name_map ~erased:(List.filter_map fields
        ~f:(fun (_, export, alias, _) -> Option.map alias ~f:(fun _ -> export))) ctx.names);
      Py.Assign ("__all__", Py.List (List.map exports ~f:(fun id ->
