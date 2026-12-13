@@ -23,3 +23,6 @@ jscomp/core/js_implementation.cppo.ml
 
 # NAT-784: carry frontend required globals into Python emission.
 jscomp/core/lam_compile_main.mli
+
+# NAT-786: js_implementation.cppo.ml (listed above) derives Python-only default
+# emission names from module_name, preserving frontend artifact and JS paths.

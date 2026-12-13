@@ -151,8 +151,8 @@ let create_context ?(exports = []) () =
 let binding_name ctx id = Py_ident.name ctx.names id
 
 (* Unit aliases occupy the reserved namespace when a source export or a Python
-   builtin would otherwise be shadowed. Keyword module paths are handled by
-   the scope pass through __import__. *)
+   builtin would otherwise be shadowed. Keyword and non-identifier unit paths
+   use importlib; package siblings share their canonical qualified identity. *)
 let valid_module_identifier name = Py_ident.sanitize name = name
 
 let encoded_unit_alias name =
@@ -199,13 +199,23 @@ let module_field ctx id name =
   | None -> unsupported_at Location.none (unit_name ^ "." ^ name)
 
 let module_imports ctx =
+  let needs_importlib name =
+    not (valid_module_identifier name) || Py_ident.is_hard_keyword name in
   let imports = List.map (List.sort ~cmp:(fun (a, _) (b, _) -> String.compare a b) ctx.modules)
     ~f:(fun (name, alias) ->
-      if valid_module_identifier name then Py.Import [(name,
-        if name = alias then None else Some alias)]
-      else Py.Assign (alias, Py.Call (Py.Name "_mel_import_module", [Py.Str name]))) in
-  if List.exists ctx.modules ~f:(fun (name, _) -> not (valid_module_identifier name))
-  then Py.ImportFrom {module_ = "importlib";
+      let sibling = Py.Call (Py.Name "_mel_import_module",
+        [Py.Str ("." ^ name); Py.Name "__package__"]) in
+      if not (needs_importlib name) then
+        let names = [(name, if name = alias then None else Some alias)] in
+        Py.If (Py.Name "__package__",
+          [Py.Assign (alias, sibling)], [Py.Import names])
+      else Py.Assign (alias, Py.IfExp {
+        test = Py.Name "__package__";
+        body = sibling;
+        orelse = Py.Call (Py.Name "_mel_import_module", [Py.Str name])})) in
+  (* Always load packaged units by qualified identity: a package initializer
+     may already define an attribute with the sibling's name. *)
+  if ctx.modules <> [] then Py.ImportFrom {module_ = "importlib";
     names = [("import_module", Some "_mel_import_module")]} :: imports
   else imports
 
@@ -959,4 +969,9 @@ let emit ~output_prefix ~exports ~dependencies ~required_globals groups =
   let program = Py_pass_scope.apply program in
   let program = Py_pass_tco.apply ~recursive:ctx.recursive_functions program in
   if not !Clflags.dont_write_files then
-    Py_dump.write (output_prefix ^ ".py") program
+    let output_file =
+      match !Clflags.output_name with
+      | Some path -> path
+      | None -> output_prefix ^ ".py"
+    in
+    Py_dump.write output_file program
