@@ -410,9 +410,23 @@ py.raw: triple-quoted string literals are not supported in v0.1.0
 
 Recognize tokens rather than searching for quote substrings: triple quotes in
 comments or inside an ordinary quoted string are data, not a triple-quoted
-token. Also reject backslash-newline continuations inside ordinary string
-tokens with a located error, so no supported string token crosses a physical
-line that the printer will re-indent. Users can represent newlines with `\n`
+token. Additionally, reject **any string, formatted-string, or template-string
+literal that spans physical lines**, in both `[%py.raw]` and `[%%py.raw]`,
+before any whitespace normalization. This includes backslash-newline string
+continuations and Python 3.12 PEP 701 f-strings whose replacement fields span
+physical lines, even with single-quote delimiters. Apply the same rule to
+Python 3.14 t-strings/template strings if encountered. Track the complete
+literal from opening prefix/delimiter to closing delimiter, including nested
+replacement fields; checking only literal-text tokens misses this case.
+Use the located diagnostic:
+
+```text
+py.raw: string literals spanning physical lines are not supported in v0.1.0
+```
+
+Single-line ordinary strings and f-strings remain supported (except the
+triple-quoted forms rejected above); do not reject a single-line f-string merely
+because it has a replacement field. Users can represent newlines with `\n`
 escapes in ordinary single-line string tokens or concatenate such tokens in a
 parenthesized expression. The compiler must never silently alter bytes or
 characters inside string literals in either raw form. Expression wrapping and
@@ -420,8 +434,7 @@ block indentation may change only whitespace outside supported string tokens.
 
 `[%%py.raw]` is a structure item, never a value. After this lexical validation,
 remove blank edge lines, dedent the common leading whitespace of nonblank
-lines, preserve relative
-suite indentation, and add the generated statement block's indentation to
+lines, preserve relative suite indentation, and add the generated statement block's indentation to
 every nonblank line. Reject inconsistent indentation and tab-based indentation;
 never allow dedenting out of the generated block. At top level it defines
 module globals; in an OCaml local module structure it emits statements at that
@@ -564,6 +577,13 @@ at top level and in `[%py.raw]`, prefixed and single-line triple-quoted tokens,
 and backslash-newline string continuations. Positive cases must preserve the
 exact `a\nb` value using an ordinary escaped string in both raw forms, including
 a nested block; also accept quote-like text inside ordinary strings/comments.
+NAT-797 must also put `result = f"{(\n    42\n)=}"` (with actual physical
+newlines in place of the displayed `\n` escapes) in a nested raw statement
+block and assert the located physical-line rejection above. Test the equivalent
+literal in raw expression form, multiline template-string replacement fields
+on Python 3.14, and positive single-line ordinary-string/f-string literals.
+The debug `=` field must never acquire different whitespace in its value as
+a result of generated indentation.
 Test exception name/message, canonical constructor matching across units,
 callback `CamlError` preservation, foreign `RecursionError`, process-control
 propagation, and the exit-2 stderr entry-point behavior.
