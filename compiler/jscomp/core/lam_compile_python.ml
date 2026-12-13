@@ -174,6 +174,12 @@ let const = function
 (* Statement continuations flow through bindings, sequences and branches.
    Value position is separate: only it needs to join effectful branches in a
    temporary. Ident stamps preserve shadowing without alias substitution. *)
+let curry_call fn args =
+  let n = List.length args in
+  if n >= 1 && n <= 8 then
+    Py.Runtime ("curry._" ^ string_of_int n, fn :: args)
+  else Py.Runtime ("curry.app", [fn; Py.List args])
+
 let rec lower ctx k lam =
   match lam with
   | Lam.Lmutlet (id, rhs, body) ->
@@ -208,7 +214,7 @@ and lower_expr ctx lam =
   match lam with
   | Lam.Lfunction fn ->
       let name = fresh_temp ctx in
-      ([lower_function ctx name fn], Py.Name name)
+      (lower_function ctx name fn, Py.Name name)
   | Lam.Lletrec (bindings, body) ->
       let pre = lower_recursive ctx bindings in
       let post, expr = lower_expr ctx body in
@@ -222,9 +228,11 @@ and lower_expr ctx lam =
       let full = match arity with
         | Some n -> n = List.length ap_args
         | None -> ap_info.ap_status = Lam.App_infer_full in
-      if not full then unsupported_at ap_info.ap_loc "Lapply (Curry runtime required: NAT-771)";
       let pre, exprs = lower_args ctx (ap_func :: ap_args) in
-      (match exprs with fn :: args -> (pre, Py.Call (fn, args)) | [] -> assert false)
+      (match exprs with
+      | fn :: args -> (pre, if full || ap_info.ap_status = Lam.App_uncurry
+          then Py.Call (fn, args) else curry_call fn args)
+      | [] -> assert false)
   | Lam.Lvar id | Lam.Lmutvar id -> ([], Py.Name (binding_name ctx id))
   | Lam.Lglobal_module _ -> ([], Py.Unit)
   | Lam.Lconst constant -> ([], const constant)
@@ -276,9 +284,9 @@ and lower_expr ctx lam =
          still resolve through lower_function's lexical declarations. *)
       let body = if contains_function body then
           let helper = fresh_temp ctx in
-          [lower_function ctx helper { arity = 1; params = [id]; body;
-            attr = Lambda.default_function_attribute };
-           Py.Expr (Py.Call (Py.Name helper, [Py.Name (binding_name ctx id)]))]
+          (lower_function ctx helper { arity = 1; params = [id]; body;
+            attr = Lambda.default_function_attribute } @ [
+           Py.Expr (Py.Call (Py.Name helper, [Py.Name (binding_name ctx id)]))])
         else lower ctx Discard body in
       declare ctx (binding_name ctx id);
       (start_stmts @ [Py.Assign (first, start_expr)] @
@@ -288,14 +296,14 @@ and lower_expr ctx lam =
   | Lam.Lwhile (cond, body) ->
       let cond_stmts, test = if contains_function cond then
           let helper = fresh_temp ctx in
-          ([lower_function ctx helper { arity = 0; params = []; body = cond;
-            attr = Lambda.default_function_attribute }], Py.Call (Py.Name helper, []))
+          (lower_function ctx helper { arity = 0; params = []; body = cond;
+            attr = Lambda.default_function_attribute }, Py.Call (Py.Name helper, []))
         else lower_expr ctx cond in
       let body = if contains_function body then
           let helper = fresh_temp ctx in
-          [lower_function ctx helper { arity = 0; params = []; body;
-            attr = Lambda.default_function_attribute };
-           Py.Expr (Py.Call (Py.Name helper, []))]
+          (lower_function ctx helper { arity = 0; params = []; body;
+            attr = Lambda.default_function_attribute } @ [
+           Py.Expr (Py.Call (Py.Name helper, []))])
         else lower ctx Discard body in
       let loop = if cond_stmts = [] then Py.While { test; body }
         else Py.While { test = Py.Bool true;
@@ -336,14 +344,15 @@ and lower_function ctx name (fn : Lam.lfunction) =
   let declarations =
     (if !globals = [] then [] else [Py.Global !globals]) @
     (if !nonlocals = [] then [] else [Py.Nonlocal !nonlocals]) in
-  Py.Function { name; params; body = declarations @ body }
+  [Py.Function { name; params; body = declarations @ body };
+   Py.Set (Py.TargetAttr (Py.Name name, "_arity"), Py.Int fn.arity)]
 
 and lower_recursive ctx bindings =
   List.iter bindings ~f:(fun (id, rhs) ->
     match rhs with
     | Lam.Lfunction _ -> declare ctx (binding_name ctx id); remember_arity ctx id rhs
     | _ -> unsupported_at (find_loc rhs) "Lletrec non-function binding");
-  List.map bindings ~f:(fun (id, rhs) -> match rhs with
+  List.concat_map bindings ~f:(fun (id, rhs) -> match rhs with
     | Lam.Lfunction fn -> lower_function ctx (binding_name ctx id) fn
     | _ -> assert false)
 
@@ -368,6 +377,14 @@ and lower_args ctx args =
 
 and lower_prim ctx ~loc primitive args =
   match primitive with
+  | Lam_primitive.Pfull_apply ->
+      (match args with
+      | fn :: args ->
+          let pre, exprs = lower_args ctx (fn :: args) in
+          (match exprs with
+          | fn :: args -> (pre, curry_call fn args)
+          | [] -> assert false)
+      | [] -> unsupported_prim ~loc primitive)
   | Lam_primitive.Pmakeblock (_, Lam.Tag_info.Blk_record fields, Asttypes.Mutable)
     when Array.to_list fields = ["contents"] ->
       (match args with
@@ -482,7 +499,7 @@ let lower_group ctx = function
       declare ctx (binding_name ctx id);
       remember_arity ctx id rhs;
       (match rhs with
-      | Lam.Lfunction fn -> [lower_function ctx (binding_name ctx id) fn]
+      | Lam.Lfunction fn -> lower_function ctx (binding_name ctx id) fn
       | _ -> lower ctx (Declare (binding_name ctx id)) rhs)
   | Lam_group.Recursive bindings -> lower_recursive ctx bindings
 

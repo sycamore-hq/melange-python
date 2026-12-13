@@ -1,6 +1,7 @@
 (cram
  (deps
   %{bin:melpy}
+  ../golden/partial_app/main.ml
   ../golden/if_value/main.ml
   check_if_value.py
   (alias ../../compiler/project-libs)
