@@ -33,19 +33,85 @@ let rec rewrite_tail ~self ~params stmts =
       let temps = temps args in
       let binds = List.map (fun (tmp, arg) -> Py.Assign (tmp, arg)) temps in
       let sets =
-        List.map2 (fun param (tmp, _) -> Py.Assign (param, Py.Name tmp)) params temps
+        List.map2
+          (fun param (tmp, _) -> Py.Assign (param, Py.Name tmp))
+          params temps
       in
       (prefix @ binds @ sets, true)
   | Py.If (cond, then_, else_) :: rev_prefix ->
       let then_, then_hit = rewrite_tail ~self ~params then_ in
       let else_, else_hit = rewrite_tail ~self ~params else_ in
-      (List.rev rev_prefix @ [ Py.If (cond, then_, else_) ], then_hit || else_hit)
+      ( List.rev rev_prefix @ [ Py.If (cond, then_, else_) ],
+        then_hit || else_hit )
   | _ -> (stmts, false)
 
+(* A loop reuses one Python frame, whereas a recursive call allocates fresh
+   closure cells. Conservatively retain recursion if a nested closure contains
+   any name reference: it may observe a parameter or a local rebound by the
+   loop. Count shadowed names as well, avoiding an unsound partial free-variable
+   analysis. Constant closures do not capture anything and remain safe. *)
+let rec closure_expr nested = function
+  | Py.Name _ -> nested
+  | Py.Lambda { body; _ } -> closure_expr true body
+  | Py.Call (fn, args) ->
+      closure_expr nested fn || List.exists (closure_expr nested) args
+  | Py.Runtime (_, args) -> List.exists (closure_expr nested) args
+  | Py.Attr (obj, _) | Py.Unary (_, obj) -> closure_expr nested obj
+  | Py.Subscript (a, b)
+  | Py.Binary (_, a, b)
+  | Py.Boolean (_, a, b)
+  | Py.Compare (_, a, b) ->
+      closure_expr nested a || closure_expr nested b
+  | Py.IfExp { test; body; orelse } ->
+      List.exists (closure_expr nested) [ test; body; orelse ]
+  | Py.Tuple xs | Py.List xs -> List.exists (closure_expr nested) xs
+  | Py.Dict xs ->
+      List.exists
+        (fun (a, b) -> closure_expr nested a || closure_expr nested b)
+        xs
+  | Py.Unit | Py.Bool _ | Py.Int _ | Py.Num _ | Py.Str _ -> false
+
+let rec closure_target nested = function
+  | Py.TargetName _ -> false
+  | Py.TargetTuple xs -> List.exists (closure_target nested) xs
+  | Py.TargetAttr (obj, _) -> closure_expr nested obj
+  | Py.TargetSubscript (a, b) -> closure_expr nested a || closure_expr nested b
+
+let rec closure_stmt nested = function
+  | Py.Function { body; _ } -> List.exists (closure_stmt true) body
+  | Py.Assign (_, e) | Py.Expr e | Py.Return e -> closure_expr nested e
+  | Py.Set (t, e) | Py.AugAssign (t, _, e) ->
+      closure_target nested t || closure_expr nested e
+  | Py.If (test, body, orelse) ->
+      closure_expr nested test
+      || List.exists (closure_stmt nested) (body @ orelse)
+  | Py.While { test; body } ->
+      closure_expr nested test || List.exists (closure_stmt nested) body
+  | Py.Try { body; handlers; orelse; finalbody } ->
+      List.exists (closure_stmt nested) body
+      || List.exists
+           (fun (h : Py.handler) ->
+             Option.fold ~none:false ~some:(closure_expr nested) h.type_
+             || List.exists (closure_stmt nested) h.body)
+           handlers
+      || List.exists
+           (Option.fold ~none:false ~some:(List.exists (closure_stmt nested)))
+           [ orelse; finalbody ]
+  | Py.Raise { exc; cause } ->
+      List.exists
+        (Option.fold ~none:false ~some:(closure_expr nested))
+        [ exc; cause ]
+  | Py.Nonlocal names -> nested && names <> []
+  | Py.Pass | Py.Break | Py.Continue | Py.Import _ | Py.ImportFrom _
+  | Py.Global _ ->
+      false
+
 let maybe_loop name params body =
-  match rewrite_tail ~self:name ~params body with
-  | body, true -> [ Py.While { test = Py.Bool true; body } ]
-  | body, false -> body
+  if List.exists (closure_stmt false) body then body
+  else
+    match rewrite_tail ~self:name ~params body with
+    | body, true -> [ Py.While { test = Py.Bool true; body } ]
+    | body, false -> body
 
 let rec map_stmt = function
   | Py.Function { name; params; body } ->
@@ -53,8 +119,24 @@ let rec map_stmt = function
       Py.Function { name; params; body = maybe_loop name params body }
   | Py.If (cond, then_, else_) ->
       Py.If (cond, List.map map_stmt then_, List.map map_stmt else_)
-  | Py.While { test; body } ->
-      Py.While { test; body = List.map map_stmt body }
-  | (Py.Assign _ | Py.Expr _ | Py.Return _ | Py.Pass) as stmt -> stmt
+  | Py.While { test; body } -> Py.While { test; body = List.map map_stmt body }
+  (* Never rewrite returns across try: handlers/finally must observe the
+     original call and its exceptions before returning to the caller. *)
+  | Py.Try { body; handlers; orelse; finalbody } ->
+      Py.Try
+        {
+          body = List.map map_stmt body;
+          handlers =
+            List.map
+              (fun (h : Py.handler) ->
+                { h with body = List.map map_stmt h.body })
+              handlers;
+          orelse = Option.map (List.map map_stmt) orelse;
+          finalbody = Option.map (List.map map_stmt) finalbody;
+        }
+  | ( Py.Assign _ | Py.Set _ | Py.AugAssign _ | Py.Expr _ | Py.Return _
+    | Py.Pass | Py.Break | Py.Continue | Py.Raise _ | Py.Import _
+    | Py.ImportFrom _ | Py.Global _ | Py.Nonlocal _ ) as stmt ->
+      stmt
 
 let apply program = List.map map_stmt program

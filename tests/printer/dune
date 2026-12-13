@@ -1,0 +1,9 @@
+; SPDX-License-Identifier: MIT
+; Test the backend sources directly across the vendored Dune project boundary.
+(copy_files ../../compiler/jscomp/core/py.ml)
+(copy_files ../../compiler/jscomp/core/py_dump.ml)
+(copy_files ../../compiler/jscomp/core/py_pass_scope.ml)
+(copy_files ../../compiler/jscomp/core/py_pass_tco.ml)
+(test
+ (name printer_test)
+ (libraries unix))
