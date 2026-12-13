@@ -31,10 +31,41 @@ let rec map_expr = function
   | Py.Name name -> Py.Name (rename name)
   | Py.Call (fn, args) -> Py.Call (map_expr fn, List.map map_expr args)
   | Py.Runtime (fn, args) -> Py.Runtime (fn, List.map map_expr args)
+  | Py.Attr (x, n) -> Py.Attr (map_expr x, n)
+  | Py.Subscript (a, b) -> Py.Subscript (map_expr a, map_expr b)
+  | Py.Unary (op, x) -> Py.Unary (op, map_expr x)
+  | Py.Binary (op, a, b) -> Py.Binary (op, map_expr a, map_expr b)
+  | Py.Boolean (op, a, b) -> Py.Boolean (op, map_expr a, map_expr b)
+  | Py.Compare (op, a, b) -> Py.Compare (op, map_expr a, map_expr b)
+  | Py.IfExp { test; body; orelse } ->
+      Py.IfExp
+        { test = map_expr test; body = map_expr body; orelse = map_expr orelse }
+  | Py.Tuple xs -> Py.Tuple (List.map map_expr xs)
+  | Py.List xs -> Py.List (List.map map_expr xs)
+  | Py.Dict xs -> Py.Dict (List.map (fun (a, b) -> (map_expr a, map_expr b)) xs)
+  | Py.Lambda { params; body } ->
+      Py.Lambda { params = List.map rename params; body = map_expr body }
   | (Py.Unit | Py.Bool _ | Py.Int _ | Py.Num _ | Py.Str _) as expr -> expr
+
+let rec map_target = function
+  | Py.TargetName n -> Py.TargetName (rename n)
+  | Py.TargetTuple xs -> Py.TargetTuple (List.map map_target xs)
+  | Py.TargetAttr (x, n) -> Py.TargetAttr (map_expr x, n)
+  | Py.TargetSubscript (a, b) -> Py.TargetSubscript (map_expr a, map_expr b)
+
+(* Imported external names and attributes stay unchanged; only local bindings
+   are renamed. Add an alias if an unaliased import binds a Python keyword. *)
+let map_alias (n, a) =
+  ( n,
+    match a with
+    | Some x -> Some (rename x)
+    | None when is_keyword n -> Some (rename n)
+    | None -> None )
 
 let rec map_stmt = function
   | Py.Assign (name, expr) -> Py.Assign (rename name, map_expr expr)
+  | Py.Set (t, e) -> Py.Set (map_target t, map_expr e)
+  | Py.AugAssign (t, op, e) -> Py.AugAssign (map_target t, op, map_expr e)
   | Py.Expr expr -> Py.Expr (map_expr expr)
   | Py.Return expr -> Py.Return (map_expr expr)
   | Py.Function { name; params; body } ->
@@ -48,6 +79,30 @@ let rec map_stmt = function
       Py.If (map_expr cond, List.map map_stmt then_, List.map map_stmt else_)
   | Py.While { test; body } ->
       Py.While { test = map_expr test; body = List.map map_stmt body }
-  | Py.Pass -> Py.Pass
+  | Py.Try { body; handlers; orelse; finalbody } ->
+      Py.Try
+        {
+          body = List.map map_stmt body;
+          handlers =
+            List.map
+              (fun (h : Py.handler) ->
+                {
+                  Py.type_ = Option.map map_expr h.type_;
+                  name = Option.map rename h.name;
+                  body = List.map map_stmt h.body;
+                })
+              handlers;
+          orelse = Option.map (List.map map_stmt) orelse;
+          finalbody = Option.map (List.map map_stmt) finalbody;
+        }
+  | Py.Raise { exc; cause } ->
+      Py.Raise
+        { exc = Option.map map_expr exc; cause = Option.map map_expr cause }
+  | Py.Import xs -> Py.Import (List.map map_alias xs)
+  | Py.ImportFrom { module_; names } ->
+      Py.ImportFrom { module_; names = List.map map_alias names }
+  | Py.Global xs -> Py.Global (List.map rename xs)
+  | Py.Nonlocal xs -> Py.Nonlocal (List.map rename xs)
+  | (Py.Pass | Py.Break | Py.Continue) as stmt -> stmt
 
 let apply program = List.map map_stmt program
