@@ -113,6 +113,9 @@ let adjacent : string = [%py.raw {raw|'a'
 let () = assert (adjacent = "ab")
 let unicode : int = [%py.raw {raw|λreturn|raw}]
 let () = assert (unicode = 42)
+let joined_call : int = [%py.raw {raw|dict \
+(value=42)["value"]|raw}]
+let () = assert (joined_call = 42)
 let keyword : int = [%py.raw {raw|dict(value=42)["value"]|raw}]
 let () = assert (keyword = 42)
 let formatted : string = [%py.raw {raw|f"{(42)=}"|raw}]
@@ -174,4 +177,23 @@ def generator():
         assert result.returncode == 0, result.stderr
         subprocess.run(['python3', '-m', 'py_compile', 'Probe.py'], check=True)
         assert subprocess.check_output(['python3', 'Probe.py'], env=env) == b'ran\n'
+# Only logical-line starts establish the dedent margin: both bracket and
+# explicit continuations may begin at column zero, even in a generated scope.
+margin_block = """
+    def add(
+        a, b
+):
+        return a + b
+    assert add(1, 2) == 3
+    value = 1 + \\
+2
+    assert value == 3
+"""
+for source in [stmt(margin_block) + '\nlet () = print_endline "ran"',
+               'let run () = let module M = struct\n' + stmt(margin_block)
+               + '\nend in print_endline "ran"\nlet () = run ()']:
+    result = compile_source(source)
+    assert result.returncode == 0, result.stderr
+    subprocess.run(['python3', '-m', 'py_compile', 'Probe.py'], check=True)
+    assert subprocess.check_output(['python3', 'Probe.py'], env=env) == b'ran\n'
 print('raw Python lexical, placement, indentation, and execution checks passed')

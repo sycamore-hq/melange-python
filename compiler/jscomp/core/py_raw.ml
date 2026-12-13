@@ -178,7 +178,8 @@ let expression ~loc code =
   let n = String.length masked in
   let at j = if j < 0 || j >= n then ' ' else masked.[j] in
   let rec previous j =
-    if j >= 0 && List.mem (at j) [' '; '\t'; '\n'; '\r'] then previous (j-1) else j in
+    if j >= 0 && (List.mem (at j) [' '; '\t'; '\n'; '\r']
+      || (at j = '\\' && at (j+1) = '\n')) then previous (j-1) else j in
   let rec next j =
     if j < n && List.mem (at j) [' '; '\t'; '\n'; '\r'] then next (j+1) else j in
   let token_at j =
@@ -241,8 +242,13 @@ let statements ~loc code =
       | '\t' | '\012' -> fail loc "tab-based indentation is not supported"
       | _ -> i
       else i in loop 0 in
-  let common = List.fold_left (fun acc line ->
-    if String.trim line = "" then acc else min acc (leading line)) max_int lines in
+  (* Tabs remain forbidden on every physical line, but continuation lines do
+     not establish a suite's indentation or the block's common margin. *)
+  List.iter (fun line -> ignore (leading line)) lines;
+  let logical = logical_lines masked depths in
+  let common = List.fold_left (fun acc (start, stop) ->
+    if String.trim (String.sub masked start (stop-start)) = "" then acc
+    else min acc (leading (String.sub code start (stop-start)))) max_int logical in
   let levels = ref [0] and pending = ref None and contexts = ref [] in
   let check_context kinds start stop =
     let text = String.sub masked start (stop-start) in
@@ -292,7 +298,7 @@ let statements ~loc code =
           check_context (kind :: kinds) (colon+1) stop;
           let body = String.sub masked (colon+1) (stop-colon-1) |> String.trim in
           pending := if body = "" then Some kind else None)))
-    (logical_lines masked depths);
+    logical;
   if !pending <> None then fail loc "incomplete suite";
   let rec trim = function x::xs when String.trim x = "" -> trim xs | xs -> xs in
   trim (List.rev (trim (List.rev lines)))
