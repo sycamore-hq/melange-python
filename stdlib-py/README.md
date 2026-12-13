@@ -74,3 +74,9 @@ by unit, including the precise new primitive contracts and downstream owners.
 NAT-805 owns the implementation-aware census; this source list conservatively
 includes builtins that already work. Interface success does not establish that
 all implementations run.
+
+The regression suite also typechecks all 45 preprocessed implementations against
+their Python CMIs with --mel-cmi-only --cmi-file. Domain identity and re-entrant
+DLS initialization are compared with native OCaml 5.3. The primitive handoff is
+checked against OCaml-parsed declarations using scripts/stdlib_primitives.ml;
+commented-out externals and string contents never contribute dependencies.

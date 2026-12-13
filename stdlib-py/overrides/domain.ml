@@ -9,6 +9,7 @@ let join _ = failwith "Domain.join: unsupported on Python"
 let get_id t = t.id
 type id = int
 let self () = 0
+let self_index () = 0
 let is_main_domain () = true
 let recommended_domain_count () = 1
 let cpu_relax () = ()
@@ -19,6 +20,11 @@ module DLS = struct
   let new_key ?split_from_parent:_ init = { value = None; init }
   let get key = match key.value with
     | Some value -> value
-    | None -> let value = key.init () in key.value <- Some value; value
+    | None ->
+        let value = key.init () in
+        (* Re-entrant initialization may already have populated this key. *)
+        match key.value with
+        | Some stored -> stored
+        | None -> key.value <- Some value; value
   let set key value = key.value <- Some value
 end
