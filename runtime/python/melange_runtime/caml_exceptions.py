@@ -41,6 +41,13 @@ class _ExnId(str):
         return value
 
 
+# These fixed IDs are also Object_tag slots when exported as module fields.
+_predefined_ids = {
+    name: _ExnId(name, ordinal)
+    for name, ordinal in _constructor_ordinals.items()
+}
+
+
 def constructor_id(exn_id):
     """Identity ordinal shared by comparison and future exn_slot_id support.
 
@@ -57,17 +64,18 @@ def create(name):
     counter = _ids.get(name, 0) + 1
     _ids[name] = counter
     text = f"{name}/{counter}"
-    ordinal = _constructor_ordinals.get(text)
-    if ordinal is None:
-        ordinal = _next_constructor_ordinal
-        _next_constructor_ordinal += 1
+    predefined = _predefined_ids.get(text)
+    if predefined is not None:
+        return predefined
+    ordinal = _next_constructor_ordinal
+    _next_constructor_ordinal += 1
     return _ExnId(text, ordinal)
 
 
 # Predefined values have process lifetime. Dynamic declarations are shared only
 # while their values are live, so discarded local exceptions can be reclaimed.
 _predefined_values = {
-    name: Block({"MEL_EXN_ID": name}, tag=0, fields=("MEL_EXN_ID",))
+    name: Block({"MEL_EXN_ID": _predefined_ids[name]}, tag=0, fields=("MEL_EXN_ID",))
     for name in (
         "Not_found", "Failure", "Invalid_argument", "Division_by_zero",
         "End_of_file", "Match_failure", "Assert_failure", "Stack_overflow",
@@ -83,6 +91,7 @@ def nullary(exn_id):
     Generative declarations have distinct IDs, so this sharing never merges
     exceptions from separate local declarations or functor applications.
     """
+    exn_id = _predefined_ids.get(exn_id, exn_id)
     value = _predefined_values.get(exn_id)
     if value is not None:
         return value

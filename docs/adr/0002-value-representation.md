@@ -459,7 +459,11 @@ a counter for that name, starting at 1, and returns `name + "/" + str(counter)`.
 The returned dynamic ID is a private `_ExnId(str)` carrying its monotonic
 constructor ordinal. It retains ordinary string equality and hashing; no
 process-global table retains dynamic IDs. Ordinal metadata is reclaimed with
-the ID. Only predefined IDs have entries in the fixed ordinal table.
+the ID. Only predefined IDs have entries in the fixed ordinal table. Predefined IDs
+also use `_ExnId`. When either kind of ID appears directly in a module runtime
+field, comparison and hashing treat it as an Object_tag constructor slot, just
+like a nullary exception value. An ordinary OCaml string with the same spelling
+remains a plain string and retains byte-string comparison and hashing.
 Each declaration evaluates it once. Functor-local declarations allocate on each
 application. Re-export and exception aliasing reuse the exported ID, including
 across compilation units; never recreate it in an importing unit. Built-in

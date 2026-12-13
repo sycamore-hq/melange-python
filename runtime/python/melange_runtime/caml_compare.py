@@ -8,7 +8,7 @@ import math
 import itertools
 import weakref
 from types import ModuleType, SimpleNamespace
-from .caml_exceptions import constructor_id, CamlError
+from .caml_exceptions import constructor_id, CamlError, _ExnId
 from .caml_block import Block
 from .caml_option import NONE, SomeBox
 from .caml_polyvar import _PolyTag
@@ -65,6 +65,8 @@ def _unwrap(value):
 
 def _logical(value):
     value = _unwrap(value)
+    if isinstance(value, _ExnId):
+        return _ExceptionSlot(value)
     if isinstance(value, Block) and value.ocaml_fields == ("MEL_EXN_ID",):
         return _ExceptionSlot(value["MEL_EXN_ID"])
     return value

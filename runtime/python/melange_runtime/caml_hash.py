@@ -51,6 +51,7 @@ def caml_hash(count, limit, seed, obj):
     read = 0
     h = seed & _MASK
     while read < len(queue) and count > 0:
+        # Normalize raw exported constructor IDs before string dispatch.
         value = _logical(queue[read])
         read += 1
         if value is NONE or value is None or type(value) in (int, bool, _PolyTag):

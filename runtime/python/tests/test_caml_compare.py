@@ -236,3 +236,41 @@ def test_callable_foreign_exception_identity(base):
         assert caml_hash(10,100,seed,x) == caml_hash(10,100,seed,x.value)
         assert isinstance(caml_hash(10,100,seed,y), int)
         assert caml_hash(10,100,seed,a) == caml_hash(10,100,seed,base())
+
+
+@pytest.mark.parametrize("name", ["Not_found", "Failure", "Stdlib.Exit/1", "dynamic"])
+def test_exported_exception_constructor_slots(name):
+    from melange_runtime import caml_exceptions as exn, caml_ref
+    from melange_runtime.caml_hash import caml_hash
+    if name == "dynamic":
+        identifier = exn.create("Test.ExportedSlot")
+    else:
+        identifier = exn.nullary(name)["MEL_EXN_ID"]
+    assert isinstance(identifier, exn._ExnId)
+    assert isinstance(identifier, str)
+    assert identifier == str(identifier)
+    value = exn.nullary(identifier)
+    module = (identifier,)
+    assert c.caml_equal(identifier,value)
+    assert c.caml_compare(identifier,value) == 0
+    assert c.caml_equal(module,caml_ref.make(value))
+    for seed in (0,42):
+        assert caml_hash(10,100,seed,module) == caml_hash(10,100,seed,caml_ref.make(value))
+    text = str(identifier)
+    assert not c.caml_equal(identifier,text)
+    assert c.caml_compare(identifier,text) < 0
+    # A user string with the same spelling is still a string, never a slot.
+    from melange_runtime.caml_hash import caml_string_hash
+    assert caml_hash(10,100,0,text) == caml_string_hash(0,text)
+
+
+def test_predefined_exported_slot_order_and_alias():
+    from melange_runtime import caml_exceptions as exn
+    from melange_runtime.shim import Stdlib
+    for name in exn._predefined_values:
+        assert isinstance(exn.builtin_id(name), exn._ExnId)
+    assert isinstance(Stdlib._exit_id, exn._ExnId)
+    first = exn.builtin_id("Not_found")
+    second = exn.create("Test.AfterBuiltin")
+    assert c.caml_compare((first,),(second,)) < 0
+    assert c.caml_equal((first,),(exn.builtin_id("Not_found"),))

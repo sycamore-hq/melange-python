@@ -20,8 +20,8 @@ __all__ = [
 max_int = 2147483647
 min_int = -2147483648
 # The pinned prelude declares Exit as its first generative exception.
-_exit_id = "Stdlib.Exit/1"
-Exit = _exceptions.nullary(_exit_id)
+Exit = _exceptions.nullary("Stdlib.Exit/1")
+_exit_id = Exit["MEL_EXN_ID"]
 
 
 def print_string(s):
