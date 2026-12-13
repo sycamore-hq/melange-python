@@ -122,6 +122,7 @@ let rec expr e = context (-1) e
 and context min e =
   let result =
     match e with
+    | Py.RawExpr code -> code
     | Py.Unit -> "None"
     | Py.Bool true -> "True"
     | Py.Bool false -> "False"
@@ -210,7 +211,7 @@ let rec expr_uses name = function
   | Py.Tuple xs | Py.List xs -> List.exists (expr_uses name) xs
   | Py.Dict xs ->
       List.exists (fun (a, b) -> expr_uses name a || expr_uses name b) xs
-  | Py.Unit | Py.Bool _ | Py.Int _ | Py.Num _ | Py.Str _ | Py.Name _ -> false
+  | Py.RawExpr _ | Py.Unit | Py.Bool _ | Py.Int _ | Py.Num _ | Py.Str _ | Py.Name _ -> false
 
 let rec target_uses name = function
   | Py.TargetName _ -> false
@@ -243,7 +244,7 @@ and stmt_uses name = function
       List.exists
         (Option.fold ~none:false ~some:(expr_uses name))
         [ exc; cause ]
-  | Py.Pass | Py.Break | Py.Continue | Py.Import _ | Py.ImportFrom _
+  | Py.RawStmt _ | Py.Pass | Py.Break | Py.Continue | Py.Import _ | Py.ImportFrom _
   | Py.Global _ | Py.Nonlocal _ ->
       false
 
@@ -258,6 +259,7 @@ let aliases xs =
        xs)
 
 let rec dump_stmt buf indent = function
+  | Py.RawStmt lines -> List.iter (add_line buf indent) lines
   | Py.Assign (name, value) -> add_line buf indent (name ^ " = " ^ expr value)
   | Py.Set (t, e) -> add_line buf indent (target t ^ " = " ^ expr e)
   | Py.AugAssign (t, op, e) ->

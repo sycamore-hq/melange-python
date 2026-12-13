@@ -59,6 +59,7 @@ let rec has_loop = function
 
 (* Detect functions that need a fresh set of closure cells each iteration. *)
 let rec closure_expr nested = function
+  | Py.RawExpr _ -> true
   | Py.Name _ -> nested
   | Py.Lambda { body; _ } -> closure_expr true body
   | Py.Call (fn, args) ->
@@ -111,6 +112,7 @@ let rec closure_stmt nested = function
       List.exists
         (Option.fold ~none:false ~some:(closure_expr nested))
         [ exc; cause ]
+  | Py.RawStmt _ -> true
   | Py.Nonlocal names -> nested && names <> []
   | Py.Pass | Py.Break | Py.Continue | Py.Import _ | Py.ImportFrom _
   | Py.Global _ ->
@@ -155,7 +157,7 @@ let rec binds_stmt name = function
           external_name = "*" || Option.value ~default:external_name alias = name)
         names
   | Py.Global names | Py.Nonlocal names -> List.mem name names
-  | Py.Expr _ | Py.Return _ | Py.Pass | Py.Break | Py.Continue | Py.Raise _ -> false
+  | Py.RawStmt _ | Py.Expr _ | Py.Return _ | Py.Pass | Py.Break | Py.Continue | Py.Raise _ -> false
 
 let maybe_loop fresh name params body =
   if List.mem name params || List.exists (binds_stmt name) body then body
@@ -214,7 +216,7 @@ let rec map_stmt recursive fresh = function
           finalbody = Option.map (List.map (map_stmt recursive fresh)) finalbody;
         }
   | ( Py.Assign _ | Py.Set _ | Py.AugAssign _ | Py.Expr _ | Py.Return _
-    | Py.Pass | Py.Break | Py.Continue | Py.Raise _ | Py.Import _
+    | Py.RawStmt _ | Py.Pass | Py.Break | Py.Continue | Py.Raise _ | Py.Import _
     | Py.ImportFrom _ | Py.Global _ | Py.Nonlocal _ ) as stmt ->
       stmt
 

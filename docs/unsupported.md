@@ -15,3 +15,13 @@ functions, local modules, functors, and packing/unpacking first-class modules
 use separate supported paths.
 
 Dynamic module imports remain unsupported; see [compilation-unit imports](m3-unit-imports.md).
+
+## Raw Python lexical limits
+
+Both raw forms reject triple-quoted string tokens and strings spanning physical
+lines, including formatted/template replacement fields and backslash-newline
+continuations. Use ordinary escaped `\n` strings. Statement blocks reject tabs,
+inconsistent indentation, incomplete suites and control flow escaping the
+payload. Only structure items accept the statement form. Complete Python syntax
+validation remains the responsibility of `python3 -m py_compile`; the compiler
+checks lexical and structural containment without embedding a Python parser.

@@ -50,6 +50,12 @@ JavaScript paths. No generated JavaScript was added.
 
 ## Local changes
 
+NAT-797 adds `py_raw.ml` / `.mli` for Python lexical containment and block
+normalization. The Python IR, scope/TCO passes, lowering, and printer preserve
+opaque raw expressions and relocate validated statement lines at their execution
+point. Raw identifiers deliberately bypass OCaml renaming.
+
+
 NAT-774 adds a Python-only check in `matching_polyfill.cppo.ml` before
 constructor matching can remove switch metadata (single-constructor field
 reads and two-case comparisons). It rejects `mel.as` and `mel.tag` layouts

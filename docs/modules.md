@@ -123,3 +123,8 @@ Python globals, then that executing frame's builtins (including a custom
 and scope components use exact string lookup through reserved runtime helpers
 to avoid Python identifier normalization; ASCII components keep dot syntax.
 See [ADR 0004](adr/0004-python-ffi.md) for the FFI contract.
+
+Raw structure items (`[%%py.raw]`) execute in the generated scope at that
+structure's execution point. Top-level blocks can define globals for `py.scope`
+bindings. Local module blocks retain their relative suite indentation without
+introducing a new Python function scope.
