@@ -5,6 +5,7 @@ import re
 from .caml_int32 import to_int32
 from .caml_block import Block
 from .caml_exceptions import CamlError
+from .caml_string import invalid
 
 
 def _failure(name):
@@ -14,6 +15,8 @@ def _failure(name):
 
 def int_of_string(s):
     try:
+        if not s.isascii():
+            raise ValueError
         # OCaml requires the first digit immediately after sign/base prefix;
         # underscores are allowed freely only after that digit.
         if not re.fullmatch(r'[+-]?(?:0[xX][0-9a-fA-F][0-9a-fA-F_]*|0[oO][0-7][0-7_]*|0[bB][01][01_]*|0[uU][0-9][0-9_]*|[0-9][0-9_]*)', s):
@@ -21,8 +24,15 @@ def int_of_string(s):
         raw = s.replace("_", "")
         digits = raw.lstrip("+-")
         prefixed = digits[:2].lower() in ("0x", "0o", "0b", "0u")
-        unsigned = digits[:2].lower() == "0u"
-        n = int(raw.replace("0u", "").replace("0U", ""), 10 if unsigned or not prefixed else 0)
+        base = {"0x": 16, "0o": 8, "0b": 2, "0u": 10}.get(digits[:2].lower(), 10)
+        digits = (digits[2:] if prefixed else digits).lstrip("0") or "0"
+        # Bound meaningful digits before int(), independently of Python's
+        # decimal digit limit. Leading zeroes never cause OCaml overflow.
+        if len(digits) > {2: 32, 8: 11, 10: 10, 16: 8}[base]:
+            raise ValueError
+        n = int(digits, base)
+        if raw.startswith("-"):
+            n = -n
         if prefixed:
             if abs(n) > (1 << 32) - 1:
                 raise ValueError
@@ -35,6 +45,8 @@ def int_of_string(s):
 
 def float_of_string(s):
     try:
+        if not s.isascii():
+            raise ValueError
         # Native OCaml removes all underscores, then uses strtod syntax:
         # leading ASCII whitespace is accepted; trailing whitespace is not.
         raw = s.replace("_", "").lstrip(" \t\n\r\v\f")
@@ -53,39 +65,83 @@ def float_of_string(s):
         _failure("float_of_string")
 
 
+def _format_spec(fmt, conversions, name):
+    match = re.fullmatch(r'%([-+ #0]*)([0-9]*)(?:\.([0-9]*))?([' + conversions + '])', fmt)
+    if match is None:
+        invalid(name + ": invalid format")
+    flags, width, precision, conversion = match.groups()
+    return flags, int(width or 0), None if precision is None else int(precision or 0), conversion
+
+
+def _sign(n, flags):
+    if math.copysign(1.0, n) < 0:
+        return "-"
+    return "+" if "+" in flags else " " if " " in flags else ""
+
+
+def _pad(prefix, digits, flags, width, zero=False):
+    text = prefix + digits
+    if "-" in flags:
+        return text.ljust(width)
+    if zero and "0" in flags:
+        return prefix + digits.rjust(max(0, width - len(prefix)), "0")
+    return text.rjust(width)
+
+
 def format_int(fmt, n):
-    if fmt[-1] in "uxXo":
-        n &= 0xffffffff
-    if fmt[-1] == "o" and "#" in fmt:
-        # Python uses 0o; C/OCaml instead adds one leading zero, only if
-        # precision has not already supplied it. Apply width afterwards.
-        match = re.fullmatch(r'%([-+ #0]*)([0-9]*)(?:\.([0-9]+))?o', fmt)
-        flags, width, precision = match.groups()
-        digits = format(n, "o")
-        digits = digits.rjust(int(precision or 0), "0")
-        if not digits.startswith("0"):
+    flags, width, precision, conversion = _format_spec(fmt, "diuxXo", "format_int")
+    signed = conversion in "di"
+    n = to_int32(n) if signed else n & 0xffffffff
+    prefix = _sign(n, flags) if signed else ""
+    digits = format(abs(n), {"d": "d", "i": "d", "u": "d", "x": "x", "X": "X", "o": "o"}[conversion])
+    if precision == 0 and n == 0:
+        digits = ""
+    digits = digits.rjust(precision or 0, "0")
+    if "#" in flags:
+        if conversion == "o" and not digits.startswith("0"):
             digits = "0" + digits
-        pad = "0" if "0" in flags and "-" not in flags and precision is None else " "
-        return digits.ljust(int(width or 0)) if "-" in flags else digits.rjust(int(width or 0), pad)
-    return fmt % n
+        elif conversion in "xX" and n != 0:
+            prefix = "0x" if conversion == "x" else "0X"
+    return _pad(prefix, digits, flags, width, zero=precision is None)
+
+
+def _hex_float(n, precision, alternate):
+    # float.hex supplies the exact binary64 significand (including subnormal
+    # leading 0) and exponent used by C printf on the supported hosts.
+    mantissa, exponent = abs(n).hex()[2:].split("p")
+    whole, fraction = mantissa.split(".")
+    if precision is None:
+        fraction = fraction.rstrip("0")
+    elif precision < len(fraction):
+        # Round at a hexadecimal digit boundary, nearest with ties to even.
+        significand = int(whole + fraction, 16)
+        divisor = 1 << (4 * (len(fraction) - precision))
+        rounded, remainder = divmod(significand, divisor)
+        if 2 * remainder > divisor or (2 * remainder == divisor and rounded & 1):
+            rounded += 1
+        digits = format(rounded, "x").rjust(precision + 1, "0")
+        whole = digits[:-precision] if precision else digits
+        fraction = digits[-precision:] if precision else ""
+    else:
+        fraction = fraction.ljust(precision, "0")
+    dot = "." if fraction or alternate else ""
+    return whole + dot + fraction + "p" + exponent
 
 
 def format_float(fmt, n):
+    flags, width, precision, conversion = _format_spec(fmt, "eEfFgGaA", "format_float")
     if not math.isfinite(n):
-        match = re.fullmatch(r'%([-+ #0]*)([0-9]*)(?:\.([0-9]+))?([eEfFgGaA])', fmt)
-        flags, width, _, conversion = match.groups()
         text = "nan" if math.isnan(n) else "inf"
         if conversion.isupper():
             text = text.upper()
-        # Native C printf preserves the sign bit even on NaN.
-        if math.copysign(1.0, n) < 0:
-            text = "-" + text
-        elif "+" in flags:
-            text = "+" + text
-        elif " " in flags:
-            text = " " + text
-        width = int(width or 0)
-        return text.ljust(width) if "-" in flags else text.rjust(width)
+        # C printf preserves NaN's sign, and ignores zero padding here.
+        return _pad(_sign(n, flags), text, flags, width)
+    if conversion in "aA":
+        text = _hex_float(n, precision, "#" in flags)
+        prefix = "0x"
+        if conversion == "A":
+            text, prefix = text.upper(), prefix.upper()
+        return _pad(_sign(n, flags) + prefix, text, flags, width, zero=True)
     return fmt % n
 
 

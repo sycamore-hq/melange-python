@@ -76,3 +76,11 @@ whitespace, and rejects trailing whitespace. In particular, native OCaml accepts
 `float_of_string "1 "`. Overflowing floats produce signed infinities.
 Single-conversion formatting uses C-style alternate octal prefixes and
 preserves nonfinite float case, signs, alignment, and space padding.
+
+Numeric parser input is ASCII only. Integer parsing discards leading zeroes
+before conversion, so Python's decimal digit limit does not reject an OCaml
+integer whose meaningful digits fit in 32 bits. Single-conversion formatting
+supports C99 `%a`/`%A` hexadecimal floats, including round-to-nearest ties-to-even
+at explicit precision, subnormals, signs, and padding. Integer precision controls
+digit padding and overrides the zero-width-padding flag. Malformed single
+conversion formats raise OCaml `Invalid_argument`.
