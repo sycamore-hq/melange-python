@@ -350,3 +350,49 @@ path. Normalizing the terminal constructor as a module incorrectly follows an
 unrelated same-name alias (`Dual.M` to `B`) before constructor address lookup.
 This shared frontend correction preserves ordinary paths and is checked with
 native OCaml separate compilation and the pinned upstream JavaScript suite.
+
+NAT-796 adds `melange.target` to the serialized PPX context in
+`jscomp/core/cmd_ppx_apply.ml` (documented in its `.mli`), including `melc
+--as-ppx`. `ppx/melange_ppx.cppo.ml` registers a pre-expansion raw target check
+and exact-qualified `py.raw` expression/structure handlers;
+`ppx/ast_extensions.ml` and `.mli` validate one literal string and preserve its
+payload location. New `ppx/target_context.ml` resolves compiler context and the
+standalone `--target` option, rejecting conflicts before expansion.
+
+`jscomp/core/lam_convert.cppo.ml` lowers distinct `#py_raw_expr` / `#py_raw_stmt`
+primitives into `Praw_python_code {code; statement}` in `lam_primitive.ml` and
+`.mli`, appended to preserve the existing JS Marshal constructor tags.
+`lam_analysis.ml` treats Python raw as effectful, `lam_print.ml` identifies
+its target, and `lam_compile_primitive.ml` defensively rejects it on JavaScript.
+`lam_compile_python.ml` rejects JS raw and gives an explicit pending-emission
+diagnostic for Python raw until NAT-797.
+New `jscomp/core/raw_target.ml` and integration in `js_implementation.cppo.ml`
+validate preprocessed declarations and imported primitive uses before
+optimization; Lambda conversion also rejects legacy JS raw before Flow parsing.
+Python text never enters Flow. Existing unqualified `raw` keeps its JS meaning.
+
+NAT-796 supports preprocessing and typing (`--mel-cmi-only`) of Python raw.
+NAT-797 owns Python raw printing, lexical string/delimiter checks, indentation
+and context containment from ADR 0004. Until that implementation lands, full
+Python emission fails closed on `Praw_python_code`; no verbatim output bypasses
+those checks. Newly authored `ppx/target_context.ml` and
+`jscomp/core/raw_target.ml` carry Nathan Sculli's copyright and the project's
+LGPL-2.1-or-later header, as required by ADR 0001.
+
+NAT-796 review corrections in `bin/melc.ml` and `cmd_ppx_apply.ml`/`.mli` preserve
+the incoming target when the compiler itself runs as a PPX. Explicit inner
+flags must agree; errors travel as located AST error extensions. The PPX uses
+composable before-expansion instrumentation for implementations and a signature
+lint check (ppxlib's instrumentation API is implementation-only), leaving the
+exclusive preprocessing hook free for combined drivers. Raw handlers also check
+the target before parsing newly introduced syntax. `ppx/ast_extensions.ml`
+normalizes decoded Python literals to an ordinary string delimiter while
+retaining their source location, preventing JS interpolation of `{j|...|j}` and
+`{js|...|js}` payloads. Combined-driver and nested-compiler regressions are in
+`tests/cram/ppx-py-raw.t`.
+
+NAT-796 chained-rewriter correction: `bin/melc.ml` reattaches the restored PPX
+context before serializing `melc --as-ppx` output for both AST kinds, including
+error ASTs. Downstream rewriters therefore retain `melange.target` and the other
+PPX context cookies. Cram covers two-compiler target conflicts on `.ml`/`.mli`
+and downstream generation of Python raw after an unflagged compiler rewriter.

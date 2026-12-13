@@ -116,7 +116,7 @@ let rec no_side_effects (lam : Lam.t) : bool =
       | Pjs_unsafe_downgrade _ | Pdebugger | Pvoid_run | Pfull_apply
       | Pjs_fn_method | Pimport
       (* TODO *)
-      | Praw_js_code _ | Pbytessetu | Pbytessets | Pbytes_set_16 _
+      | Praw_python_code _ | Praw_js_code _ | Pbytessetu | Pbytessets | Pbytes_set_16 _
       | Pbytes_set_32 _ | Pbytes_set_64 _
       (* Operations on boxed integers (Nativeint.t, Int32.t, Int64.t) *)
       | Parraysets

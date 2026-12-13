@@ -70,33 +70,40 @@ module External = struct
 end
 
 module Raw = struct
-  let rules =
+  let rules_for label =
     let stru_rule =
       let rule label =
         let extractor = Ast_pattern.__' in
         let handler ~ctxt:_ { loc; txt = payload } =
-          Ast_extensions.handle_raw_structure ~loc payload
+          Target_context.check ~loc label;
+          if label = "py.raw" then
+            Ast_helper.Str.eval ~loc (Ast_extensions.handle_python_raw ~statement:true ~loc payload)
+          else Ast_extensions.handle_raw_structure ~loc payload
         in
         let extender =
-          Extension.V3.declare label Structure_item extractor handler
+          Extension.V3.declare (if label = "py.raw" then "@py.raw" else label) Structure_item extractor handler
         in
         Context_free.Rule.extension extender
       in
-      rule "mel.raw"
+      rule label
     and rule =
       let rule label =
         let extractor = Ast_pattern.__' in
         let handler ~ctxt:_ { loc; txt = payload } =
-          Ast_extensions.handle_raw ~kind:Raw_exp ~loc payload
+          Target_context.check ~loc label;
+          if label = "py.raw" then Ast_extensions.handle_python_raw ~statement:false ~loc payload
+          else Ast_extensions.handle_raw ~kind:Raw_exp ~loc payload
         in
         let extender =
-          Extension.V3.declare label Expression extractor handler
+          Extension.V3.declare (if label = "py.raw" then "@py.raw" else label) Expression extractor handler
         in
         Context_free.Rule.extension extender
       in
-      rule "mel.raw"
+      rule label
     in
     [ stru_rule; rule ]
+
+  let rules = rules_for "mel.raw" @ rules_for "py.raw"
 end
 
 module Private = struct
@@ -1100,6 +1107,11 @@ let () =
   Driver.add_arg "-alert" (String Ocaml_common.Warnings.parse_alert_option)
     ~doc:"[unused|fragile|redundant|deprecated] Turn off alerting from the PPX";
   Driver.V2.register_transformation "melange"
+    ~instrument:(Driver.Instrument.make Target_context.structure ~position:Before)
+    (* Instrumentation is implementation-only in ppxlib. Signature lint hooks
+       also run before context-free expansion and compose with other drivers.
+       Raw handlers recheck syntax introduced after either preflight. *)
+    ~lint_intf:(fun _ sg -> ignore (Target_context.signature sg); [])
     ~rules:
       (Raw.rules
       @ [

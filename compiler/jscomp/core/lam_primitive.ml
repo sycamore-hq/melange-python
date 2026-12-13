@@ -209,6 +209,8 @@ type t =
   | Psome_not_nest
   | Pfield_computed (* Mostly used in object compilation *)
   | Psetfield_computed
+  (* Append target-specific nodes to preserve existing JS Marshal tags. *)
+  | Praw_python_code of { code : string; statement : bool }
 
 let eq_approx (lhs : t) (rhs : t) =
   match lhs with
@@ -408,6 +410,7 @@ let eq_approx (lhs : t) (rhs : t) =
   | Pvoid_run -> rhs = Pvoid_run
   | Pfull_apply -> rhs = Pfull_apply
   | Pjs_fn_method -> rhs = Pjs_fn_method
+  | Praw_python_code _ -> false
   | Praw_js_code _ -> false (* TOO lazy, here comparison is only approximation*)
   | Pfield_computed -> rhs = Pfield_computed
   | Psetfield_computed -> rhs = Psetfield_computed

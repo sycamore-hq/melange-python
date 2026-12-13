@@ -22,5 +22,8 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA. *)
 
+(** Serialize the resolved Js_config.emit_target as the melange.target cookie
+    for implementations and interfaces. In melc --as-ppx mode, restore the
+    caller context and compare it with an explicitly supplied [target]. *)
 val apply_rewriters :
-  ?restore:bool -> tool_name:string -> 'a Ml_binary.kind -> 'a -> 'a
+  ?restore:bool -> ?target:Js_config.emit_target -> tool_name:string -> 'a Ml_binary.kind -> 'a -> 'a

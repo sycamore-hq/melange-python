@@ -44,6 +44,8 @@ let translate loc (cxt : Lam_compile_context.t) (prim : Lam_primitive.t)
   | Pwrap_exn ->
       E.runtime_call ~module_name:Js_runtime_modules.caml_js_exceptions
         ~fn_name:"internalToOCamlException" args
+  | Praw_python_code _ ->
+      Location.raise_errorf ~loc "not supported for --target js: py.raw"
   | Praw_js_code { code; code_info } -> E.raw_js_code code_info code
   | Pjs_runtime_apply -> (
       match args with [ f; args ] -> E.flat_call f args | _ -> assert false)

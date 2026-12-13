@@ -139,6 +139,7 @@ let interface ~parser ppf fname =
   parser fname
   |> Cmd_ppx_apply.apply_rewriters ~restore:false ~tool_name:Js_config.tool_name
        Mli
+  |> Raw_target.signature
   |> Builtin_ast_mapper.rewrite_signature
   |> print_if_pipe ppf Clflags.dump_parsetree Printast.interface
   |> print_if_pipe ppf Clflags.dump_source Pprintast.signature
@@ -205,6 +206,7 @@ let after_parsing_impl ppf fname (ast : Parsetree.structure) =
       Typemod.type_implementation fname outputprefix modulename env ast
 #endif
     in
+    let typedtree = Raw_target.typed_structure typedtree in
     let typedtree =
       if !Js_config.emit_target = Python then (
         (* Reject before Lambda optimization can erase unused recursive modules. *)
@@ -262,6 +264,7 @@ let implementation ~parser ppf fname =
   parser fname
   |> Cmd_ppx_apply.apply_rewriters ~restore:false ~tool_name:Js_config.tool_name
        Ml
+  |> Raw_target.structure
   |> Builtin_ast_mapper.rewrite_structure
   |> print_if_pipe ppf Clflags.dump_parsetree Printast.implementation
   |> print_if_pipe ppf Clflags.dump_source Pprintast.structure
