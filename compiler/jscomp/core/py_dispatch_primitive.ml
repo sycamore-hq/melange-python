@@ -1,0 +1,98 @@
+(* Copyright (C) 2026 Nathan Sculli
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this program. If not, see
+ * <https://www.gnu.org/licenses/>. *)
+
+(* Fail closed: this table is deliberately independent of the JS dispatcher. *)
+open Import
+
+let runtime ~loc name args =
+  let fn = match name with
+  | "log" -> "print_endline"
+  | "caml_int_compare" -> "caml_format.compare"
+  | "caml_bool_compare" -> "caml_format.compare"
+  | "caml_float_compare" -> "caml_float.compare"
+  | "caml_classify_float" -> "caml_float.classify"
+  | "caml_abs_float" -> "caml_float.abs"
+  | "caml_float_of_int" -> "caml_float.of_int"
+  | "caml_int_of_float" -> "caml_float.to_int"
+  | "caml_bytes_of_string" -> "caml_bytes.of_string"
+  | "caml_string_of_bytes" -> "caml_bytes.to_string"
+  | "caml_create_bytes" -> "caml_bytes.create"
+  | "caml_fill_bytes" -> "caml_bytes.fill"
+  | "caml_blit_bytes" -> "caml_bytes.blit"
+  | "caml_blit_string" -> "caml_bytes.blit_string"
+  | "caml_string_compare" -> "caml_string.compare"
+  | "caml_string_equal" -> "caml_string.equal"
+  | "caml_string_notequal" -> "caml_string.notequal"
+  | "caml_string_lessthan" -> "caml_string.lessthan"
+  | "caml_string_lessequal" -> "caml_string.lessequal"
+  | "caml_string_greaterthan" -> "caml_string.greaterthan"
+  | "caml_string_greaterequal" -> "caml_string.greaterequal"
+  | "caml_string_get" -> "caml_string.get"
+  | "caml_bytes_compare" -> "caml_bytes.compare"
+  | "caml_bytes_equal" -> "caml_bytes.equal"
+  | "caml_bytes_notequal" -> "caml_bytes.notequal"
+  | "caml_bytes_lessthan" -> "caml_bytes.lessthan"
+  | "caml_bytes_lessequal" -> "caml_bytes.lessequal"
+  | "caml_bytes_greaterthan" -> "caml_bytes.greaterthan"
+  | "caml_bytes_greaterequal" -> "caml_bytes.greaterequal"
+  | "caml_bytes_get" -> "caml_bytes.get"
+  | "caml_bytes_set" -> "caml_bytes.set"
+  | "caml_format_int" -> "caml_format.format_int"
+  | "caml_format_float" -> "caml_format.format_float"
+  | "caml_int_of_string" -> "caml_format.int_of_string"
+  | "caml_float_of_string" -> "caml_format.float_of_string"
+  | "caml_fmod_float" -> "caml_float.fmod"
+  | "caml_copysign_float" -> "caml_float.copysign"
+  | "caml_power_float" -> "caml_float.power"
+  | "caml_sqrt_float" -> "caml_float.sqrt"
+  | "caml_ceil_float" -> "caml_float.ceil"
+  | "caml_floor_float" -> "caml_float.floor"
+  | "caml_exp_float" -> "caml_float.exp"
+  | "caml_log_float" -> "caml_float.log"
+  | "caml_log10_float" -> "caml_float.log10"
+  | "caml_sin_float" -> "caml_float.sin"
+  | "caml_cos_float" -> "caml_float.cos"
+  | "caml_tan_float" -> "caml_float.tan"
+  | "caml_asin_float" -> "caml_float.asin"
+  | "caml_acos_float" -> "caml_float.acos"
+  | "caml_atan_float" -> "caml_float.atan"
+  | "caml_atan2_float" -> "caml_float.atan2"
+  | "caml_add_float" -> "caml_float.add"
+  | "caml_sub_float" -> "caml_float.sub"
+  | "caml_mul_float" -> "caml_float.mul"
+  | "caml_div_float" -> "caml_float.div"
+  | "caml_expm1_float" -> "caml_float.expm1"
+  | "caml_log1p_float" -> "caml_float.log1p"
+  | "caml_hypot_float" -> "caml_float.hypot"
+  | _ -> Location.raise_errorf ~loc
+      "melange-python: unsupported Pccall primitive %s" name
+  in Py.Runtime (fn, args)
+
+
+let translate ~loc name args =
+  let op = match name with
+    | "caml_eq_float" | "caml_bool_equal" -> Some Py.Eq
+    | "caml_neq_float" | "caml_bool_notequal" -> Some Py.NotEq
+    | "caml_lt_float" | "caml_bool_lessthan" -> Some Py.Lt
+    | "caml_le_float" | "caml_bool_lessequal" -> Some Py.LtE
+    | "caml_gt_float" | "caml_bool_greaterthan" -> Some Py.Gt
+    | "caml_ge_float" | "caml_bool_greaterequal" -> Some Py.GtE
+    | _ -> None in
+  match op, args with
+  | Some op, [a; b] -> Py.Compare (op, a, b)
+  | Some _, _ -> Location.raise_errorf ~loc
+      "melange-python: invalid arity for Pccall primitive %s" name
+  | None, _ -> runtime ~loc name args

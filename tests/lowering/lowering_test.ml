@@ -831,3 +831,54 @@ let () =
     [Lam_primitive.Psequand, Lam.Constant.Const_js_false, "assert result is False\n";
      Psequor, Lam.Constant.Const_js_true, "assert result is True\n"];
   print_endline "Boolean pattern helpers preserve short circuit effects"
+
+let () =
+  let prim p args = Lam.prim ~primitive:p ~args ~loc:Location.none in
+  let fl s = Lam.const (Lam.Constant.Const_float s) in
+  check "negative zero literal" (C.const (Lam.Constant.Const_float "-0.") = Py.Num "-0.0");
+  check "float division uses IEEE helper" (match value
+    (prim Lam_primitive.Pdivfloat [fl "1."; fl "-0."]) with
+    | [], Py.Runtime ("caml_float.div", _) -> true | _ -> false);
+  List.iter (fun cmp -> check "negated IEEE predicate remains negated"
+    (match value (prim (Lam_primitive.Pfloatcomp cmp) [yes; yes]) with
+     | [], Py.Unary (Py.Not, Py.Compare _) -> true | _ -> false))
+    [Lam_compat.Float_comparison.CFnlt; CFnle; CFngt; CFnge];
+  List.iter (fun p ->
+    let expr = prim p [yes; seq (say "rhs") (Lam.const Lam.Constant.Const_js_true)] in
+    check "statement RHS stays inside short circuit branch"
+      (match value expr with [Py.If (_, a, b)], Py.Name _ ->
+        List.exists (function Py.Expr _ -> true | _ -> false) a <>
+        List.exists (function Py.Expr _ -> true | _ -> false) b | _ -> false))
+    [Lam_primitive.Psequand; Psequor];
+  check "raw UTF8 and surrogate bytes escape" (Py_dump.quote "\195\169\255\237\160\128" =
+      "\"\\xe9\\udcff\\udced\\udca0\\udc80\"");
+  List.iter (fun name -> check "runtime aliases reserved" (Py_ident.is_reserved name))
+    ["caml_float"; "caml_string"; "caml_bytes"; "caml_format"];
+  print_endline "Float, byte strings and short circuit lowering passed"
+
+let () =
+  (* Unsafe native indexing is undefined out of bounds. The Python target
+     deliberately checks it, so exercise generated code here, not a native
+     differential golden that could read or corrupt arbitrary OCaml memory. *)
+  let prim p args = Lam.prim ~primitive:p ~args ~loc:Location.none in
+  List.iter (fun index ->
+    let idx = Lam.const (Lam.Constant.Const_int {i = Int32.of_int index; comment = None}) in
+    List.iter (fun p ->
+      let args = match p with
+        | Lam_primitive.Pstringrefu -> [str "az"; idx]
+        | Pbytesrefu -> [prim Pbytes_of_string [str "az"]; idx]
+        | _ -> [prim Pbytes_of_string [str "az"]; idx;
+                Lam.const (Lam.Constant.Const_char '!')] in
+      let pre, expr = value (prim p args) in
+      run_python [Py.Function {name = "probe"; params = []; body = pre @ [Py.Return expr]}]
+        "from melange_runtime.caml_exceptions import CamlError\ntry:\n    probe()\nexcept CamlError as e:\n    assert e.value['MEL_EXN_ID'] == 'Invalid_argument'\n    assert e.value['_1'] == 'index out of bounds'\nelse:\n    raise AssertionError('unchecked primitive accepted invalid index')\n" "")
+      [Lam_primitive.Pstringrefu; Pbytesrefu; Pbytessetu]) [-1; 2];
+  List.iter (fun (lit, assertion) ->
+    run_python [Py.Assign ("result", C.const (Lam.Constant.Const_float lit))]
+      ("import math\n" ^ assertion ^ "\n") "")
+    ["0x1_0p1024", "assert result == math.inf";
+     "-0x1_0p1024", "assert result == -math.inf";
+     "1e309", "assert result == math.inf";
+     "-0.0", "assert math.copysign(1., result) == -1.";
+     "0x1p-1074", "assert result == float.fromhex('0x1p-1074')"];
+  print_endline "Unsafe byte bounds and float literal review regressions passed"
