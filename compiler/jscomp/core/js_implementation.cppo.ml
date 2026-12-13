@@ -297,6 +297,13 @@ let after_parsing_impl ppf fname (ast : Parsetree.structure) =
           in
           if !Js_config.emit_target = Python then
             required_globals := Compiler_ident.Set.elements program.required_globals;
+          if !Js_config.emit_target = Python then
+            (match Sys.getenv_opt "MELANGE_INTERNAL_RUNTIME_PRIMS" with
+            | Some path ->
+                Py_runtime_inventory.write path program.code;
+                (* Inventory is deliberately before simplification and codegen. *)
+                exit 0
+            | None -> ());
           Lambda_simplif.simplify_lambda program.code
           |> print_if_pipe ppf Clflags.dump_rawlambda Printlambda.lambda
         in

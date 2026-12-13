@@ -80,3 +80,19 @@ their Python CMIs with --mel-cmi-only --cmi-file. Domain identity and re-entrant
 DLS initialization are compared with native OCaml 5.3. The primitive handoff is
 checked against OCaml-parsed declarations using scripts/stdlib_primitives.ml;
 commented-out externals and string contents never contribute dependencies.
+
+The generated [runtime census](../docs/runtime-prims.md) supersedes the source
+handoff for implementation status. Generate with
+`opam exec -- python3 scripts/runtime_prims.py`; add `--check` for CI.
+It builds its own compiler and isolated Python interfaces and needs no existing
+`_build`. `--build-dir DIR` selects a fresh Dune build directory and
+`--output FILE` selects a report destination. All 45 implementations are
+translated to Lambda before Python emission is attempted. The internal
+`MELANGE_INTERNAL_RUNTIME_PRIMS` compiler hook writes deterministic TSV and
+stops before simplification/codegen, only for the Python target. Status and
+targets come from probing the real Lambda converter and Python lowerer, including
+special dispatch and inline cases; no duplicate support list is maintained.
+The census retains both raw Lambda names and runtime Pccall dispatch names
+introduced by Lam_convert (including specialized comparisons and exception
+slot equality). Summary counts deduplicate names across arities; mixed support
+outcomes count as missing while keeping each outcome and its callers visible.
