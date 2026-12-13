@@ -104,6 +104,11 @@ let unsupported lam = unsupported_at (find_loc lam) (construct_name lam)
 let unsupported_prim ~loc primitive =
   unsupported_at loc (primitive_name primitive)
 
+let predefined_exception name =
+  List.mem name ~set:["Not_found"; "Failure"; "Invalid_argument";
+    "Division_by_zero"; "End_of_file"; "Match_failure"; "Assert_failure";
+    "Stack_overflow"; "Sys_error"; "Out_of_memory"; "Sys_blocked_io"; "Undefined_recursive_module"]
+
 let py_ident = Py_ident.local
 
 (* Only expressions known to have no effects may be discarded or put in an
@@ -181,21 +186,32 @@ let block ~loc tag info values =
   | Lam.Tag_info.Blk_record_inlined {fields; attributes; _} ->
       check_attributes ~loc attributes;
       variant_block ~loc tag (Array.to_list fields) values
+  | Lam.Tag_info.Blk_extension _ ->
+      let fields = List.init ~len:(List.length values) ~f:(fun i ->
+        if i = 0 then "MEL_EXN_ID" else "_" ^ string_of_int i) in
+      Py.Runtime ("caml_block.make", [Py.Int 0;
+        Py.Tuple (List.map fields ~f:(fun s -> Py.Str s)); Py.Tuple values])
+  | Lam.Tag_info.Blk_record_ext {fields; _} ->
+      if Array.exists fields ~f:(fun name -> name = "MEL_EXN_ID") then
+        unsupported_at loc "inline extension field collides with MEL_EXN_ID";
+      let fields = "MEL_EXN_ID" :: Array.to_list fields in
+      if List.length fields <> List.length values then
+        unsupported_at loc "Blk_record_ext field count mismatch";
+      Py.Runtime ("caml_block.make", [Py.Int 0;
+        Py.Tuple (List.map fields ~f:(fun s -> Py.Str s)); Py.Tuple values])
   | Lam.Tag_info.Blk_poly_var ->
       (match values with
        | [name; value] -> Py.Runtime ("caml_polyvar.poly_block", [name; value])
        | _ -> unsupported_at loc "Blk_poly_var field count mismatch")
   | other ->
       let name, issue = match other with
-        | Blk_extension _ -> "Blk_extension", "NAT-774"
-        | Blk_record_ext _ -> "Blk_record_ext", "NAT-774"
         | Blk_array -> "Blk_array", "NAT-777"
         | Blk_module _ -> "Blk_module", "M3"
         | Blk_module_export -> "Blk_module_export", "M3"
         | Blk_class -> "Blk_class", "M3"
         | Blk_na _ -> "Blk_na", "M3"
         | Blk_tuple | Blk_record _ | Blk_constructor _
-        | Blk_record_inlined _ | Blk_poly_var -> assert false in
+        | Blk_record_inlined _ | Blk_poly_var | Blk_extension _ | Blk_record_ext _ -> assert false in
       unsupported_at loc (name ^ " (reserved for " ^ issue ^ ")")
 
 let rec const = function
@@ -275,6 +291,15 @@ let rec lower ctx k lam =
       let cases = List.map cases ~f:(fun (name, action) ->
         (Py.Compare (Py.Eq, Py.Name temp, Py.Str name), action)) in
       pre @ [Py.Assign (temp, expr)] @ lower_cases ctx k cases fallback
+  | Lam.Ltrywith (body, id, handler) ->
+      let caught = fresh_temp ctx in
+      let name = binding_name ctx id in
+      declare ctx name;
+      [Py.Try { body = lower ctx k body;
+        handlers = [{Py.type_ = Some (Py.Name "Exception"); name = Some caught;
+          body = Py.Assign (name, Py.Runtime
+            ("caml_exceptions.internal_to_ocaml_exception", [Py.Name caught]))
+            :: lower ctx k handler}]; orelse = None; finalbody = None }]
   | Lam.Lifused (_, body) -> lower ctx k body
   | _ ->
       let stmts, expr = lower_expr ctx lam in
@@ -394,11 +419,11 @@ and lower_expr ctx lam =
       (lower ctx (Assign name) rhs, Py.Unit)
   | Lam.Lifused (_, body) -> lower_expr ctx body
   | Lam.Lprim { primitive; args; loc } -> lower_prim ctx ~loc primitive args
-  | Lam.Lswitch _ | Lam.Lstringswitch _ ->
+  | Lam.Lswitch _ | Lam.Lstringswitch _ | Lam.Ltrywith _ ->
       let tmp = fresh_temp ctx in
       (lower ctx (Assign tmp) lam, Py.Name tmp)
   | Lam.Lstaticraise _ | Lam.Lstaticcatch _
-  | Lam.Ltrywith _ | Lam.Lsend _ -> unsupported lam
+  | Lam.Lsend _ -> unsupported lam
 
 and lower_function ctx name (fn : Lam.lfunction) =
   if fn.arity <> List.length fn.params then
@@ -455,6 +480,15 @@ and lower_args ctx args =
 
 and lower_prim ctx ~loc primitive args =
   match primitive with
+  | Lam_primitive.Pcreate_extension name ->
+      ([], Py.Runtime ("caml_exceptions.create", [Py.Str name]))
+  | Lam_primitive.Pwrap_exn ->
+      let pre, values = lower_args ctx args in
+      (pre, Py.Runtime ("caml_exceptions.internal_to_ocaml_exception", values))
+  | Lam_primitive.Praise ->
+      let pre, values = lower_args ctx args in
+      (pre @ [Py.Raise {exc = Some (Py.Runtime ("caml_exceptions.CamlError", values));
+                         cause = None}], Py.Unit)
   | Lam_primitive.Pfull_apply ->
       (match args with
       | fn :: args ->
@@ -466,6 +500,11 @@ and lower_prim ctx ~loc primitive args =
   | Lam_primitive.Pmakeblock (tag, info, _) ->
       let pre, values = lower_args ctx args in
       (pre, block ~loc tag info values)
+  | Lam_primitive.Pfield (_, Fld_module {name})
+      when predefined_exception name &&
+        (match args with [Lam.Lglobal_module m] ->
+          Ident.name m.id = "Stdlib" | _ -> false) ->
+      ([], Py.Runtime ("caml_exceptions.builtin_id", [Py.Str name]))
   | Lam_primitive.Pfield (i, info) ->
       (match args with
       | [arg] ->
@@ -475,16 +514,16 @@ and lower_prim ctx ~loc primitive args =
             | Fld_variant -> Py.Subscript (obj, Py.Str ("_" ^ string_of_int i))
             | Fld_poly_var_tag -> Py.Subscript (obj, Py.Str "NAME")
             | Fld_poly_var_content -> Py.Subscript (obj, Py.Str "VAL")
-            | Fld_record_inline {name} | Fld_record {name; _} -> Py.Subscript (obj, Py.Str name)
+            | Fld_record_extension {name} | Fld_record_inline {name} | Fld_record {name; _} -> Py.Subscript (obj, Py.Str name)
+            | Fld_extension -> Py.Subscript (obj, Py.Str (if i = 0 then "MEL_EXN_ID" else "_" ^ string_of_int i))
             | Fld_na _ -> Py.Runtime ("caml_block.field", [obj; Py.Int i])
             | _ -> unsupported_prim ~loc primitive in
           (pre, expr)
       | _ -> unsupported_prim ~loc primitive)
   | Lam_primitive.Psetfield (i, info) ->
       let key = match info with
-        | Lam_compat.Set_field_dbg_info.Fld_record_set name | Fld_record_inline_set name -> Some name
-        | Fld_set_na -> None
-        | _ -> unsupported_prim ~loc primitive in
+        | Lam_compat.Set_field_dbg_info.Fld_record_set name | Fld_record_inline_set name | Fld_record_extension_set name -> Some name
+        | Fld_set_na -> None in
       (match args with
       | [_; _] ->
           let pre, values = lower_args ctx args in
@@ -494,7 +533,7 @@ and lower_prim ctx ~loc primitive args =
                  subscription assignment, whose RHS executes first. *)
               let key = match key with Some name -> Py.Str name | None -> Py.Int i in
               let fn = match info with
-                | Fld_record_set _ | Fld_record_inline_set _ -> "caml_block.set_named"
+                | Fld_record_set _ | Fld_record_inline_set _ | Fld_record_extension_set _ -> "caml_block.set_named"
                 | _ -> "caml_block.set_field" in
               (pre @ [Py.Expr (Py.Runtime (fn, [obj; key; value]))], Py.Unit)
           | _ -> assert false)
@@ -591,6 +630,11 @@ and lower_prim ctx ~loc primitive args =
   | Lam_primitive.Pjs_call { ffi; _ } when Py_js_ffi_shim.is_console_log ffi ->
       let stmts, exprs = lower_args ctx args in
       (stmts, Py.Runtime ("print_endline", exprs))
+  | Lam_primitive.Pccall { prim_name = "caml_string_equal" } ->
+      let pre, values = lower_args ctx args in
+      (match values with
+      | [a; b] -> (pre, Py.Compare (Py.Eq, a, b))
+      | _ -> unsupported_prim ~loc primitive)
   | Lam_primitive.Pccall { prim_name = "log" } ->
       let stmts, exprs = lower_args ctx args in
       (stmts, Py.Runtime ("print_endline", exprs))

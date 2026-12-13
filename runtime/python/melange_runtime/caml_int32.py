@@ -4,13 +4,11 @@
 
 import math
 
+from .caml_exceptions import CamlError, Division_by_zero
+
 MIN_INT = -(1 << 31)
 MAX_INT = (1 << 31) - 1
 _MASK = (1 << 32) - 1
-
-
-class CamlDivisionByZero(ZeroDivisionError):
-    """Temporary placeholder for OCaml Division_by_zero until NAT-777."""
 
 
 def is_int(x: object) -> bool:
@@ -46,7 +44,7 @@ def mul(a: int, b: int) -> int:
 def _quotient(a: int, b: int) -> int:
     # The caller normalizes operands; keep the quotient unwrapped for mod_.
     if b == 0:
-        raise CamlDivisionByZero("integer division by zero")
+        raise CamlError(Division_by_zero)
     magnitude = abs(a) // abs(b)
     return -magnitude if (a < 0) != (b < 0) else magnitude
 

@@ -20,7 +20,7 @@ these golden cases:
   positive quotient for this literal.
 
 `int_divzero` and `int_modzero` exercise unused operations: the default checked
-mode must raise `CamlDivisionByZero` before reaching the following print.
+mode must raise `CamlError(Division_by_zero)` before reaching the following print.
 `expected.stderr.contains` checks the exception text while allowing traceback
 paths and line numbers to vary.
 
