@@ -9,6 +9,7 @@ endif
 
 # Project tests, outside the vendored compiler sources.
 test:
+	$(PYTHON) scripts/check-stdlib-status.py
 	dune build @runtest
 	$(PYTHON) -m pytest -q runtime/python/tests scripts/tests
 
