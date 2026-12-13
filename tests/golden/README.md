@@ -59,3 +59,11 @@ with OCaml 5.3.0 output; its integer checks are independent of native word width
 
 Uncaught OCaml exceptions use exact stderr files and exit status 2. Exact comparison
 rejects any Python traceback, including for `uncaught_failure` and division by zero.
+
+The multi-feature reference programs are `calc_rpn`, `bank_records`,
+`bit_tricks`, `string_builder`, `fizzbuzz`, and `collatz`. Each reference stdout
+was checked byte-for-byte against native OCaml 5.3.0 and generated Python.
+`bit_tricks` uses non-negative inputs up to 65535 and a 16-bit reversal;
+`collatz` explores starts 1 through 100 (largest peak 9232). These cases need
+no native integer-width exclusions. `string_builder` uses local declarations
+of supported byte primitives, as in `strings`, until M5 supplies the modules.
