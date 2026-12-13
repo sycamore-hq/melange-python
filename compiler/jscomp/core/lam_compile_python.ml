@@ -231,7 +231,13 @@ let rec const = function
        | None -> ());
       Py.Int (Int32.to_int i)
   | Lam.Constant.Const_char c -> Py.Int (Char.code c)
-  | Lam.Constant.Const_float lit -> Py.Num lit
+  | Lam.Constant.Const_float lit ->
+      let f = float_of_string lit in
+      if Float.is_finite f then
+        let text = Printf.sprintf "%.17g" f in
+        Py.Num (if String.contains text '.' || String.contains text 'e'
+                then text else text ^ ".0")
+      else Py.Runtime ("caml_float.of_string", [Py.Str lit])
   | Lam.Constant.Const_int64 i -> Py.Num (Int64.to_string i)
   | Lam.Constant.Const_js_true -> Py.Bool true
   | Lam.Constant.Const_js_false -> Py.Bool false
@@ -553,6 +559,51 @@ and lower_prim ctx ~loc primitive args =
        | [arg] -> let pre, expr = lower_expr ctx arg in
            (pre, Py.Unary (Py.Not, expr))
        | _ -> unsupported_prim ~loc primitive)
+  | Lam_primitive.Pnegfloat | Pfloatofint | Pintoffloat ->
+      (match args with
+       | [arg] -> let pre, value = lower_expr ctx arg in
+           (pre, match primitive with
+            | Pnegfloat -> Py.Unary (Py.Neg, value)
+            | Pfloatofint -> Py.Runtime ("caml_float.of_int", [value])
+            | _ -> Py.Runtime ("caml_float.to_int", [value]))
+       | _ -> unsupported_prim ~loc primitive)
+  | Lam_primitive.Paddfloat | Psubfloat | Pmulfloat | Pdivfloat ->
+      let pre, values = lower_args ctx args in
+      (match values with
+       | [a; b] -> (pre, match primitive with
+          | Paddfloat -> Py.Binary (Py.Add, a, b)
+          | Psubfloat -> Py.Binary (Py.Sub, a, b)
+          | Pmulfloat -> Py.Binary (Py.Mul, a, b)
+          | _ -> Py.Runtime ("caml_float.div", values))
+       | _ -> unsupported_prim ~loc primitive)
+  | Lam_primitive.Pfloatcomp cmp ->
+      let pre, values = lower_args ctx args in
+      (match values with
+       | [a; b] ->
+           let op, negate = match cmp with
+             | Lam_compat.Float_comparison.CFeq -> Py.Eq, false
+             | CFneq -> Py.NotEq, false
+             | CFlt -> Py.Lt, false | CFle -> Py.LtE, false
+             | CFgt -> Py.Gt, false | CFge -> Py.GtE, false
+             | CFnlt -> Py.Lt, true | CFnle -> Py.LtE, true
+             | CFngt -> Py.Gt, true | CFnge -> Py.GtE, true in
+           let expr = Py.Compare (op, a, b) in
+           (pre, if negate then Py.Unary (Py.Not, expr) else expr)
+       | _ -> unsupported_prim ~loc primitive)
+  | Lam_primitive.Pstringlength | Pstringrefs | Pstringrefu | Pstringadd
+  | Pbyteslength | Pbytesrefs | Pbytesrefu | Pbytessets | Pbytessetu
+  | Pbytes_of_string | Pbytes_to_string ->
+      let fn = match primitive with
+        | Pstringlength -> "caml_string.length"
+        | Pstringrefs -> "caml_string.get" | Pstringrefu -> "caml_string.get_unchecked"
+        | Pstringadd -> "caml_string.add"
+        | Pbyteslength -> "caml_bytes.length"
+        | Pbytesrefs -> "caml_bytes.get" | Pbytesrefu -> "caml_bytes.get_unchecked"
+        | Pbytessets -> "caml_bytes.set" | Pbytessetu -> "caml_bytes.set_unchecked"
+        | Pbytes_of_string -> "caml_bytes.of_string"
+        | _ -> "caml_bytes.to_string" in
+      let pre, values = lower_args ctx args in
+      (pre, Py.Runtime (fn, values))
   | Lam_primitive.Psome | Pval_from_option | Pis_not_none ->
       (match args with
        | [_] ->
@@ -718,17 +769,14 @@ and lower_prim ctx ~loc primitive args =
       match args with
       | [ arg ] -> lower_expr ctx arg
       | _ -> unsupported_prim ~loc primitive)
+  | Lam_primitive.Pjs_call { ffi; _ } when Py_js_ffi_shim.is_float_nan ffi ->
+      ([], Py.Runtime ("caml_float.of_string", [Py.Str "nan"]))
   | Lam_primitive.Pjs_call { ffi; _ } when Py_js_ffi_shim.is_console_log ffi ->
       let stmts, exprs = lower_args ctx args in
       (stmts, Py.Runtime ("print_endline", exprs))
-  | Lam_primitive.Pccall { prim_name = "caml_string_equal" } ->
+  | Lam_primitive.Pccall { prim_name } ->
       let pre, values = lower_args ctx args in
-      (match values with
-      | [a; b] -> (pre, Py.Compare (Py.Eq, a, b))
-      | _ -> unsupported_prim ~loc primitive)
-  | Lam_primitive.Pccall { prim_name = "log" } ->
-      let stmts, exprs = lower_args ctx args in
-      (stmts, Py.Runtime ("print_endline", exprs))
+      (pre, Py_dispatch_primitive.translate ~loc prim_name values)
   | _ -> unsupported_prim ~loc primitive
 
 let lower_group ctx = function

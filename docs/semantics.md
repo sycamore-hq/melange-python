@@ -44,3 +44,19 @@ for division and float NaN for remainder, matching upstream JavaScript coercion
 and remainder. The default checked helpers raise `CamlError` carrying
 `caml_exceptions.Division_by_zero`. See
 [`INT_WIDTH_DIFFS.md`](../tests/golden/INT_WIDTH_DIFFS.md) for regression cases.
+
+## Floats and byte strings
+
+Float division returns IEEE-754 signed infinities or NaN for zero divisors.
+Float comparisons use IEEE predicates, whereas total float comparison orders
+NaN before all other floats and compares two NaNs as equal. Float-to-int
+conversion truncates toward zero and wraps to signed 32 bits. Nonfinite
+float-to-int inputs produce zero, matching Melange's ToInt32 convention;
+native OCaml leaves out-of-range conversions unspecified.
+
+Strings use canonical UTF-8 with `surrogateescape`. Length, indexing,
+concatenation, and comparison operate on encoded bytes. Checked string and
+byte indexing reject negative offsets and raise `Invalid_argument("index out
+of bounds")`. String/byte conversions copy; byte mutations never alter the
+original string. Numeric formatting currently supports a single C-style
+numeric conversion; complete Printf formatting belongs to the library milestone.

@@ -25,3 +25,10 @@ let is_console_log = function
   | Ffi.Js_send { name = "log"; scopes; _ } ->
       List.exists scopes ~f:(fun scope -> scope = "console")
   | _ -> false
+
+(* The pinned Stdlib exports NaN through Number.NaN. Recognize only this
+   scalar constant, until M5 supplies the Python Stdlib. *)
+let is_float_nan = function
+  | Ffi.Js_var { name = "NaN"; external_module_name = None;
+                 scopes = ["Number"] } -> true
+  | _ -> false

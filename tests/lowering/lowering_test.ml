@@ -831,3 +831,27 @@ let () =
     [Lam_primitive.Psequand, Lam.Constant.Const_js_false, "assert result is False\n";
      Psequor, Lam.Constant.Const_js_true, "assert result is True\n"];
   print_endline "Boolean pattern helpers preserve short circuit effects"
+
+let () =
+  let prim p args = Lam.prim ~primitive:p ~args ~loc:Location.none in
+  let fl s = Lam.const (Lam.Constant.Const_float s) in
+  check "negative zero literal" (C.const (Lam.Constant.Const_float "-0.") = Py.Num "-0.0");
+  check "float division uses IEEE helper" (match value
+    (prim Lam_primitive.Pdivfloat [fl "1."; fl "-0."]) with
+    | [], Py.Runtime ("caml_float.div", _) -> true | _ -> false);
+  List.iter (fun cmp -> check "negated IEEE predicate remains negated"
+    (match value (prim (Lam_primitive.Pfloatcomp cmp) [yes; yes]) with
+     | [], Py.Unary (Py.Not, Py.Compare _) -> true | _ -> false))
+    [Lam_compat.Float_comparison.CFnlt; CFnle; CFngt; CFnge];
+  List.iter (fun p ->
+    let expr = prim p [yes; seq (say "rhs") (Lam.const Lam.Constant.Const_js_true)] in
+    check "statement RHS stays inside short circuit branch"
+      (match value expr with [Py.If (_, a, b)], Py.Name _ ->
+        List.exists (function Py.Expr _ -> true | _ -> false) a <>
+        List.exists (function Py.Expr _ -> true | _ -> false) b | _ -> false))
+    [Lam_primitive.Psequand; Psequor];
+  check "raw UTF8 and surrogate bytes escape" (Py_dump.quote "\195\169\255\237\160\128" =
+      "\"\\xe9\\udcff\\udced\\udca0\\udc80\"");
+  List.iter (fun name -> check "runtime aliases reserved" (Py_ident.is_reserved name))
+    ["caml_float"; "caml_string"; "caml_bytes"; "caml_format"];
+  print_endline "Float, byte strings and short circuit lowering passed"
