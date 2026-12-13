@@ -108,7 +108,7 @@ let _d s lam =
 
 (* Actually simplify_lets is kind of global optimization since it requires you
    to know whether it's used or not *)
-let compile ?metadata_name ?(signature = []) ?(required_globals = []) ~package_info (output_prefix: string) (lam: Lambda.lambda) =
+let compile ?metadata_name ?(typing_env = Env.empty) ?(signature = []) ?(required_globals = []) ~package_info (output_prefix: string) (lam: Lambda.lambda) =
   let _j =
     Js_pass_debug.dump
       ~output_dir:(Filename.dirname output_prefix)
@@ -237,7 +237,7 @@ let compile ?metadata_name ?(signature = []) ?(required_globals = []) ~package_i
         (Lam_module_ident.Hash_set.to_list may_required_modules @
          List.map required_globals ~f:(fun id -> Lam_module_ident.of_ml ~dynamic_import:false id)))
       (Lam_coercion.export_map coerced_input) in
-    let contents = Lam_compile_python.render ~signature ~exports:meta.exports ~dependencies:may_required_modules ~required_globals groups in
+    let contents = Lam_compile_python.render ~typing_env ~signature ~exports:meta.exports ~dependencies:may_required_modules ~required_globals groups in
     (* Stage the digest-bound metadata and canonical Python bytes together.
        Renamed outputs do not publish metadata for their source unit. *)
     let unit_name = match metadata_name with

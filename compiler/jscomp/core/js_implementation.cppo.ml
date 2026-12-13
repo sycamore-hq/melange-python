@@ -248,6 +248,7 @@ let after_parsing_impl ppf fname (ast : Parsetree.structure) =
         in
         Lam_compile_main.compile
           ?metadata_name:(if !Js_config.emit_target = Python then Some (module_name fname) else None)
+          ~typing_env:typedtree.str_final_env
           ~signature:implementation.signature
           ~required_globals:!required_globals ~package_info emission_prefix lambda
       in

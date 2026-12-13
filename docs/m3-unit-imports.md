@@ -152,11 +152,19 @@ and retain Python's canonical module identity. Unknown names raise
 
 Materialized nested modules use a `SimpleNamespace` subclass with the same lazy
 alias behavior. Final-signature completion recovers their erased aliases and
-updates export-name allocation when aliases introduce collisions. Alias resolvers
-capture the module objects in their lexical scopes, including enclosing local
-submodules. Existing compilation-unit objects retain their defining name map and
-identity through constrained signatures. Hidden aliases stay outside public
-exports; empty units still publish empty export metadata.
+updates export-name allocation when aliases introduce collisions. Named module
+types are expanded in the final typing environment, extended with each nested
+signature. Alias resolvers capture their lexical module objects. A restricted
+signature builds a fresh view and leaves the shared source module untouched.
+Already published objects with matching signatures retain their identity without
+forcing lazy aliases. Hidden aliases stay outside public exports; empty units
+still publish empty export metadata.
+
+Constructor address lookup normalizes only the enclosing module path, keeping
+an exception separate from a same-spelling module alias. Public runtime lookup
+maps prefer the constructor when an erased alias shares its spelling; the alias
+still has its own allocated Python attribute. This also covers nested modules
+and signatures where the alias precedes the exception.
 
 `tests/packages/open_include` compares stdout byte-for-byte with native OCaml
 5.3.0 and checks direct Python calls, star imports, alias-only files, transitive

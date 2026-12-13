@@ -29,7 +29,7 @@ open Import
 (** Compile and register the hook of function to compile  a lambda to JS IR *)
 
 val compile :
-  ?metadata_name:string -> ?signature:Types.signature ->
+  ?metadata_name:string -> ?typing_env:Env.t -> ?signature:Types.signature ->
   ?required_globals:Ident.t list -> package_info:Js_packages_info.t -> string -> Lambda.lambda -> J.deps_program
 (** For toplevel, [filename] is [""] which is the same as
     {!Env.get_unit_name ()} *)

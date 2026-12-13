@@ -34,3 +34,6 @@ jscomp/core/js_cmj_format.mli
 jscomp/core/lam_stats_export.ml
 # lam_compile_main.cppo.ml/.mli and js_implementation.cppo.ml (listed above)
 # write Python metadata and carry the compilation unit name independently of -o.
+
+# NAT-788: preserve the constructor namespace while normalizing exception paths.
+vendor/melange-compiler-libs/lambda/lambda.ml

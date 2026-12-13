@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 """Module-object access through the defining module's export-name allocation."""
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 
 
 def make(export_names, fields, values):
@@ -64,24 +64,37 @@ def _install(namespace, aliases, pending):
             pending.append((namespace, name))
 
 
+def _same_signature(module, spec):
+    names, exports, _, _, children = spec(module)
+    namespace = vars(module)
+    return (namespace.get('__melange_export_names') == names
+            and namespace.get('__all__') == exports
+            and all(name in namespace and _same_signature(namespace[name], child)
+                    for name, child in children.items()))
+
+
 def _complete(module, spec, pending):
-    # Imported units already publish their defining signature. Preserve their
-    # canonical identity and export allocation through restricted signatures.
-    if not isinstance(module, _Module):
-        return
-    names, exports, runtime_fields, aliases, children = spec(module)
-    # Snapshot before renaming: erased aliases can change collision allocation.
+    # The temporary prelude implements a supported subset of the real Stdlib
+    # signature. Keep that deliberate lookup boundary until M5 replaces it.
+    if isinstance(module, ModuleType) and module.__name__ == 'melange_runtime.shim.Stdlib':
+        return module
+    # An already published exact-signature module needs no completion. This
+    # preserves canonical identity through pass-through module expressions.
+    if _same_signature(module, spec):
+        return module
+    # A constrained signature is a view, never permission to modify the source
+    # module. Bind resolver closures to the new view before completing children.
+    view = _Module()
+    names, exports, runtime_fields, aliases, children = spec(view)
     old_names = module.__melange_export_names
-    values = {name: getattr(module, old_names[raw])
-              for name, raw in runtime_fields.items()}
-    for old in old_names.values():
-        module.__dict__.pop(old, None)
-    module.__dict__.update(values)
-    module.__melange_export_names = names
-    module.__all__ = exports
-    _install(module.__dict__, aliases, pending)
+    view.__dict__.update({name: getattr(module, old_names[raw])
+                          for name, raw in runtime_fields.items()})
+    view.__melange_export_names = names
+    view.__all__ = exports
+    _install(view.__dict__, aliases, pending)
     for name, child in children.items():
-        _complete(getattr(module, name), child, pending)
+        setattr(view, name, _complete(getattr(view, name), child, pending))
+    return view
 
 
 def complete_unit(namespace, aliases, children):
@@ -89,7 +102,7 @@ def complete_unit(namespace, aliases, children):
     namespace['__getattr__'] = lambda name: _resolve(namespace, name)
     _install(namespace, aliases, pending)
     for name, child in children.items():
-        _complete(namespace[name], child, pending)
+        namespace[name] = _complete(namespace[name], child, pending)
     for target, name in pending:
         if name not in target:
             _resolve(target, name)

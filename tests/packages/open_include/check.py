@@ -268,3 +268,81 @@ case('nested_sanitized_alias_collision', {
 assert Nested.Sub.M_prime is B
 assert Nested.Sub.M_prime_.x == 99
 """, flags=('-no-alias-deps',))
+
+case('shared_constrained_view', {
+    'b': 'let x = 42\n',
+    'origin': 'module Sub = struct module M = B let x = 1 let y = 2 end\n',
+    'thin': 'module S : sig module M = B val x : int end = Origin.Sub\n',
+    'a': 'let () = print_int Thin.S.x; print_newline (); print_int Thin.S.M.x; print_newline (); print_int Origin.Sub.y\n',
+}, """import Origin
+original = Origin.Sub
+assert original.y == 2
+import Thin
+assert Origin.Sub is original and original.y == 2
+assert Thin.S is not original
+assert Thin.S.x == 1 and Thin.S.M.x == 42
+assert not hasattr(Thin.S, 'y')
+assert Thin.S.__all__ == ['M', 'x']
+""")
+
+for flags in ((), ('-no-alias-deps',)):
+    case('named_signature' + ('_lazy' if flags else ''), {
+        'b': 'let x = 42\n',
+        'named': 'module type S = sig module M = B val n : int end\nmodule Sub : S = struct module M = B let n = 2 end\n',
+        'named_view': 'module Sub : Named.S = Named.Sub\n',
+        'a': 'let () = print_int Named.Sub.M.x; print_newline (); print_int Named_view.Sub.M.x\n',
+    }, """import Named, Named_view, B
+assert Named.Sub.M is B and Named.Sub.M.x == 42
+assert Named_view.Sub.M is B and Named_view.Sub.n == 2
+assert Named_view.Sub is Named.Sub
+""", flags=flags)
+
+case('separate_exception_module_namespace', {
+    'b': 'let x = 42\n',
+    'dual': 'exception M\nmodule M = B\nlet n = 2\n',
+    'a': 'let () = try raise Dual.M with Dual.M -> print_int Dual.M.x\n',
+}, """import Dual, B
+assert Dual.M_ is B and Dual.n == 2
+""")
+
+case('nested_separate_exception_namespace', {
+    'b': 'let x = 42\n',
+    'dual': 'module Sub = struct exception M module M = B end\n',
+    'a': 'let () = try raise Dual.Sub.M with Dual.Sub.M -> print_int Dual.Sub.M.x\n',
+}, """import Dual, B
+assert Dual.Sub.M_ is B
+""")
+
+case('reversed_exception_namespace', {
+    'b': 'let x = 42\n',
+    'dual': 'module M = B\nexception M\n',
+    'a': 'let () = try raise Dual.M with Dual.M -> print_int Dual.M.x\n',
+}, """import Dual, B
+assert Dual.M is B
+""")
+
+case('alias_signature_identity', {
+    'b': 'let x = 42\n',
+    'origin': 'module M = B\nlet x = 1\n',
+    'identity': 'module type S = sig module M = B val x : int end\nmodule Id (X : S) = X\nmodule R = Id (Origin)\n',
+    'a': 'let () = print_int Identity.R.M.x\n',
+}, """import Identity, Origin
+assert Identity.R is Origin
+""")
+
+case('named_signature_interface', {
+    'b': 'let x = 42\n',
+    'named': 'module type S = sig module M = B val n : int end\nmodule Sub : S = struct module M = B let n = 2 end\n',
+    'a': 'let () = print_int Named.Sub.M.x\n',
+}, """import Named, B
+assert Named.Sub.M is B and Named.Sub.n == 2
+""", interfaces={'named': 'module type S = sig module M = B val n : int end\nmodule Sub : S\n'})
+
+case('alias_to_duplicate_namespace', {
+    'b': 'let x = 42\n',
+    'dual': 'module Sub = struct exception M module M = B end\n',
+    'other': 'module Saved = Dual.Sub.M\n',
+    'a': 'let () = print_int Other.Saved.x\n',
+}, """import Other, B
+assert Other.Saved is B
+""")

@@ -191,7 +191,11 @@ let module_field ctx id name =
           | Types.Sig_module (id, _, _, _, _)
           | Types.Sig_class (id, _, _, _) -> Some id
           | _ -> None) in
-        let names = Py_ident.create ~exports in
+        let erased = List.filter_map signature ~f:(function
+          | Types.Sig_module (id, Types.Mp_absent, _, _, _) -> Some id
+          | _ -> None) in
+        let names = Py_ident.create ~exports |> List.filter ~f:(fun (id, _) ->
+          not (List.exists erased ~f:(Ident.same id))) in
         ctx.module_fields <- (unit_name, names) :: ctx.module_fields;
         names in
   match List.find_opt names ~f:(fun (id, _) -> Ident.name id = name) with
@@ -219,8 +223,13 @@ let module_imports ctx =
     names = [("import_module", Some "_mel_import_module")]} :: imports
   else imports
 
-let export_name_map names =
-  Py.Dict (List.map names ~f:(fun (id, name) -> Py.Str (Ident.name id), Py.Str name))
+let export_name_map ?(erased = []) names =
+  (* Runtime field lookup must retain the constructor namespace if an erased
+     module alias shares its spelling. Aliases have their own Python attributes
+     and OCaml normalizes their paths before runtime field access. *)
+  let absent, present = List.partition names ~f:(fun (id, _) ->
+    List.exists erased ~f:(Ident.same id)) in
+  Py.Dict (List.map (absent @ present) ~f:(fun (id, name) -> Py.Str (Ident.name id), Py.Str name))
 
 (* Compiler temporaries are disjoint from source exports and locals. *)
 let fresh_temp ctx =
@@ -944,19 +953,28 @@ let dump_groups groups =
    ordinary alias-only units. Python callers still need those public fields.
    Recover only aliases in the final signature, never hidden implementation
    bindings, and include them in the same public-name allocation as values. *)
-let render ~signature ~exports ~dependencies ~required_globals groups =
-  let field = function
+let render ~typing_env ~signature ~exports ~dependencies ~required_globals groups =
+  let rec module_signature env seen mty =
+    match Mtype.scrape env mty with
+    | Types.Mty_signature sg -> Some sg
+    | Types.Mty_alias path when not (List.mem path ~set:seen) ->
+        let md = Env.find_module path env in
+        module_signature env (path :: seen) md.Types.md_type
+    | _ -> None in
+  let field env = function
     | Types.Sig_value (_, {val_kind = Types.Val_prim _; _}, _) -> None
     | Types.Sig_value (id, _, _) | Types.Sig_typext (id, _, _, _)
     | Types.Sig_class (id, _, _, _) -> Some (id, None, None)
     | Types.Sig_module (id, presence, md, _, _) ->
         let alias = match presence, md.Types.md_type with
           | Types.Mp_absent, Types.Mty_alias path -> Some path | _ -> None in
-        let nested = match md.Types.md_type with
-          | Types.Mty_signature sg -> Some sg | _ -> None in
+        let nested = match alias with
+          | Some _ -> None
+          | None -> module_signature env [] md.Types.md_type in
         Some (id, alias, nested)
     | _ -> None in
-  let fields = List.filter_map signature ~f:field in
+  let typing_env = Env.add_signature signature typing_env in
+  let fields = List.filter_map signature ~f:(field typing_env) in
   (* Runtime Lam exports retain signature order, but coercion may rename their
      identifiers. Consume them by position, keeping erased aliases distinct
      from runtime items in other OCaml namespaces with the same spelling. *)
@@ -990,15 +1008,19 @@ let render ~signature ~exports ~dependencies ~required_globals groups =
     | Path.Pident id -> List.exists required_globals ~f:(Ident.same id)
     | Path.Pdot (parent, _) -> required parent
     | _ -> false in
-  let alias_entry scope name path =
+  let alias_entry env scope name path =
+    let path = Env.normalize_module_path None env path in
     (Py.Str name, Py.Tuple [Py.Lambda {params = []; body = path_expr scope path};
       Py.Bool (required path)]) in
-  let rec needs_completion sg = List.exists (List.filter_map sg ~f:field)
+  let rec needs_completion env sg =
+    let env = Env.add_signature sg env in
+    List.exists (List.filter_map sg ~f:(field env))
     ~f:(fun (_, alias, nested) -> alias <> None ||
-      match nested with Some sg -> needs_completion sg | None -> false) in
-  let rec nested_spec scope sg =
+      match nested with Some sg -> needs_completion env sg | None -> false) in
+  let rec nested_spec env scope sg =
+    let env = Env.add_signature sg env in
     let parameter = fresh_temp ctx in
-    let fields = List.filter_map sg ~f:field in
+    let fields = List.filter_map sg ~f:(field env) in
     let names = Py_ident.create ~exports:(List.map fields ~f:(fun (id, _, _) -> id)) in
     (* Nested resolvers receive their own module object. Enclosing resolvers
        remain closures, preserving lexical identity rather than name lookup. *)
@@ -1006,25 +1028,26 @@ let render ~signature ~exports ~dependencies ~required_globals groups =
       (id, Py.Call (Py.Name "getattr", [Py.Name parameter;
         Py.Str (Py_ident.name names id)]))) @ scope in
     Py.Lambda {params = [parameter]; body = Py.Tuple [
-      export_name_map names;
+      export_name_map ~erased:(List.filter_map fields ~f:(fun (id, alias, _) ->
+        Option.map alias ~f:(fun _ -> id))) names;
       Py.List (List.map fields ~f:(fun (id, _, _) -> Py.Str (Py_ident.name names id)));
       Py.Dict (List.filter_map fields ~f:(fun (id, alias, _) ->
         match alias with
         | None -> Some (Py.Str (Py_ident.name names id), Py.Str (Ident.name id))
         | Some _ -> None));
       Py.Dict (List.filter_map fields ~f:(fun (id, alias, _) ->
-        Option.map alias ~f:(alias_entry scope (Py_ident.name names id))));
+        Option.map alias ~f:(alias_entry env scope (Py_ident.name names id))));
       Py.Dict (List.filter_map fields ~f:(fun (id, alias, nested) ->
         match alias, nested with
-        | None, Some sg when needs_completion sg ->
-            Some (Py.Str (Py_ident.name names id), nested_spec scope sg)
+        | None, Some sg when needs_completion env sg ->
+            Some (Py.Str (Py_ident.name names id), nested_spec env scope sg)
         | _ -> None))]} in
   let aliases = List.filter_map fields ~f:(fun (_, export, alias, _) ->
-    Option.map alias ~f:(alias_entry root_scope (binding_name ctx export))) in
+    Option.map alias ~f:(alias_entry typing_env root_scope (binding_name ctx export))) in
   let nested = List.filter_map fields ~f:(fun (_, export, alias, nested) ->
     match alias, nested with
-    | None, Some sg when needs_completion sg ->
-        Some (Py.Str (binding_name ctx export), nested_spec root_scope sg)
+    | None, Some sg when needs_completion typing_env sg ->
+        Some (Py.Str (binding_name ctx export), nested_spec typing_env root_scope sg)
     | _ -> None) in
   let completion = if aliases = [] && nested = [] then [] else [
     Py.Assign ("_mel_module_self", Py.Runtime ("caml_module.current", [
@@ -1042,7 +1065,8 @@ let render ~signature ~exports ~dependencies ~required_globals groups =
      or shadowed bindings must neither affect public collisions nor enter the
      runtime lookup map. Preserve signature order in Python's star-import API. *)
   let program = module_imports ctx @ program @
-    [Py.Assign ("__melange_export_names", export_name_map ctx.names);
+    [Py.Assign ("__melange_export_names", export_name_map ~erased:(List.filter_map fields
+       ~f:(fun (_, export, alias, _) -> Option.map alias ~f:(fun _ -> export))) ctx.names);
      Py.Assign ("__all__", Py.List (List.map exports ~f:(fun id ->
        Py.Str (binding_name ctx id))))] @ completion in
   (* A try suite retains module scope, unlike a main() function. Snapshot the
