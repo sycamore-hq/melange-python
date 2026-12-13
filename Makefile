@@ -11,6 +11,7 @@ endif
 test:
 	$(PYTHON) scripts/check-stdlib-status.py
 	dune build @stdlib-py/cmi @runtest
+	$(PYTHON) scripts/runtime_prims.py --check
 	$(PYTHON) -m pytest -q runtime/python/tests scripts/tests
 
 # Full pinned upstream JavaScript blackbox suite, locally and in CI.

@@ -587,3 +587,9 @@ camlinternalOO.cppo.ml (object allocation, excluded from M5 selection).
 Every JavaScript branch retains its original text. Plain upstream Domain,
 Lazy and CamlinternalLazy are unchanged; isolated Python replacements live
 under stdlib-py/overrides with the original notices.
+
+NAT-805 adds an internal Python-only inventory hook in
+`jscomp/core/js_implementation.cppo.ml` immediately after Translmod and before
+simplification. `MELANGE_INTERNAL_RUNTIME_PRIMS` selects its output file and
+stops before code generation. New `py_runtime_inventory.ml` probes the real
+Lambda conversion and Python lowering for dispatch status and target expression.
