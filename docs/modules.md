@@ -118,7 +118,8 @@ Python imports; non-ASCII paths use `importlib.import_module` to preserve the
 exact spelling without Python identifier normalization. These aliases are separate
 from OCaml unit imports and source bindings. `py.scope` traverses attributes;
 without a module or receiver its first component resolves in the embedding
-Python globals, then builtins, raising `NameError` if absent. Non-ASCII members
+Python globals, then that executing frame's builtins (including a custom
+`__builtins__` dictionary or module), raising `NameError` if absent. Non-ASCII members
 and scope components use exact string lookup through reserved runtime helpers
 to avoid Python identifier normalization; ASCII components keep dot syntax.
 See [ADR 0004](adr/0004-python-ffi.md) for the FFI contract.

@@ -508,3 +508,9 @@ reads/writes use `caml_ffi` runtime helpers, and non-ASCII scope roots resolve
 module globals then builtins with NameError for absence. `py_dump.ml` imports
 this helper module only when used. These are project-owned Python backend and
 runtime files; imported source paths remain unchanged.
+
+NAT-798 third review correction replaces the explicit globals() operand with
+`caml_ffi.get_global(name)`. The helper inspects the caller frame's f_globals
+and f_builtins, so embedded execution can shadow globals and supply its own
+builtin namespace. Generated-code and runtime regressions exercise dictionary
+and module-valued __builtins__. No imported source paths change.

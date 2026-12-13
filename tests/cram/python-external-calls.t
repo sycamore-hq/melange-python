@@ -244,7 +244,8 @@ calls, methods and writes. Source bindings cannot shadow the lookup helpers.
   > import MemberSupport as support
   > source = open('Members.py').read()
   > assert '.K' not in source
-  > assert 'caml_ffi.global_value(globals(),' in source
+  > assert 'caml_ffi.get_global(' in source
+  > assert 'globals()' not in source
   > assert 'caml_ffi.set_attribute(' in source
   > result = runpy.run_path('Members.py', init_globals={
   >     'K': NS(v=2, calls=support.calls), '\u212a': NS(v=1, calls=support.calls)})
@@ -257,4 +258,32 @@ calls, methods and writes. Source bindings cannot shadow the lookup helpers.
   >     runpy.run_path('Members.py', init_globals={'K': NS(v=2, calls=support.calls)})
   > finally:
   >     delattr(builtins, '\u212a')
+  > PY
+
+Standalone Unicode roots use the executing frame without calling a global
+named globals, and honor its custom __builtins__ dictionary or module.
+
+  $ cat > probe.ml <<'ML'
+  > external v : int = "v" [@@py.scope "K"]
+  > let result = v
+  > ML
+  $ melpy -I . --target python -ppx melppx -o Probe.py probe.ml
+  $ env -u PYTHONPATH python3 -m py_compile Probe.py
+  $ env -u PYTHONPATH python3 - <<'PY'
+  > import builtins, types
+  > from pathlib import Path
+  > code = compile(Path('Probe.py').read_text(), 'Probe.py', 'exec')
+  > root = types.SimpleNamespace(v=42)
+  > ns = {'__name__': 'Probe', 'globals': 0, '\u212a': root}
+  > exec(code, ns)
+  > assert ns['result'] == 42
+  > custom = {**vars(builtins), '\u212a': root}
+  > ns = {'__name__': 'Probe', 'globals': 0, '__builtins__': custom}
+  > exec(code, ns)
+  > assert ns['result'] == 42
+  > module = types.ModuleType('custom_builtins')
+  > vars(module).update(custom)
+  > ns = {'__name__': 'Probe', 'globals': 0, '__builtins__': module}
+  > exec(code, ns)
+  > assert ns['result'] == 42
   > PY

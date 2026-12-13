@@ -48,7 +48,7 @@ let lower ~loc ~imports spec params values =
     | None -> (match scopes with
       | first :: rest ->
           let root = if ascii first then Py.Name first else
-            Py.Runtime ("caml_ffi.global_value", [Py.Runtime ("globals", []); Py.Str first]) in
+            Py.Runtime ("caml_ffi.get_global", [Py.Str first]) in
           attrs root rest name
       | [] -> fail ()) in
   (* Receiver and setter operands share optional conversion with call
