@@ -32,8 +32,17 @@ Coerced `Blk_module` blocks become `types.SimpleNamespace` objects through
 `caml_module.make`, with their own consistent name map. Direct unit accesses
 still use ordinary attributes such as `B.x` and `B.f`.
 
-Dynamic imports still produce an unsupported-construct diagnostic. Export
-filtering, default output filenames, full first-class module/functor support and
+Every unit publishes `__all__` in its final Lam export-list order, including an
+empty list for an empty interface. Only these identifiers participate in public
+name allocation and `__melange_export_names`; retained hidden helpers and
+shadowed bindings use stamp-qualified private names. Thus `.mli` hiding and
+reordering cannot perturb the public names computed by separately compiled
+callers. Explicit `__all__` also exports source names beginning with `_` while
+excluding dependency modules and runtime imports. An OCaml `__all__` binding
+receives the usual dunder escape and is listed under that escaped name.
+
+Dynamic imports still produce an unsupported-construct diagnostic. Default
+output filenames, full first-class module/functor support and
 Python `.cmj` arity metadata belong to later module issues.
 
 `tests/packages/two_modules` runs under `make test`. It checks values,

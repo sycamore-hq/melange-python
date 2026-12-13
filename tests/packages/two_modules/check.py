@@ -181,3 +181,126 @@ regression('stdlib_interface_alias', {
          '(try B.M.failwith "message" with B.M.Failure s -> B.M.print_endline s)\n',
 }, b'42\nalias:24\ntrue\n3\nexit\nmessage\n',
     interfaces={'b': 'module M : module type of Stdlib\n'})
+
+# Only final interface exports may participate in public name allocation.
+# Deliberately reorder the interface and hide names that would otherwise claim
+# a public spelling. Keep helpers opaque so the optimizer retains their uses.
+regression('interface_exports', {
+    'b': """let helper x = Sys.opaque_identity (x + 1)
+let def_ = Sys.opaque_identity 10
+let a' = Sys.opaque_identity 20
+let source__dict__ = Sys.opaque_identity 30
+let x = Sys.opaque_identity 40
+let x = x + 2
+let def = def_ + 1
+let a_prime = a' + 1
+let __dict__ = source__dict__ + 1
+let __all__ = 45
+let _visible = 46
+let public_fn x = helper x
+let alias = helper
+exception E
+module M = struct let value = 47 end
+""",
+    'a': """let () =
+  print_int (B.public_fn 41); print_newline ();
+  print_int (B.alias 42); print_newline ();
+  print_int B.x; print_newline ();
+  print_int B.def; print_newline ();
+  print_int B.a_prime; print_newline ();
+  print_int B.__dict__; print_newline ();
+  print_int B.__all__; print_newline ();
+  print_int B._visible; print_newline ();
+  print_int B.M.value; print_newline ();
+  try raise B.E with B.E -> print_endline "caught"
+""",
+}, b'42\n43\n42\n11\n21\n31\n45\n46\n47\ncaught\n', interfaces={
+    'b': """module M : sig val value : int end
+val alias : int -> int
+val public_fn : int -> int
+val a_prime : int
+val def : int
+val __dict__ : int
+val __all__ : int
+val _visible : int
+val x : int
+exception E
+""",
+})
+probe = r'''
+import ast
+import B
+from melange_runtime import caml_module
+expected = ['M', 'alias', 'public_fn', 'a_prime', 'def_',
+            'source__dict__', 'source__all__', '_visible', 'x', 'E']
+assert B.__all__ == expected, B.__all__
+namespace = {}
+exec('from B import *', namespace)
+assert set(namespace) - {'__builtins__'} == set(expected), namespace
+assert namespace['public_fn'](41) == 42
+assert namespace['alias'](42) == 43
+assert namespace['_visible'] == 46
+assert namespace['source__all__'] == 45
+assert namespace['M'].value == 47
+assert namespace['E'] is B.E
+for hidden in ('helper', 'def_', "a'", 'source__dict__'):
+    assert hidden not in B.__melange_export_names, B.__melange_export_names
+    try:
+        caml_module.get(B, hidden)
+    except AttributeError:
+        pass
+    else:
+        raise AssertionError(hidden)
+assert not hasattr(B, 'helper')
+assert set(B.__melange_export_names.values()) == set(expected)
+tree = ast.parse(open('B.py').read())
+# Retained helper, hidden collisions and shadowed x all have private names.
+bindings = {node.name for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)}
+bindings.update(node.id for node in ast.walk(tree)
+                if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store))
+for raw in ('helper', 'def_', 'a_prime', 'source__dict__', 'x'):
+    assert any(name.startswith('_mel_local_') and name.endswith('_' + raw)
+               for name in bindings), (raw, bindings)
+'''
+run(sys.executable, '-c', 'import os; os.chdir("interface_exports")\n' + probe)
+print('interface exports: star import, private helpers, export map and signature order passed')
+
+regression('empty_interface', {
+    'b': 'let helper = Sys.opaque_identity 42\nlet () = print_endline "empty initialized"\n',
+    'a': 'module M = B\nlet () = print_endline "caller"\n',
+}, b'empty initialized\ncaller\n', interfaces={'b': ''})
+probe = '''import os
+os.chdir('empty_interface')
+import B
+from melange_runtime import caml_module
+assert B.__all__ == []
+assert B.__melange_export_names == {}
+namespace = {}
+exec('from B import *', namespace)
+assert set(namespace) == {'__builtins__'}
+try:
+    caml_module.get(B, 'helper')
+except AttributeError:
+    pass
+else:
+    raise AssertionError('hidden helper exposed')
+'''
+assert run(sys.executable, '-c', probe) == 'empty initialized\n'
+print('empty interface: initialization preserved, empty star import and export map passed')
+
+regression('shadow_exports', {
+    'b': 'let x = Sys.opaque_identity 41\nlet x = x + 1\nlet y = x\n',
+    'a': 'let () = print_int B.x; print_newline (); print_int B.y\n',
+}, b'42\n42')
+probe = '''import os
+os.chdir('shadow_exports')
+import B
+assert B.__all__ == ['x', 'y']
+namespace = {}
+exec('from B import *', namespace)
+assert set(namespace) == {'__builtins__', 'x', 'y'}
+assert namespace['x'] == namespace['y'] == 42
+assert B.__melange_export_names == {'x': 'x', 'y': 'y'}
+'''
+run(sys.executable, '-c', probe)
+print('shadowed exports without interface: only final x and alias y published')
