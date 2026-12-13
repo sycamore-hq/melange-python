@@ -42,7 +42,10 @@ String calls fail closed despite having the same erased FFI specification.
 
 Inlined print_endline preserves bytes with strict ASCII stdout encoding.
 
-  $ echo 'let () = print_endline "\255"' > raw.ml
+  $ cat > raw.ml <<'ML'
+  > (* SPDX-License-Identifier: MIT *)
+  > let () = print_endline "\255"
+  > ML
   $ melpy --target python -o raw.py raw.ml
   $ PYTHONIOENCODING=ascii:strict PYTHONPATH=../../runtime/python python3 raw.py | od -An -t x1
    ff 0a
