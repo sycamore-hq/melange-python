@@ -1,0 +1,2 @@
+; Upstream suites are opt-in; NAT-845 enables them with their Node dependencies.
+(dirs :standard \ test)

@@ -12,7 +12,7 @@ test:
 	dune build @runtest
 	$(PYTHON) -m pytest -q runtime/python/tests
 
-# JavaScript-target smoke check. The upstream Melange suite is not vendored.
+# JavaScript-target smoke check; full upstream suite execution follows in NAT-845.
 test-upstream:
 	scripts/js-smoke.sh
 

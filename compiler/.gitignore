@@ -1,0 +1,15 @@
+_build
+_opam
+*.install
+.DS_Store
+
+.vscode
+
+node_modules/*
+!node_modules/melange*/
+!node_modules/melange.*/**
+!jscomp/test/dist/node_modules
+lib/melange
+lib/es6
+lib/js
+ocaml-tree/build

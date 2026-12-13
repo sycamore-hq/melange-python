@@ -15,16 +15,16 @@ Melange's frontend is kept as-is through optimized Lam. A new backend then lower
 
 Milestone 1 compiles that program with `melpy --target python`. The driver is Melange 7.0.1-53 (OCaml 5.3) through grouped Lam. A Python IR, a keyword-scope pass, and a self-tail-call pass sit in front of the `.py` printer. The JavaScript backend is still in the tree and is not used for `--target python`.
 
-The OCaml 5.3 / Melange 7.0.1-53 pin matches the compiler libraries this backend links. Later milestones can move the same cut to Melange main.
+The full Melange 7.0.1-53 source and compiler libraries are pinned under `compiler/`. See [`compiler/UPSTREAM.md`](compiler/UPSTREAM.md) for provenance and the update procedure.
 
 ## Quickstart
 
-The compiler links the installed Melange 7.0.1-53 libraries, which require OCaml 5.3. Python 3.12 or newer is required.
+The compiler builds from the vendored source on OCaml 5.3.0; no installed Melange package is needed. Python 3.12 or newer is required. Create or select an OCaml 5.3.0 opam switch, then run these commands in its environment.
 
 ```sh
 ./scripts/setup-dev.sh
 make test
-dune build test/hello/dist/hello.py
+dune build test/hello/dist
 python3 _build/default/test/hello/dist/hello.py
 ```
 
@@ -34,7 +34,7 @@ python3 _build/default/test/hello/dist/hello.py
 
 This repository uses two licenses.
 
-- `compiler/` is GNU LGPL-2.1-or-later. It holds the vendored Melange compiler and every modification of that compiler, including the Python backend. Upstream copyright headers stay on those files. The LGPL text is [`compiler/LICENSE`](compiler/LICENSE). [`compiler/COPYING`](compiler/COPYING) and [`compiler/COPYING.LESSER`](compiler/COPYING.LESSER) are the GPL-3 and LGPL-3 texts shipped with Melange.
+- `compiler/` is GNU LGPL-2.1-or-later. It holds the vendored Melange compiler and every modification of that compiler, including the Python backend. Upstream copyright headers stay on those files. Our LGPL-2.1 text is [`compiler/LICENSE.python-backend`](compiler/LICENSE.python-backend). The upstream [`compiler/LICENSE`](compiler/LICENSE) notice is preserved. [`compiler/COPYING`](compiler/COPYING) and [`compiler/COPYING.LESSER`](compiler/COPYING.LESSER) are the GPL-3 and LGPL-3 texts shipped with Melange.
 - The runtime and tooling are MIT, under the root [`LICENSE`](LICENSE). That covers `runtime/python/`, `test/`, `tests/`, `scripts/`, the root Dune files, and docs. Copyright (c) 2026 Nathan Sculli.
 
 The directory map is in [`docs/adr/0001-repo-layout-and-licensing.md`](docs/adr/0001-repo-layout-and-licensing.md).

@@ -10,14 +10,15 @@ The repository started under the MIT License. Melange is LGPL-2.1-or-later (the 
 
 A separate `sycamore-hq/melange` repository, included as a submodule, was the other layout. This repository keeps the compiler in-tree so the Python backend changes stay in one review.
 
-The in-flight M1 tree is not a full Melange checkout. It vendors Melange's driver and `jscomp/core` from release 7.0.1-53 (commit `ddc1436070616766f45e5000b7822c7156c36515`) and links the installed Melange 7.0.1-53 libraries. Later issues that say `compiler/jscomp/...` mean the corresponding path under `compiler/` here.
+NAT-753 imports the full Melange source and its compiler-libs submodule under `compiler/`. The exact pins, toolchain evaluation, local changes, and update procedure are in [`compiler/UPSTREAM.md`](../../compiler/UPSTREAM.md).
 
 ## Decision
 
 | Path | What it is | License |
 | --- | --- | --- |
 | `compiler/` | Vendored Melange compiler, Python backend modifications, and compiler build glue | LGPL-2.1-or-later |
-| `compiler/LICENSE` | GNU LGPL version 2.1 text | the license text itself |
+| `compiler/LICENSE` | Unchanged upstream licensing notice | upstream text, kept |
+| `compiler/LICENSE.python-backend` | GNU LGPL version 2.1 text | the license text itself |
 | `compiler/COPYING` | GPL-3 text shipped with Melange | upstream text, kept |
 | `compiler/COPYING.LESSER` | LGPL-3 text shipped with Melange | upstream text, kept |
 | `runtime/python/` | Handwritten Python package `melange_runtime` | MIT |
@@ -28,19 +29,19 @@ The in-flight M1 tree is not a full Melange checkout. It vendors Melange's drive
 | `dune`, `dune-project`, `README.md` | Root tooling and project docs | MIT |
 | `LICENSE` | MIT text for the runtime and tooling | MIT |
 
-New compiler sources written here carry a copyright header for Nathan Sculli and LGPL-2.1-or-later. That includes `compiler/core/py.ml`, `py_dump.ml`, `py_pass_scope.ml`, `py_pass_tco.ml`, `lam_compile_python.ml`, `git_commit.ml`, and `compiler/gen_cmi_flags.sh`.
+New compiler sources written here carry a copyright header for Nathan Sculli and LGPL-2.1-or-later. That includes `compiler/jscomp/core/py.ml`, `py_dump.ml`, `py_pass_scope.ml`, `py_pass_tco.ml`, `lam_compile_python.ml`, `git_commit.ml`.
 
 Upstream copyright headers on vendored and modified Melange files stay as they were.
 
 Issue writeups that use a different path apply to this tree as follows:
 
-- `compiler/jscomp/core/` is `compiler/core/`.
+- `compiler/jscomp/core/` now matches the upstream path; the bootstrap `compiler/core/` files moved there.
 - `examples/hello/` is `test/hello/`. The runtime package itself is at the issue path `runtime/python/`.
 
 ## Consequences
 
 A binary that links the compiler with the MIT runtime is a combined work. The compiler portion stays under the LGPL. The runtime and tooling stay MIT when distributed on their own.
 
-`make test`, `make test-upstream`, and `make check-no-js` are the local checks. `test-upstream` compiles `print_endline` with the JavaScript target. Melange's blackbox suite is not vendored. Melange 7.0.1-53 requires OCaml 5.3, so `scripts/setup-dev.sh` and CI use that compiler rather than OCaml 5.6.
+`make test`, `make test-upstream`, and `make check-no-js` are the local checks. `test-upstream` compiles `print_endline` with the JavaScript target. Melange's blackbox and runtime suites are vendored but excluded from project tests until NAT-845. Melange 7.0.1-53 requires OCaml 5.3, so `scripts/setup-dev.sh` and CI use that compiler rather than OCaml 5.6.
 
 `compiler/COPYING` and `compiler/COPYING.LESSER` remain because vendored headers refer to LGPL version 3 or later, which the "or later" option of LGPL-2.1 permits.

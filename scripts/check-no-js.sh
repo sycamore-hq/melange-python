@@ -13,4 +13,5 @@ if [ -n "$extra" ]; then
   printf 'tracked JavaScript outside %s:\n%s\n' "$allow" "$extra" >&2
   exit 1
 fi
+python3 scripts/check-upstream.py
 echo "check-no-js: ok"

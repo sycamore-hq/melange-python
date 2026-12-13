@@ -1,0 +1,10 @@
+# Modified upstream files (all other imported files must match their hashes).
+bin/dune
+bin/melc.ml
+bin/melc_cli.ml
+bin/melc_cli.mli
+dune
+jscomp/core/dune
+jscomp/core/js_config.ml
+jscomp/core/js_config.mli
+jscomp/core/lam_compile_main.cppo.ml

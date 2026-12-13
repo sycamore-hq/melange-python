@@ -10,7 +10,6 @@
  (depends
   ocaml
   dune
-  melange
   cmdliner
   cppo
   dune-build-info
