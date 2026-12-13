@@ -42,8 +42,8 @@ excluding dependency modules and runtime imports. An OCaml `__all__` binding
 receives the usual dunder escape and is listed under that escaped name.
 
 Dynamic imports still produce an unsupported-construct diagnostic.
-First-class module support and
-Python `.cmj` arity metadata belong to later module issues.
+Local and first-class modules use the same representation described below.
+Python `.cmj` arity metadata belongs to a later module issue.
 
 `tests/packages/two_modules` runs under `make test`. It checks values,
 full/partial/higher-order calls, colliding sanitized exports, initialization,
@@ -95,7 +95,7 @@ for these cases, including nested modules and direct compilation-unit arguments.
 It does not emit `Fld_na` for module access or `Blk_module_export` in a functor
 body. The compilation-unit export block is consumed by grouping before Python
 lowering; it is not a module value needing a positional fallback. First-class
-modules remain outside this issue's scope (NAT-790).
+modules are verified by NAT-790 below.
 
 The functor package test runs through Dune `@runtest` and compares Python stdout
 byte-for-byte with native OCaml 5.3.0. It covers full/partial two-argument
@@ -110,3 +110,23 @@ Separate-unit regressions also check pass-through functor identity and effectful
 two-argument applications. The latter asserts each target's expected output
 separately because OCaml leaves argument evaluation order unspecified; see
 [Evaluation order](semantics.md#evaluation-order).
+
+## Local and first-class modules (NAT-790)
+
+`let module M = ... in`, packing `(module M : S)` and unpacking
+`(val m : S)` use the functor module representation without a separate box.
+Grouped Lam emits `Blk_module` for constructed/coerced module values and
+`Fld_module` with the signature field name for unpacked access. Exact-signature
+compilation-unit packs retain the Python module object; narrower or reordered
+signatures construct a namespace. Both use the defining object's export map
+through `caml_module.get`. No positional `Fld_na` fallback is needed for these
+module accesses.
+
+`tests/packages/first_class` compares stdout with native OCaml 5.3.0 for lexical
+and mutable captures, fresh loop-local module state, constrained modules, local
+functors, external aliases, named and anonymous packs, functor-result packs,
+dynamic unpacking from lists/options/records/tuples/closures, locally abstract
+types, partial calls, generative exceptions, and keyword/apostrophe/dunder names.
+Runtime probes verify exact compilation-unit identity, namespace construction,
+signature hiding, and reordered raw-name lookup. Recursive modules are rejected
+before Lambda optimization; see [unsupported operations](unsupported.md).

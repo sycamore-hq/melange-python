@@ -206,8 +206,19 @@ let after_parsing_impl ppf fname (ast : Parsetree.structure) =
 #endif
     in
     let typedtree =
-      if !Js_config.emit_target = Python then
-        Py_js_ffi_shim.preserve_stdlib_string_of_int typedtree
+      if !Js_config.emit_target = Python then (
+        (* Reject before Lambda optimization can erase unused recursive modules. *)
+        let structure_item iterator item =
+          (match item.Typedtree.str_desc with
+          | Tstr_recmodule _ ->
+              Location.raise_errorf ~loc:item.str_loc
+                "melange-python: unsupported construct recursive modules (module rec)"
+          | _ -> ());
+          Tast_iterator.default_iterator.structure_item iterator item
+        in
+        let iterator = {Tast_iterator.default_iterator with structure_item} in
+        iterator.structure iterator typedtree;
+        Py_js_ffi_shim.preserve_stdlib_string_of_int typedtree)
       else typedtree
     in
     let typedtree_coercion = (typedtree, coercion) in

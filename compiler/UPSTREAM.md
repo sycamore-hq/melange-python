@@ -328,3 +328,11 @@ Python lookup stops at the first Python artifact across the output directory
 and visible load paths, so sibling outputs without metadata shadow later arity
 files. Staged publication applies ordinary creation permissions under the
 current umask to both output files before renaming them.
+
+NAT-790 adds a Python-only typed-tree check in
+`jscomp/core/js_implementation.cppo.ml` that rejects `Tstr_recmodule` with a
+located unsupported-recursive-modules diagnostic before Lambda translation and
+optimization. The traversal also checks nested and unused declarations, so
+optimization cannot silently remove an unsupported `module rec`. JavaScript
+compilation retains its existing recursive-module behavior. The upstream-change
+allowlist keeps one path entry for this file and records this additional change.

@@ -16,6 +16,7 @@ jscomp/core/matching_polyfill.cppo.ml
 jscomp/core/lam_convert.cppo.ml
 
 # NAT-779: preserve typed Stdlib primitive origin for the Python target.
+# NAT-790: Python-only Tstr_recmodule rejection before Lambda optimization.
 jscomp/core/js_implementation.cppo.ml
 
 # NAT-784: lam_compile_main.cppo.ml (listed above) passes Lam dependencies to
