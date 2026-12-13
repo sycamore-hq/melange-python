@@ -656,6 +656,8 @@ and lower_args ctx args =
 
 and lower_prim ctx ~loc primitive args =
   match primitive with
+  | Lam_primitive.Pinit_mod | Pupdate_mod ->
+      unsupported_at loc "recursive modules (module rec init/update)"
   | Lam_primitive.Psequand | Psequor ->
       (match args with
        | [a; b] ->
