@@ -554,3 +554,10 @@ before expansion. Compiler-side extension checks cover late rewriters, and
 serialized FFI diagnostics use the enclosing source declaration. Authenticated
 Stdlib signature metadata remains transportable for existing module aliases;
 this does not add callable operations to the three-entry M2 shim.
+
+NAT-802 second-review corrections inspect `Sig_typext` arguments/results,
+authenticate the actual JS runtime signature before collecting UIDs, and treat
+unavailable Stdlib as a failed identity match. Declaration-location fallback
+runs only on Python. A Cram regression compares JavaScript CMI bytes against
+an independent reconstruction of main's unchanged generated-attribute policy
+and checks dependent-interface CRC compatibility after recompilation.

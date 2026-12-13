@@ -104,6 +104,9 @@ let ffi_target_mapper =
     Ast_mapper.default_mapper.attribute mapper attr
   in
   let value_description self (vd : Parsetree.value_description) =
+    if !Js_config.emit_target <> Python then
+      Ast_mapper.default_mapper.value_description self vd
+    else
     let attrs = List.map vd.pval_attributes ~f:(fun attr ->
       if attr.Parsetree.attr_name.txt = "mel.internal.ffi" then
         {attr with attr_loc = vd.pval_loc} else attr) in

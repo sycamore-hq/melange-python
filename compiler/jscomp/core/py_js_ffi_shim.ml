@@ -25,11 +25,12 @@ let stdlib_replacement (desc : Types.value_description) =
     [ "string_of_int", "caml_m2_string_of_int", 1;
       "print_endline", "caml_m2_print_endline", 1;
       "nan", "caml_m2_float_nan", 0 ] in
-  let replacement = List.find_opt replacements ~f:(fun (name, _, _) ->
+  let replacement = try List.find_opt replacements ~f:(fun (name, _, _) ->
     let stdlib_path = Path.Pdot
       (Path.Pident (Ident.create_persistent "Stdlib"), name) in
     let stdlib_desc = Env.find_value stdlib_path Env.empty in
-    Types.Uid.equal desc.val_uid stdlib_desc.val_uid) in
+    Types.Uid.equal desc.val_uid stdlib_desc.val_uid)
+    with Not_found | Env.Error _ -> None in
   replacement
 
 (* Whole Stdlib signatures are transported by existing module aliases. This
@@ -39,13 +40,19 @@ let is_stdlib_signature_value name (desc : Types.value_description) =
   try
     let path = Path.Pdot (Path.Pident (Ident.create_persistent "Stdlib"), name) in
     Types.Uid.equal desc.val_uid (Env.find_value path Env.empty).val_uid
-  with Not_found -> false
+  with Not_found | Env.Error _ -> false
 
 let is_stdlib_signature_module name (desc : Types.module_declaration) =
   try
     let path = Path.Pdot (Path.Pident (Ident.create_persistent "Stdlib"), name) in
     Types.Uid.equal desc.md_uid (Env.find_module path Env.empty).md_uid
-  with Not_found -> false
+  with Not_found | Env.Error _ -> false
+
+let is_stdlib_module (desc : Types.module_declaration) =
+  try
+    let path = Path.Pident (Ident.create_persistent "Stdlib") in
+    Types.Uid.equal desc.md_uid (Env.find_module path Env.empty).md_uid
+  with Not_found | Env.Error _ -> false
 
 let is_stdlib_primitive desc = Option.is_some (stdlib_replacement desc)
 

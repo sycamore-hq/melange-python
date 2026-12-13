@@ -72,3 +72,5 @@ vendor/melange-compiler-libs/typing/typedecl.mli
 # NAT-802: located Python JS rejection checks; JS target unchanged.
 # NAT-802 review: the existing driver entry above now preserves declaration
 # locations and checks typed/public signatures; imported paths are not repeated.
+# NAT-802 second review: driver location fallback is Python-only; the existing
+# imported driver entry above is retained without adding duplicate paths.

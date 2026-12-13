@@ -52,3 +52,11 @@ while a user-defined module named `Js` remains ordinary OCaml. `[@u]` and
 preprocessed `Js.Fn` types are rejected at the user's source location. Included
 signatures cannot publish JS primitives or JS-only types. Unknown `mel.*`
 extensions also fail closed when no PPX runs or a later rewriter emits them.
+
+Signature checks also inspect exception and extensible-variant constructor
+arguments and GADT results, including imported declarations re-exported by
+includes and module aliases. Runtime identity checks authenticate JS-specific
+primitives and modules before trusting a persistent unit named `Js`; a separate
+user `js.ml` remains ordinary OCaml. Missing Stdlib under `-nostdlib
+-nopervasives` is a failed shim identity match. Python diagnostic location
+fallbacks do not modify JavaScript ASTs or CMI data.

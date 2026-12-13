@@ -71,6 +71,22 @@ let js_unit name =
 
 (* Authenticate against the actual runtime signature, rather than reserving
    every compilation unit whose user-chosen name starts with Js_. *)
+let is_runtime_js () =
+  (* A persistent unit named Js may be supplied by the user's -I directory.
+     Authenticate the runtime's JS-specific primitives and exported modules
+     before trusting any of its declaration UIDs. *)
+  let root = Path.Pident (Ident.create_persistent "Js") in
+  try
+    List.for_all ["typeof", "#typeof"; "null", "#null";
+      "undefined", "#undefined"; "toOption", "#nullable_to_opt"]
+      ~f:(fun (name, primitive) ->
+        match (Env.find_value (Path.Pdot (root, name)) Env.empty).val_kind with
+        | Val_prim p -> p.prim_name = primitive
+        | _ -> false)
+    && List.for_all ["Nullable"; "Null"; "Undefined"; "Json"; "Fn"; "Internal"]
+      ~f:(fun name -> ignore (Env.find_module (Path.Pdot (root, name)) Env.empty); true)
+  with Not_found | Env.Error _ -> false
+
 let runtime_uids = lazy (
   let uids = Hashtbl.create 128 and modules = Hashtbl.create 32 in
   let add name uid = Hashtbl.replace uids ~key:uid ~data:name in
@@ -88,8 +104,8 @@ let runtime_uids = lazy (
     let name = Path.name path in
     if not (Hashtbl.mem modules name) then (
       Hashtbl.add modules ~key:name ~data:();
-      try module_type prefix (Env.find_module path Env.empty).md_type with Not_found -> ()) in
-  visit "Js" (Path.Pident (Ident.create_persistent "Js"));
+      try module_type prefix (Env.find_module path Env.empty).md_type with Not_found | Env.Error _ -> ()) in
+  if is_runtime_js () then visit "Js" (Path.Pident (Ident.create_persistent "Js"));
   uids)
 
 let js_uid uid =
@@ -139,11 +155,9 @@ let rec check_module_type ?(seen = []) ~check_ffi ~loc env = function
             ~f:(check_module_type ~seen ~check_ffi ~loc env)
         | _ ->
             let decl = Env.find_module path env in
-            let stdlib = Env.find_module
-              (Path.Pident (Ident.create_persistent "Stdlib")) Env.empty in
-            if not (Types.Uid.equal decl.md_uid stdlib.md_uid) then
+            if not (Py_js_ffi_shim.is_stdlib_module decl) then
               check_module_type ~seen ~check_ffi ~loc env decl.md_type
-        with Not_found -> ())
+        with Not_found | Env.Error _ -> ())
 and check_signature ?(seen = []) ~check_ffi ~loc env sg =
   List.iter sg ~f:(function
     | Types.Sig_value (id, desc, _) ->
@@ -155,6 +169,9 @@ and check_signature ?(seen = []) ~check_ffi ~loc env sg =
           reject ~loc (Hashtbl.find (Lazy.force runtime_uids) decl.type_uid);
         Option.iter decl.type_manifest ~f:(check_type_expr ~loc env);
         Btype.iter_type_expr_kind (check_type_expr ~loc env) decl.type_kind
+    | Sig_typext (_, ext, _, _) ->
+        Btype.iter_type_expr_cstr_args (check_type_expr ~loc env) ext.ext_args;
+        Option.iter ext.ext_ret_type ~f:(check_type_expr ~loc env)
     | Sig_module (id, _, decl, _, _) ->
         if not (Py_js_ffi_shim.is_stdlib_signature_module (Ident.name id) decl) then
           check_module_type ~seen ~check_ffi ~loc env decl.md_type
@@ -213,6 +230,7 @@ let check_published ~check_ffi ~loc env sg =
     let declared = match item with
       | Types.Sig_value (_, desc, _) -> desc.val_loc
       | Sig_type (_, desc, _, _) -> desc.type_loc
+      | Sig_typext (_, desc, _, _) -> desc.ext_loc
       | Sig_module (_, _, desc, _, _) -> desc.md_loc
       | Sig_modtype (_, desc, _) -> desc.mtd_loc
       | _ -> loc in
