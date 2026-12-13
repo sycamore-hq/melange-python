@@ -283,7 +283,7 @@ unused, in implementations and interfaces.
   $ printf '%s\n' 'external f : int -> int = "f" [@@mel.module "math"]' > legacy.ml
   $ melpy --target js --ppx melppx --mel-syntax-only --as-pp legacy.ml > legacy.ast
   $ melpy --target python -c -impl legacy.ast 2>&1 | tail -1
-  Error: not supported for --target python: JavaScript FFI
+  Error: not supported for --target python: Pjs_call
 
 Review regressions: legacy JS object externals fail before unused declarations
 can disappear, and erased console/NaN specs cannot authenticate the M2 shim.
@@ -296,7 +296,7 @@ can disappear, and erased console/NaN specs cannot authenticate the M2 shim.
   $ melpy --target js --ppx melppx --mel-syntax-only --as-pp user_console.ml > console.ast
   $ melpy --target python -impl console.ast -o console.py
   File "user_console.ml", line 1:
-  Error: not supported for --target python: JavaScript FFI
+  Error: not supported for --target python: Pjs_call
   [2]
   $ printf '%s\n' 'external mk : x:int -> unit -> int = "" [@@mel.obj]' > object.ml
   $ cp object.ml object.mli
@@ -304,11 +304,11 @@ can disappear, and erased console/NaN specs cannot authenticate the M2 shim.
   $ melpy --target js --ppx melppx --mel-syntax-only --as-pp object.mli > object_mli.ast
   $ melpy --target python -c -impl object_ml.ast
   File "object.ml", line 1:
-  Error: not supported for --target python: JavaScript FFI
+  Error: not supported for --target python: Ffi_obj_create
   [2]
   $ melpy --target python -c -intf object_mli.ast
   File "object.mli", line 1:
-  Error: not supported for --target python: JavaScript FFI
+  Error: not supported for --target python: Ffi_obj_create
   [2]
 
 Resolved types, including aliases and shadowed unit, are checked in both forms.
@@ -436,13 +436,13 @@ reexports through a separately compiled interface.
   File "user_use.ml", line 1, characters 28-43:
   1 | let f = Sys.opaque_identity User_import.log
                                   ^^^^^^^^^^^^^^^
-  Error: melange-python: unsupported construct log[js]
+  Error: not supported for --target python: Pjs_call
   [2]
   $ printf '%s\n' 'external value : float = "NaN" [@@mel.scope "Number"]' > user_nan.ml
   $ melpy --target js --ppx melppx --mel-syntax-only --as-pp user_nan.ml > nan.ast
   $ melpy --target python -c -impl nan.ast
   File "user_nan.ml", line 1:
-  Error: not supported for --target python: JavaScript FFI
+  Error: not supported for --target python: Pjs_call
   [2]
 
 Chained as-ppx bridges preserve outgoing target context on both source kinds.

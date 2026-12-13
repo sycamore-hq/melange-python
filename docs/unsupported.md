@@ -25,3 +25,23 @@ inconsistent indentation, incomplete suites and control flow escaping the
 payload. Only structure items accept the statement form. Complete Python syntax
 validation remains the responsibility of `python3 -m py_compile`; the compiler
 checks lexical and structural containment without embedding a Python parser.
+
+## JavaScript-only foreign operations
+
+The Python target reports `not supported for --target python: <construct>`
+with the source location. The complete contract is the
+[ADR 0004 rejection inventory](adr/0004-python-ffi.md#limits-and-rejection-inventory).
+This includes JS object/property syntax (`mel.obj`, `[%mel.obj]`, `##`, `#=`),
+`typeof`, debugger, null/undefined values and conversions, constructors,
+index operations, globals, JS raw code and JS function primitives. JS layout,
+argument and result modifiers, `mel.config`, and unknown `mel.*` attributes
+also fail closed. Only `mel.module` and `mel.send` are supported aliases;
+use `py.get`, `py.set`, and `py.scope` for Python attributes and scopes.
+
+Checks cover unused declarations, separate interfaces, imported primitives,
+and JS-preprocessed ASTs before optimization. Serialized operations identify
+`Ffi_obj_create` or `Pjs_call` when their original syntax is unavailable.
+The authenticated temporary M2 Stdlib shim remains supported. Internal
+non-nested option extraction synthesized by OCaml pattern compilation remains
+an ordinary OCaml operation; a user-declared JS extraction primitive is rejected.
+JavaScript target behavior is unchanged.

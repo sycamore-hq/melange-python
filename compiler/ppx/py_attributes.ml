@@ -42,6 +42,12 @@ let canonical = function
 (* Run before context-free JS handlers and attribute removal. *)
 let check = object
   inherit Ast_traverse.iter as super
+  method! expression e =
+    (match e.pexp_desc with
+    | Pexp_apply ({pexp_desc = Pexp_ident {txt = Lident (("##" | "#=") as op); _}; _}, _) ->
+        Target_context.require_js ~loc:e.pexp_loc op
+    | _ -> ());
+    super#expression e
   method! extension (({ txt = name; loc }, _) as ext) =
     (match Target_context.get ~loc () with
     | Js when String.starts_with name ~prefix:"py." ->
@@ -67,8 +73,8 @@ let check = object
     | Python when String.starts_with name ~prefix:"py." && not (is_ffi name) ->
         Location.raise_errorf ~loc "not supported for --target python: %s" name
     | Python when String.starts_with name ~prefix:"mel."
-        && not (String.starts_with name ~prefix:"mel.internal.")
-        && name <> "mel.config" && not (is_ffi name) ->
+        && name <> "mel.internal.ffi"
+        && not (is_ffi name) ->
         Location.raise_errorf ~loc "not supported for --target python: %s" name
     | _ -> ());
     super#attribute a

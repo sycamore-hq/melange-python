@@ -671,16 +671,10 @@ let convert (exports : Ident.Set.t) (lam : Lambda.lambda) :
     | Ffi_inline_const i -> Lam.const i
   and convert_js_primitive (p : Primitive.description)
       (args : Lambda.lambda list) loc =
-    (* None and JS undefined share a Lam constant. Reject JS operations while
-       their source primitive and location are still available. *)
-    (if !Js_config.emit_target = Python then
-      match p.prim_name with
-      | "#null" | "#undefined" | "#undefined_to_opt" | "#nullable_to_opt"
-      | "#null_to_opt" | "#is_nullable" ->
-          Location.raise_errorf ~loc
-            "melange-python: unsupported construct JavaScript null/undefined primitive %s"
-            p.prim_name
-      | _ -> ());
+    (* Pattern compilation synthesizes this ordinary OCaml option extraction.
+       User declarations and imported references are checked before Lambda. *)
+    if p.prim_name <> "#val_from_unnest_option" then
+      Raw_target.check ~loc p.prim_name;
     match p.prim_name with
     | "#is_not_none" ->
         let args = convert_args args in

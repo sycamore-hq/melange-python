@@ -6,7 +6,7 @@ Python rejects JavaScript constructor layouts before matching erases metadata.
 The helper requires a compiler error, then prints its diagnostic.
 
   $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
-  $ reject () { melpy --target python -I . -o layout.py layout.ml > diagnostic 2>&1; code=$?; test "$code" -eq 2 && sed -n 's/^.*: melange-python:/Error: melange-python:/p' diagnostic; }
+  $ reject () { melpy --target python -I . -o layout.py layout.ml > diagnostic 2>&1; code=$?; test "$code" -eq 2 && sed -n 's/^.*: not supported for --target python:/Error: not supported for --target python:/p' diagnostic; }
 
 Match-only three-way switches: block tag name, string and numeric constants.
 
@@ -16,7 +16,7 @@ Match-only three-way switches: block tag name, string and numeric constants.
   > ML
   $ melpy --target js -o layout.js layout.ml
   $ reject
-  Error: melange-python: unsupported construct mel.tag constructor layout modifier
+  Error: not supported for --target python: mel.tag
 
   $ cat > layout.ml <<'ML'
   > type t = A [@mel.as "foo"] | B | C
@@ -24,7 +24,7 @@ Match-only three-way switches: block tag name, string and numeric constants.
   > ML
   $ melpy --target js -o layout.js layout.ml
   $ reject
-  Error: melange-python: unsupported construct mel.as constructor layout modifier
+  Error: not supported for --target python: mel.as
 
   $ cat > layout.ml <<'ML'
   > type t = A [@mel.as 10] | B | C
@@ -32,7 +32,7 @@ Match-only three-way switches: block tag name, string and numeric constants.
   > ML
   $ melpy --target js -o layout.js layout.ml
   $ reject
-  Error: melange-python: unsupported construct mel.as constructor layout modifier
+  Error: not supported for --target python: mel.as
 
 Two-case comparisons and single-constructor field reads also lose switch names.
 
@@ -41,21 +41,21 @@ Two-case comparisons and single-constructor field reads also lose switch names.
   > let f = function A -> 3 | B -> 8
   > ML
   $ reject
-  Error: melange-python: unsupported construct mel.as constructor layout modifier
+  Error: not supported for --target python: mel.as
 
   $ cat > layout.ml <<'ML'
   > type[@mel.tag "kind"] t = A of int
   > let f = function A n -> n
   > ML
   $ reject
-  Error: melange-python: unsupported construct mel.tag constructor layout modifier
+  Error: not supported for --target python: mel.tag
 
   $ cat > layout.ml <<'ML'
   > type t = A of int [@mel.as "foo"] | B of int
   > let f = function A n -> n | B n -> n + 1
   > ML
   $ reject
-  Error: melange-python: unsupported construct mel.as constructor layout modifier
+  Error: not supported for --target python: mel.as
 
 Read/write inline records and type aliases must retain the same rejection.
 
@@ -64,7 +64,7 @@ Read/write inline records and type aliases must retain the same rejection.
   > let f = function A r -> r.value <- r.value + 1
   > ML
   $ reject
-  Error: melange-python: unsupported construct mel.tag constructor layout modifier
+  Error: not supported for --target python: mel.tag
 
   $ cat > layout.ml <<'ML'
   > type t = A [@mel.as 10] | B | C
@@ -72,7 +72,7 @@ Read/write inline records and type aliases must retain the same rejection.
   > let f (x : alias) = match x with A -> 3 | B -> 8 | C -> 12
   > ML
   $ reject
-  Error: melange-python: unsupported construct mel.as constructor layout modifier
+  Error: not supported for --target python: mel.as
 
 Imported type metadata is validated even when this unit declares no variant.
 
@@ -84,7 +84,7 @@ Imported type metadata is validated even when this unit declares no variant.
   > let f (x : Schema.t) = match x with A n -> n | B n -> n + 1 | C n -> n + 2
   > ML
   $ reject
-  Error: melange-python: unsupported construct mel.tag constructor layout modifier
+  Error: not supported for --target python: mel.tag
 
 Instantiated and nested aliases, declaration attributes, and list-like names.
 
@@ -95,7 +95,7 @@ Instantiated and nested aliases, declaration attributes, and list-like names.
   > ML
   $ melpy --target js -o layout.js layout.ml
   $ reject
-  Error: melange-python: unsupported construct mel.as constructor layout modifier
+  Error: not supported for --target python: mel.as
 
   $ cat > layout.ml <<'ML'
   > type[@mel.tag "kind"] t = A of int | B of int | C of int
@@ -104,7 +104,7 @@ Instantiated and nested aliases, declaration attributes, and list-like names.
   > ML
   $ melpy --target js -o layout.js layout.ml
   $ reject
-  Error: melange-python: unsupported construct mel.tag constructor layout modifier
+  Error: not supported for --target python: mel.tag
 
   $ cat > layout.ml <<'ML'
   > type[@mel.tag "kind"] t = A | B
@@ -112,7 +112,7 @@ Instantiated and nested aliases, declaration attributes, and list-like names.
   > ML
   $ melpy --target js -o layout.js layout.ml
   $ reject
-  Error: melange-python: unsupported construct mel.tag constructor layout modifier
+  Error: not supported for --target python: mel.tag
 
   $ cat > layout.ml <<'ML'
   > type t = [] [@mel.as "nil"] | (::) of int * t
@@ -120,7 +120,7 @@ Instantiated and nested aliases, declaration attributes, and list-like names.
   > ML
   $ melpy --target js -o layout.js layout.ml
   $ reject
-  Error: melange-python: unsupported construct mel.as constructor layout modifier
+  Error: not supported for --target python: mel.as
 
   $ cat > layout.ml <<'ML'
   > type t = A [@mel.as 10] | B | C
@@ -130,7 +130,7 @@ Instantiated and nested aliases, declaration attributes, and list-like names.
   > ML
   $ melpy --target js -o layout.js layout.ml
   $ reject
-  Error: melange-python: unsupported construct mel.as constructor layout modifier
+  Error: not supported for --target python: mel.as
 
 Ordinary parameterized aliases still compile and dispatch correctly.
 

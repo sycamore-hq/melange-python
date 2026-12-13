@@ -678,6 +678,25 @@ and lower_args ctx args =
 
 and lower_prim ctx ~loc primitive args =
   match primitive with
+  | Lam_primitive.Pjscomp _ -> Raw_target.reject ~loc "Pjscomp"
+  | Lam_primitive.Pvoid_run -> Raw_target.reject ~loc "Pvoid_run"
+  | Lam_primitive.Pimport -> Raw_target.reject ~loc "Pimport"
+  | Lam_primitive.Pjs_object_create _ -> Raw_target.reject ~loc "Pjs_object_create"
+  | Lam_primitive.Pjs_unsafe_downgrade _ -> Raw_target.reject ~loc "Pjs_unsafe_downgrade"
+  | Lam_primitive.Pjs_typeof -> Raw_target.reject ~loc "Pjs_typeof"
+  | Lam_primitive.Pdebugger -> Raw_target.reject ~loc "Pdebugger"
+  | Lam_primitive.Pnull_to_opt -> Raw_target.reject ~loc "Pnull_to_opt"
+  | Lam_primitive.Pundefined_to_opt -> Raw_target.reject ~loc "Pundefined_to_opt"
+  | Lam_primitive.Pnull_undefined_to_opt -> Raw_target.reject ~loc "Pnull_undefined_to_opt"
+  | Lam_primitive.Pis_null -> Raw_target.reject ~loc "Pis_null"
+  | Lam_primitive.Pis_undefined -> Raw_target.reject ~loc "Pis_undefined"
+  | Lam_primitive.Pis_null_undefined -> Raw_target.reject ~loc "Pis_null_undefined"
+  | Lam_primitive.Praw_js_code _ -> Raw_target.reject ~loc "Praw_js_code"
+  | Lam_primitive.Pjs_fn_make _ -> Raw_target.reject ~loc "Pjs_fn_make"
+  | Lam_primitive.Pjs_fn_method -> Raw_target.reject ~loc "Pjs_fn_method"
+  | Lam_primitive.Pjs_apply -> Raw_target.reject ~loc "Pjs_apply"
+  | Lam_primitive.Pjs_runtime_apply -> Raw_target.reject ~loc "Pjs_runtime_apply"
+  | Lam_primitive.Pjs_function_length -> Raw_target.reject ~loc "Pjs_function_length"
   | Lam_primitive.Pjs_call {ffi = Python (_, spec); arg_types; dynamic_import = false; _} ->
       (* Snapshot operands before resolving the foreign member, including
          erased unit expressions and optional parameters. *)
@@ -688,6 +707,7 @@ and lower_prim ctx ~loc primitive args =
       let operation, result = Py_compile_external_call.lower ~loc
         ~imports:ctx.python_imports spec arg_types values in
       pre @ operation, result
+  | Lam_primitive.Pjs_call _ -> Raw_target.reject ~loc "Pjs_call"
   | Lam_primitive.Pinit_mod | Pupdate_mod ->
       unsupported_at loc "recursive modules (module rec init/update)"
   | Lam_primitive.Psequand | Psequor ->
@@ -761,9 +781,6 @@ and lower_prim ctx ~loc primitive args =
       (match args with
        | [arg] -> lower_expr ctx arg
        | _ -> unsupported_prim ~loc primitive)
-  | Lam_primitive.Pis_null | Pis_undefined | Pis_null_undefined
-  | Pnull_to_opt | Pundefined_to_opt | Pnull_undefined_to_opt ->
-      unsupported_at loc ("JavaScript null/undefined primitive " ^ primitive_name primitive)
   | Lam_primitive.Pcreate_extension name ->
       (* The public Py library shares the runtime-owned constructor across
          compilation units and repeated imports, rather than declaring a new ID.
@@ -914,8 +931,6 @@ and lower_prim ctx ~loc primitive args =
   | Lam_primitive.Praw_python_code { code; statement } ->
       if statement then ([Py.RawStmt (Py_raw.statements ~loc code)], Py.Unit)
       else ([], Py.RawExpr (Py_raw.expression ~loc code))
-  | Lam_primitive.Praw_js_code _ ->
-      Location.raise_errorf ~loc "not supported for --target python: mel.raw"
   | Lam_primitive.Pis_poly_var_const ->
       (match args with
        | [arg] -> let pre, expr = lower_expr ctx arg in

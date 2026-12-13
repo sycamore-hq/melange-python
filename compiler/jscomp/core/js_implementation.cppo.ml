@@ -93,7 +93,11 @@ let ffi_target_mapper =
               | Python, Ffi_mel (_, _, Python _) -> ()
               | Python, (Ffi_mel _ | Ffi_obj_create _ | Ffi_inline_const _) ->
                   Location.raise_errorf ~loc:attr.attr_loc
-                    "not supported for --target python: JavaScript FFI"
+                    "not supported for --target python: %s"
+                    (match F.from_string encoded with
+                    | Ffi_obj_create _ -> "Ffi_obj_create"
+                    | Ffi_inline_const _ -> "mel.inline"
+                    | _ -> "Pjs_call")
               | _ -> ())
           | _ -> ())
       | _ -> ());
@@ -242,7 +246,6 @@ let after_parsing_impl ppf fname (ast : Parsetree.structure) =
       Typemod.type_implementation fname outputprefix modulename env ast
 #endif
     in
-    let typedtree = Raw_target.typed_structure typedtree in
     let typedtree =
       if !Js_config.emit_target = Python then (
         (* Reject before Lambda optimization can erase unused recursive modules. *)
@@ -259,6 +262,19 @@ let after_parsing_impl ppf fname (ast : Parsetree.structure) =
         Py_js_ffi_shim.preserve_stdlib_primitives typedtree)
       else typedtree
     in
+    let typedtree = Raw_target.typed_structure typedtree in
+    if !Js_config.emit_target = Python then (
+      let expr self (e : Typedtree.expression) =
+        (match e.exp_desc with
+        | Texp_ident (_, _, {Types.val_kind = Val_prim p; _}) ->
+            List.iter p.prim_attrs ~f:(fun attr ->
+              ignore (ffi_target_mapper.attribute ffi_target_mapper
+                {attr with attr_loc = e.exp_loc}))
+        | _ -> ());
+        Tast_iterator.default_iterator.expr self e in
+      let iterator = {Tast_iterator.default_iterator with expr} in
+      iterator.structure iterator typedtree);
+
     let typedtree_coercion = (typedtree, coercion) in
     print_if ppf Clflags.dump_typedtree Printtyped.implementation_with_coercion
       implementation;

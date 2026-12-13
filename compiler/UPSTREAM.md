@@ -540,3 +540,9 @@ NAT-799 saved-exception correction emits runtime caml_ffi guards for invocation,
 attribute access/assignment, and global lookup. Generated units no longer host
 foreign-operation exception guards, so reused exceptions and failed futures
 cannot acquire stale compiled guard frames that impersonate callbacks.
+NAT-802 completes the Python rejection inventory from ADR 0004. Pre-erasure
+checks validate JS primitive declarations and imported references, reject
+`mel.config` and future `mel.*` attributes, and standardize located errors.
+The Python backend rejects JS-only grouped Lam operations defensively.
+OCaml pattern-generated option extraction and the UID-authenticated M2 Stdlib
+shim remain supported. Target guards preserve upstream JavaScript behavior.
