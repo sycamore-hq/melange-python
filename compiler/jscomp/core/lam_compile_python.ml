@@ -959,4 +959,9 @@ let emit ~output_prefix ~exports ~dependencies ~required_globals groups =
   let program = Py_pass_scope.apply program in
   let program = Py_pass_tco.apply ~recursive:ctx.recursive_functions program in
   if not !Clflags.dont_write_files then
-    Py_dump.write (output_prefix ^ ".py") program
+    let output_file =
+      match !Clflags.output_name with
+      | Some path -> path
+      | None -> output_prefix ^ ".py"
+    in
+    Py_dump.write output_file program

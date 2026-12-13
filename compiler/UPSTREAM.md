@@ -297,3 +297,15 @@ Lambda simplification (`js_implementation.cppo.ml`) and pass them through the
 optional `lam_compile_main` argument (implementation and interface), only for
 Python emission. This preserves initialization for alias-only dependencies.
 The JavaScript path keeps its previous dependency analysis and output.
+
+NAT-786 changes `jscomp/core/js_implementation.cppo.ml` to choose the default
+Python emission prefix with `module_name` in the input directory. Frontend
+`.cmi`/`.cmt` paths and JavaScript output behavior remain unchanged. The Python
+emitter uses explicit `-o` paths verbatim, including their extension. The
+`--bs-module-name` option remains an npm package setting; it does not rename
+OCaml units or Python files. `-c` and `-impl` retain the same naming rule.
+`scripts/init-python-package.py DIRECTORY` creates a deterministic package
+marker, creates missing directories, and preserves existing initializers.
+Cross-unit imports still use top-level unit names, so put the package output
+directory on `PYTHONPATH` when importing a multi-unit package. Runtime install
+and Python metadata remain separate milestone tasks.

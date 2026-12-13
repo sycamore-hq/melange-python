@@ -16,7 +16,7 @@ def run(*args):
     return subprocess.check_output(args, text=True)
 
 for unit in ('b', 'a'):
-    run(compiler, '--target', 'python', '-I', '.', '-o', unit.upper() + '.py', unit + '.ml')
+    run(compiler, '--target', 'python', '-I', '.', unit + '.ml')
 source = Path('A.py').read_text()
 imports = [alias.name for node in ast.walk(ast.parse(source))
            if isinstance(node, ast.Import) for alias in node.names]
@@ -24,6 +24,17 @@ assert imports.count('B') == 1, source
 assert 'B.f' in source and 'B.x' in source, source
 output = subprocess.check_output([sys.executable, 'A.py'])
 assert output == Path('expected.stdout').read_bytes(), output
+# Cross-unit imports currently require the output directory on the search path.
+run(sys.executable, '../../../scripts/init-python-package.py', 'pkg')
+for unit in ('b', 'a'):
+    shutil.copyfile(unit + '.ml', 'pkg/' + unit + '.ml')
+    run(compiler, '--target', 'python', '-I', 'pkg', 'pkg/' + unit + '.ml')
+assert Path('pkg/__init__.py').is_file()
+assert Path('pkg/A.py').is_file() and Path('pkg/B.py').is_file()
+package_env = dict(os.environ, PYTHONPATH=os.pathsep.join(
+    [str(Path('pkg').resolve()), os.environ['PYTHONPATH']]))
+assert subprocess.check_output([sys.executable, '-c', 'import pkg.A'], env=package_env) == output
+
 # The compiler's .cmi format differs from native OCaml: isolate native artifacts.
 Path('native').mkdir(exist_ok=True)
 for unit in ('b', 'a'):

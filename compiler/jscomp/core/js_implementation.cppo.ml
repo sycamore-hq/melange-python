@@ -230,7 +230,12 @@ let after_parsing_impl ppf fname (ast : Parsetree.structure) =
           Lambda_simplif.simplify_lambda program.code
           |> print_if_pipe ppf Clflags.dump_rawlambda Printlambda.lambda
         in
-        Lam_compile_main.compile ~required_globals:!required_globals ~package_info outputprefix lambda
+        let emission_prefix =
+          if !Js_config.emit_target = Python && !Clflags.output_name = None then
+            Filename.concat (Filename.dirname outputprefix) (module_name outputprefix)
+          else outputprefix
+        in
+        Lam_compile_main.compile ~required_globals:!required_globals ~package_info emission_prefix lambda
       in
       if not !Js_config.cmj_only then
         Lam_compile_main.lambda_as_module ~package_info js_program outputprefix
