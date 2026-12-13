@@ -16,9 +16,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install OCaml dependencies
-        run: |
-          opam install -y 'dune>=3.21' ocamlfind melange.7.0.1-53 cmdliner cppo dune-build-info ppxlib menhir
       - name: Set up development environment
         run: opam exec -- ./scripts/setup-dev.sh
       - name: Run project tests

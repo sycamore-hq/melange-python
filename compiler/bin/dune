@@ -1,20 +1,12 @@
-; Copyright (C) 2026 Nathan Sculli. LGPL-2.1-or-later. See ../LICENSE.
+; Copyright (C) 2026 Nathan Sculli. LGPL-2.1-or-later.
 
-(executable
- (name melc)
- (public_name melpy)
- (package melange_python)
- (modes native)
- (flags
-  :standard
-  -w
-  -58
-  -open
-  Melange_compiler_libs
-  (:include cmi_flags.sexp))
+(library
+ (name melange_driver)
+ (wrapped false)
+ (flags :standard -open Melange_compiler_libs)
  (libraries
-  melange.__private__.melstd
-  melange.__private__.melange_compiler_libs
+  melstd
+  melange_compiler_libs
   melangelib
   cmdliner)
  (modules melc melc_cli)
@@ -22,8 +14,15 @@
   (action
    (run cppo "%{env:CPPO_FLAGS=}" -V OCAML:%{ocaml_version} %{input-file}))))
 
-(rule
- (targets cmi_flags.sexp)
- (deps ../gen_cmi_flags.sh)
- (action
-  (bash "sh ../gen_cmi_flags.sh %{targets}")))
+(executable
+ (public_name melppx)
+ (package melange)
+ (modules melppx)
+ (libraries melange.ppx ppxlib))
+
+(executables
+ (names melpy_main melc_main)
+ (public_names melpy melc)
+ (package melange)
+ (modules melpy_main melc_main)
+ (libraries melange_driver))

@@ -1,0 +1,67 @@
+{
+  "nodes": {
+    "melange-compiler-libs": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1783281996,
+        "narHash": "sha256-VX4xXSspceyanAs2kAvZ/qeZ8c7TX7yq2R73SvGe1u4=",
+        "owner": "melange-re",
+        "repo": "melange-compiler-libs",
+        "rev": "7bac456ba90ad3252a9afda6cf304a06bc8baf09",
+        "type": "github"
+      },
+      "original": {
+        "owner": "melange-re",
+        "ref": "5.3",
+        "repo": "melange-compiler-libs",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_2"
+      },
+      "locked": {
+        "lastModified": 1783843189,
+        "narHash": "sha256-QXZWCm3hcxRZjnxp1MkW6CcdBN9jHEfMq2R+0PdKsY4=",
+        "owner": "nix-ocaml",
+        "repo": "nix-overlays",
+        "rev": "e8ccf57e27c69fbdb3b8f668e90b0e803b8f664d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-ocaml",
+        "repo": "nix-overlays",
+        "type": "github"
+      }
+    },
+    "nixpkgs_2": {
+      "locked": {
+        "lastModified": 1783804422,
+        "narHash": "sha256-QDvePo91u7wLujlzbYT47Q/ZdLWXtWTK/dHvY4fqpq0=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "25de74a7cf86e4917018e78eea2311f806efc1d2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "25de74a7cf86e4917018e78eea2311f806efc1d2",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "melange-compiler-libs": "melange-compiler-libs",
+        "nixpkgs": "nixpkgs"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

@@ -1,0 +1,9 @@
+(cram
+ (package melange)
+ (deps
+  (env_var MELANGE_LIB)
+  setup.sh
+  (package melange)
+  %{bin:jq}
+  %{bin:ocamlmerlin}
+  %{lib:melange.belt:melange/belt.cmj}))

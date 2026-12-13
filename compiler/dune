@@ -1,0 +1,37 @@
+(dirs :standard \ docs rfcs nix test playground)
+
+(env
+ (dev
+  (env-vars
+   (CPPO_FLAGS -D=MELANGE_RELEASE_BUILD)))
+ (_
+  (env-vars
+   (CPPO_FLAGS -D=MELANGE_RELEASE_BUILD))
+  (ocamlopt_flags
+   (:standard -O3 -unbox-closures))))
+
+(subdir
+ node_modules
+ (dirs melange melange.js melange.belt)
+ (rule
+  (alias runtime)
+  (mode
+   (promote (until-clean)))
+  (targets
+   (dir melange)
+   (dir melange.js)
+   (dir melange.belt))
+  (deps
+   (alias ../runtime-export/runtime-export))
+  (action
+   (concurrent
+    (run cp -r ../runtime-export/packages/melange.js ./melange.js)
+    (run cp -r ../runtime-export/packages/melange ./melange)
+    (run cp -r ../runtime-export/packages/melange.belt ./melange.belt)))))
+
+; Build the in-tree libraries used by both project smoke tests.
+(alias
+ (name project-libs)
+ (deps
+  (alias_rec jscomp/stdlib/all)
+  (alias_rec jscomp/runtime/all)))

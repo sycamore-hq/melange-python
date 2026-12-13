@@ -1,0 +1,9 @@
+jscomp/test/*
+jscomp/test/*/*
+jscomp/test/*/*/*
+
+jscomp/stdlib/*
+jscomp/stdlib/*/*
+
+jscomp/js_parser/*
+vendor/*/*
