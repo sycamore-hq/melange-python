@@ -8,7 +8,7 @@
   `7bac456ba90ad3252a9afda6cf304a06bc8baf09`.
 - OCaml **5.3.0**, Dune **3.24.2**. `scripts/setup-dev.sh` is the single
   dependency installation command for local development and CI: cmdliner 2.1.2,
-  cppo 1.8.0, dune-build-info 3.24.2, ppxlib 0.39.0, menhir 20260209.
+  cppo 1.8.0, dune-build-info 3.24.2, ppxlib 0.39.0, menhir 20260209, reason 3.18.0, merlin 5.6-503.
   The compiler and libraries are built here; an opam `melange` installation is
   neither required nor linked.
 
@@ -64,13 +64,14 @@ and `--target js` flags. The fixed Python `git_commit.ml` is retained instead
 of upstream's generated Git metadata rule.
 
 `compiler/dune` uses release CPPO definitions in development builds, excludes
-`test/` and `playground/` from default traversal, and adds `project-libs` to
+`playground/`, marks `test/` as vendored to keep it out of recursive project
+test aliases, and adds `project-libs` to
 build the full Stdlib and JS runtime. `compiler/jscomp/dune` excludes the
 upstream runtime tests from default traversal. These exclusions preserve the
-sources for NAT-845, which can re-enable them with Node/Reason dependencies.
+sources while explicit upstream blackbox aliases remain available.
 Project `dune build @runtest` runs hello and Cram; `make test` also runs the
-Python runtime tests. `make test-upstream` is the fast JS smoke check until
-NAT-845 wires the full upstream suite. Both smoke tests depend on the in-tree
+Python runtime tests. `make test-upstream` runs the compatible pinned JavaScript blackbox suite;
+`make test-upstream-smoke` retains the fast JS smoke check. Both smoke tests depend on the in-tree
 Stdlib and JS runtime, never an installed Melange package.
 
 ### Modified upstream files
@@ -103,6 +104,95 @@ Stdlib and JS runtime, never an installed Melange package.
 - `jscomp/core/py_pass_tco.ml`
 - `jscomp/dune`
 
+## Upstream JavaScript blackbox runner (NAT-845)
+
+The tested source revision is `ddc1436070616766f45e5000b7822c7156c36515`.
+Run `opam exec --switch=melange-python -- make test-upstream` locally;
+CI explicitly runs `opam exec -- make test-upstream`. Both call
+`scripts/test-upstream.sh`. Use `make test-upstream-smoke` for the fast local
+`scripts/js-smoke.sh` check. `make test` remains the project-only check.
+
+The runner builds this checkout with `compiler/` as the Dune root in a separate
+`_build/upstream/` directory. This preserves upstream `setup.sh`'s
+`INSIDE_DUNE` layout without changing any upstream test or expected output.
+It builds `@install` and `@runtime-export/runtime-export`, sets `MELANGE_LIB`
+to the local install library directory, and exposes only the newly generated
+runtime packages via `NODE_PATH` and an internal package-resolution symlink. Dune supplies the local install binaries and
+libraries to Cram and its nested builds. The runner checks that the local
+install `melc` resolves to `_build/upstream/default/bin/melc_main.exe`, prints
+its absolute path and version, and compares explicit `--target js` output with
+the JavaScript default used by the unchanged test commands.
+
+The full unfiltered audit command from the repository root is:
+
+```sh
+dune build --root compiler --build-dir "$PWD/_build/upstream" --force @@test/blackbox-tests/runtest
+```
+
+The non-recursive `@@` alias selects all 140 compiler blackbox cases (including
+directory-form `.t` cases). The normal runner uses
+`python3 scripts/run-upstream-js.py --build-dir "$PWD/_build/upstream"` to
+validate `scripts/upstream-js-exclusions.txt` and execute the individual Dune
+alias for every non-excluded case. It prints the complete exact command and
+the final pass/exclusion counts. Duplicate, malformed, stale, and reason-free
+manifest entries fail the command; an empty test selection also fails. The separate js_of_ocaml playground and OCaml
+unit tests are outside this JavaScript compiler blackbox suite. The runner
+cleans only its separate build directory before each invocation and disables
+Dune's shared cache so Cram results are executed again. Temporary files use
+`_build/upstream-tmp/`, avoiding a small `/tmp` tmpfs. It prints the pass-count summary only if
+every selected case succeeds; failures propagate to Make and CI.
+
+Dependencies: the compiler toolchain above, Reason **3.18.0** (`refmt`),
+Merlin **5.6-503** (`ocamlmerlin`), Node.js, `jq`, and `tree`. The same
+`scripts/setup-dev.sh` installs the exact opam versions locally and in CI.
+GitHub-hosted Ubuntu installs `jq` and `tree` with apt and Node **22.16.0**
+with `actions/setup-node@v4`. `alcotest`, `reason-react-ppx`, and
+`js_of_ocaml` are not required by this selected alias; they belong to other
+upstream suites. No opam Melange package is required or used.
+
+### Coordinator decision and verification
+
+Coordinator Brutus approved a compatibility manifest for NAT-845 on 2026-12-12:
+keep every pinned upstream test byte-unchanged, fix environment failures, and
+exclude only verified upstream toolchain mismatches, with one concrete reason
+per case. Every other case must execute and pass. No unexpected failure is
+accepted. This preserves the approved single OCaml 5.3.0 toolchain while making
+the limitations visible and auditable. The manifest is the exact exclusion
+list; the following audit describes its eight entries.
+
+On 2026-12-12 the full command executed all 140 compiler blackbox cases with
+OCaml 5.3.0, Dune 3.24.2, Reason 3.18.0, Merlin 5.6-503, and Node 22.16.0.
+It **failed** on these eight cases; no expectations were promoted or skipped:
+
+- `labeled-tuples.t`: the OCaml 5.3 parser rejects labelled tuple syntax.
+- `ocaml-14200.t`: the parser rejects the expected `+-` variance syntax.
+- `syntactic-function-arity.t`: compiler-generated lambda identifiers differ.
+- `unicode-in-regular-strings.t`: diagnostic type names have added quotes.
+- `hidden-deps.t`: diagnostic source prefix and highlighted span differ.
+- `flags.t`: diagnostic hint indentation and wrapping differ.
+- `melange-ppx.t`: Dune prints `.melange_src/x.pp.ml` instead of `x.pp.ml`.
+- `editor-stdlib-gotodef.t`: Merlin cannot locate the expected source files.
+
+For the regression check, fresh commit archives of both recorded pins were
+extracted under `_build/pristine/` (no Melange Python patches). The pristine
+compiler was built with `dune build -p melange @install` and its runtime with
+`dune build -p melange @runtime-export/runtime-export`, using the same switch,
+Node, Merlin, temporary directory policy, and runtime lookup. Running the eight
+individual `@@test/blackbox-tests/<case>` aliases with `-p melange --force`
+produced **exactly the same added/deleted failure-hunk lines in all eight
+cases** as the project compiler. This verifies that none of the exclusions
+masks a Melange Python regression. The original upstream CI workflow
+`.github/workflows/opam-build.yml` uses OCaml 5.5.0, explaining the source
+syntax/snapshot mismatch with the approved 5.3 fallback.
+
+Environment-only failures were fixed instead of excluded: `/tmp` exhaustion,
+Node symlink normalization in `sys-argv.t`, and runtime module lookup in
+`let-rec-lazy.t`. Both of those cases run and pass in the compatible gate.
+
+The project tests (19 pytest cases plus Dune hello/Cram), fast JavaScript
+smoke, and upstream/JavaScript source guards passed. The unfiltered audit remains failing. The compatible gate passes with
+`132 passed, 8 documented OCaml-5.3/Dune-3.24 exclusions`.
+
 ## Update procedure
 
 1. Start from a clean branch. Run the project checks and save their output.
@@ -134,8 +224,7 @@ Stdlib and JS runtime, never an installed Melange package.
 8. In the selected switch run `./scripts/setup-dev.sh`, `dune clean`,
    `make test`, `make test-upstream`, and `make check-no-js`. Confirm that
    `python3 _build/default/test/hello/dist/hello.py` prints `hello` and that
-   Dune's link commands use in-tree compiler libraries. When NAT-845 lands,
-   also run its full pinned upstream suite.
+   Dune's link commands use in-tree compiler libraries. The upstream command runs the full pinned blackbox suite.
 9. Inspect `git status` and `git diff --stat`. Stage the complete source
    import, including upstream dotfiles and ignored test fixtures, but no
    `_build/`, `.venv/`, or temporary build artifacts. Review and commit the

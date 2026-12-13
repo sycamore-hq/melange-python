@@ -1,4 +1,7 @@
-(dirs :standard \ docs rfcs nix test playground)
+(dirs :standard \ docs rfcs nix playground)
+
+; Explicit upstream aliases remain available, but project @runtest skips them.
+(vendored_dirs test)
 
 (env
  (dev

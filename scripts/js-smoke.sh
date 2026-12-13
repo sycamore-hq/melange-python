@@ -1,6 +1,6 @@
 #!/bin/sh
 # Prove the JavaScript target still emits console.log for print_endline.
-# The full upstream suite is vendored; NAT-845 enables its execution.
+# Run make test-upstream for the full pinned upstream blackbox suite.
 set -eu
 cd "$(dirname "$0")/.."
 dune build compiler/bin/melpy_main.exe @compiler/project-libs
