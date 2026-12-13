@@ -129,3 +129,50 @@ def test_minimum_and_discovery(native):
     result = run()
     assert result.returncode == 1
     assert 'require >= 20' in result.stderr
+
+
+@pytest.mark.parametrize('excluded', [False, True])
+@pytest.mark.parametrize('file,value,diagnostic', [
+    ('expected.phase', 'compile', 'expected.phase=compile is unsupported'),
+    ('expected.phase', 'bogus', 'expected.phase must be compile or run'),
+    ('expected.typo', 'oops', 'unknown expectation file expected.typo'),
+])
+def test_metadata_fails_before_exclusion(native, excluded, file, value, diagnostic):
+    case, manifest, run = native
+    (case / file).write_text(value)
+    if excluded:
+        manifest.write_text('case_00 | excluded fixture\n')
+    result = run()
+    assert result.returncode == 1
+    assert f'case_00: {diagnostic}' in result.stderr
+    assert 'PASS ' not in result.stdout
+
+
+@pytest.mark.parametrize('required,actual,ok', [
+    (b' needle ', b'needle', False),
+    (b' needle ', b'x needle y', True),
+    (b'   ', b'', False),
+    (b'   ', b'abc', False),
+    (b'   ', b'x   y', True),
+    (b'needle\n', b'needle', False),
+    (b'needle\n', b'needle\n', True),
+])
+def test_contains_preserves_bytes_in_both_runners(tmp_path, required, actual, ok):
+    spec = importlib.util.spec_from_file_location('python_golden', ROOT / 'tests/golden/run_case.py')
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+    (tmp_path / 'expected.stderr.contains').write_bytes(required)
+    result = subprocess.CompletedProcess([], 0, stdout=b'', stderr=actual)
+    assert (not check.compare(tmp_path, result)) == ok
+    assert runner.compare(tmp_path, result, 'run') == ok
+
+
+def test_exact_stderr_is_checked_alongside_contains(tmp_path):
+    spec = importlib.util.spec_from_file_location('python_golden', ROOT / 'tests/golden/run_case.py')
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+    (tmp_path / 'expected.stderr.contains').write_bytes(b'needle')
+    (tmp_path / 'expected.stderr').write_bytes(b'needle')
+    result = subprocess.CompletedProcess([], 0, stdout=b'', stderr=b'x needle y')
+    assert check.compare(tmp_path, result)
+    assert not runner.compare(tmp_path, result, 'run')

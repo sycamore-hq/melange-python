@@ -13,6 +13,27 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def validate_metadata(case):
+    allowed = {'expected.stdout', 'expected.stderr', 'expected.exit',
+               'expected.phase', 'expected.stdout.contains', 'expected.stderr.contains'}
+    for entry in sorted(case.glob('expected.*')):
+        if entry.name not in allowed:
+            raise ValueError(f'{case.name}: unknown expectation file {entry.name}')
+        if not entry.is_file():
+            raise ValueError(f'{case.name}: {entry.name} must be a file')
+    phase_file = case / 'expected.phase'
+    phase = phase_file.read_text().strip() if phase_file.exists() else 'run'
+    if phase not in ('compile', 'run'):
+        raise ValueError(f'{case.name}: expected.phase must be compile or run')
+    exit_file = case / 'expected.exit'
+    if exit_file.exists():
+        try:
+            int(exit_file.read_text().strip())
+        except ValueError as error:
+            raise ValueError(f'{case.name}: expected.exit: {error}') from error
+    return phase
+
+
 def discover(root):
     cases = sorted((p for p in root.iterdir()
                     if p.is_dir() and not p.name.startswith(('.', '_'))),
@@ -22,6 +43,8 @@ def discover(root):
             raise ValueError(f'{case.name}: invalid case name')
         if not (case / 'main.ml').is_file():
             raise ValueError(f'{case.name}: missing main.ml')
+        if validate_metadata(case) == 'compile':
+            raise ValueError(f'{case.name}: expected.phase=compile is unsupported by the native runtime crosscheck')
     return cases
 
 
@@ -55,7 +78,7 @@ def compare(case, result):
         reference = case / f'expected.{stream}'
         contains = case / f'expected.{stream}.contains'
         actual = getattr(result, stream)
-        if contains.exists() and contains.read_bytes().strip() not in actual:
+        if contains.exists() and contains.read_bytes() not in actual:
             problems.append(f'{stream}: missing required substring {contains.read_bytes()!r}')
         if reference.exists() or not contains.exists():
             expected = reference.read_bytes() if reference.exists() else b''

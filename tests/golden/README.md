@@ -49,7 +49,8 @@ python3 -m pytest -q scripts/tests/test_gen_golden_dune.py
 These project test files and scripts are MIT licensed (see the root `LICENSE`).
 
 For diagnostics whose paths vary, `expected.stderr.contains` selects a
-required byte substring instead of an exact stderr comparison. Exit status and
+required byte substring. Every byte is significant, including spaces and final
+newlines. If an exact stderr file is also present, both checks must pass. Exit status and
 stdout are still checked exactly. See [INT_WIDTH_DIFFS.md](INT_WIDTH_DIFFS.md)
 for integer semantics and cases that intentionally differ from native OCaml.
 
@@ -103,3 +104,8 @@ python3 -m pytest -q scripts/tests/test_crosscheck_native.py
 Audit mode requires each excluded case to compile successfully and diverge;
 a newly matching exclusion fails so it can be removed. `--cases` and
 `--exclusions` allow disposable fixture trees for runner contract tests.
+
+Both runners reject unknown `expected.*` files and invalid phase/exit metadata.
+The native crosscheck rejects `expected.phase=compile` with a case-specific
+error: compiler diagnostics are target-specific and this check compares runtime
+behavior only. Metadata validation covers all cases before exclusions are applied.

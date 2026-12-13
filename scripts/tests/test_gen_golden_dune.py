@@ -201,3 +201,11 @@ def test_traceback_substring_still_checks_failure(harness):
     assert run('raise ValueError("wrong exception")\n').returncode == 1
     assert run('print("unreachable")\n1 / 0\n').returncode == 1
     assert run('import sys\nsys.stderr.write("ZeroDivisionError: division by zero\\n")\n').returncode == 1
+
+
+def test_unknown_expectation_file_is_rejected(harness):
+    case, run = harness
+    (case / 'expected.typo').write_text('oops')
+    result = run()
+    assert result.returncode == 1
+    assert 'hello: unknown expectation file expected.typo' in result.stderr
