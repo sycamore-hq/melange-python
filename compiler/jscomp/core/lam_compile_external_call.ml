@@ -362,6 +362,7 @@ let translate_ffi :
   in
   fun cxt arg_types ffi args ~dynamic_import ->
     match ffi with
+    | Python _ -> Location.raise_errorf ~loc:Location.none "Python FFI is not supported for --target js"
     | Js_call
         { external_module_name = module_name; name = fn; variadic; scopes } -> (
         let fn =

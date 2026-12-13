@@ -396,3 +396,29 @@ context before serializing `melc --as-ppx` output for both AST kinds, including
 error ASTs. Downstream rewriters therefore retain `melange.target` and the other
 PPX context cookies. Cram covers two-compiler target conflicts on `.ml`/`.mli`
 and downstream generation of Python raw after an unflagged compiler rewriter.
+NAT-795 passes the resolved compiler target through the serialized PPX cookie
+`melange.target` in `jscomp/core/cmd_ppx_apply.ml`, for implementations,
+interfaces, and `melc --as-ppx`. `bin/melc.ml` restores the inherited target
+in the as-ppx bridge and diagnoses an explicit conflicting target. `ppx/melange_ppx.cppo.ml` runs target validation
+before context-free JS handlers; `ppx/ast_external.ml` checks declarations
+introduced during rewriting, and `ppx/ast_external_process.ml` dispatches the
+Python subset to the separate `py_attributes.ml` handler. `ppx_target.ml`
+resolves standalone flags, context, and mismatches. The common
+`external_ffi_attributes.ml` recognizes Python attributes for external routing.
+
+`jscomp/common/external_ffi_types.ml` and `.mli` append a Python wrapper to
+`External_spec.t`, storing the original Python/alias attribute spellings.
+Existing JS constructor numbers, payloads, and serialized bytes stay unchanged.
+The wrapper travels inside the existing `mel.internal.ffi`, primitive attributes,
+and `Pjs_call` through Lambda/grouped Lam without changing the JS CMJ layout.
+`jscomp/core/lam_convert.cppo.ml` rejects Python-tagged calls on JS, including
+eta-expanded interface externals. `lam_compile_external_call.ml` also rejects
+tagged grouped Lam at the JS dispatch boundary. `lam_primitive.ml` compares
+and analyzes wrapped specs without discarding provenance. Python lowering of
+the new specs is implemented by the following M4 issues; the M2 shim continues
+to recognize its existing untagged Stdlib specifications.
+
+`jscomp/core/js_implementation.cppo.ml` validates serialized FFI annotations in
+both parsed implementations and interfaces before typing/optimization, even
+without a second PPX invocation. It rejects wrong-target unused declarations
+and preserves only the existing M2 console/NaN legacy specification exceptions.

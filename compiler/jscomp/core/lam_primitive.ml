@@ -424,10 +424,11 @@ let external_module_name_option_is_relative = function
   | Some module_name -> external_module_name_is_relative module_name
   | None -> false
 
-let external_spec_uses_relative_module
+let rec external_spec_uses_relative_module
     (ffi : External_ffi_types.External_spec.t) =
   let open External_ffi_types.External_spec in
   match ffi with
+  | Python (_, spec) -> external_spec_uses_relative_module spec
   | Js_var { external_module_name; _ }
   | Js_call { external_module_name; _ }
   | Js_new { external_module_name; _ } ->

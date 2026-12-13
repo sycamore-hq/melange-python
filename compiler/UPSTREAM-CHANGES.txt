@@ -50,4 +50,11 @@ jscomp/core/lam_primitive.mli
 jscomp/core/lam_print.ml
 ppx/ast_extensions.ml
 ppx/ast_extensions.mli
+# NAT-795: Python FFI target context, validation, and provenance.
+jscomp/common/external_ffi_attributes.ml
+jscomp/common/external_ffi_types.ml
+jscomp/common/external_ffi_types.mli
+jscomp/core/lam_compile_external_call.ml
+ppx/ast_external.ml
+ppx/ast_external_process.ml
 ppx/melange_ppx.cppo.ml

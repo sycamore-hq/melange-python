@@ -69,7 +69,42 @@ let output_prefix ?(f = Filename.remove_extension) name =
   | None -> Filename.remove_extension name
   | Some oname -> f oname
 
+(* Validate serialized declarations even when no PPX runs and optimization
+   would erase an unused external. Legacy Stdlib specifications retain the M2
+   compatibility path; other untagged JS specifications stay JS-only. *)
+let ffi_target_mapper =
+  let attribute mapper (attr : Parsetree.attribute) =
+    if attr.attr_name.txt = "mel.internal.ffi" then (
+      match attr.attr_payload with
+      | PStr [{ pstr_desc = Pstr_eval ({ pexp_desc = Pexp_constant const; _ }, _); _ }] ->
+          (match
+#if OCAML_VERSION >= (5, 3, 0)
+            const.pconst_desc
+#else
+            const
+#endif
+          with
+          | Pconst_string (encoded, _, _) ->
+              let module F = Melange_ffi.External_ffi_types in
+              (match !Js_config.emit_target, F.from_string encoded with
+              | Javascript, Ffi_mel (_, _, Python _) ->
+                  Location.raise_errorf ~loc:attr.attr_loc
+                    "Python FFI is not supported for --target js"
+              | Python, Ffi_mel (_, _, Python _) -> ()
+              | Python, Ffi_mel (_, _, spec)
+                  when not (Py_js_ffi_shim.is_console_log spec
+                            || Py_js_ffi_shim.is_float_nan spec) ->
+                  Location.raise_errorf ~loc:attr.attr_loc
+                    "not supported for --target python: JavaScript FFI"
+              | _ -> ())
+          | _ -> ())
+      | _ -> ());
+    Ast_mapper.default_mapper.attribute mapper attr
+  in
+  { Ast_mapper.default_mapper with attribute }
+
 let after_parsing_sig ppf fname ast =
+  let ast = ffi_target_mapper.signature ffi_target_mapper ast in
   let outputprefix = output_prefix fname in
   if !Js_config.as_pp then (
     output_string stdout Config.ast_intf_magic_number;
@@ -172,6 +207,7 @@ let no_export (rest : Parsetree.structure) : Parsetree.structure =
   | _ -> rest
 
 let after_parsing_impl ppf fname (ast : Parsetree.structure) =
+  let ast = ffi_target_mapper.structure ffi_target_mapper ast in
   let outputprefix = output_prefix fname in
   let sourceintf = Filename.remove_extension fname ^ !Config.interface_suffix in
   Js_config.all_module_aliases :=

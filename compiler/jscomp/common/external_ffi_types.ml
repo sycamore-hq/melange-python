@@ -94,9 +94,12 @@ module External_spec = struct
     | Js_get of { name : string; scopes : string list }
     | Js_get_index of { scopes : string list }
     | Js_set_index of { scopes : string list }
+    | Python of string list * t
 
-  let equal t1 t2 =
+  let rec equal t1 t2 =
     match t1 with
+    | Python (names, a) -> (match t2 with Python (other, b) ->
+        List.equal ~eq:String.equal names other && equal a b | _ -> false)
     | Js_var { name = n1; external_module_name = mn1; scopes = ss1 } -> (
         match t2 with
         | Js_var { name = n2; external_module_name = mn2; scopes = ss2 } ->
