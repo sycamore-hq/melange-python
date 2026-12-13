@@ -147,3 +147,12 @@ def test_keyword_variadic_signature_is_rejected():
         return x
     with pytest.raises(TypeError, match='unsupported variadic'):
         curry._1(g, 1)
+
+
+def test_mock_with_partial_spec_uses_callable_dispatch():
+    from unittest.mock import Mock
+
+    m = Mock(spec=curry._1(pow, 2), return_value=42)
+    m._arity = 1
+    assert curry._1(m, 3) == 42
+    m.assert_called_once_with(3)

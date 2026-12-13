@@ -44,7 +44,7 @@ def app(f, args):
         # Dispatch against the original callable, whose optional positional
         # capacity is not captured by a partial's remaining required _arity.
         # Unwrapping also flattens chained partials without recursive calls.
-        if isinstance(f, _Partial):
+        if type(f) is _Partial:
             args = f.args + args[offset:]
             offset = 0
             f = f.function
