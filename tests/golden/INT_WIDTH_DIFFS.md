@@ -21,8 +21,8 @@ these golden cases:
 
 `int_divzero` and `int_modzero` exercise unused operations: the default checked
 mode must raise `CamlError(Division_by_zero)` before reaching the following print.
-`expected.stderr.contains` checks the exception text while allowing traceback
-paths and line numbers to vary.
+Exact `expected.stderr` and exit status 2 reject Python tracebacks and match
+native OCaml. Both cases are included in `make crosscheck-native`.
 
 With `-mel-no-check-div-by-zero`, the Python backend follows the upstream
 unchecked JavaScript operations: division by zero yields integer `0` (the
@@ -45,3 +45,10 @@ Unchecked remainder itself continues to propagate NaN.
 `(to_int32(index + off) & 0xFFFFFFFF) > to_int32(range)`. A range of `-1`
 always reports out of range, including index `0`. Lowering tests cover negative
 ranges and a negative offset that wraps the minimum int32 to the maximum.
+
+`make crosscheck-native` compares all other golden cases against OCaml 5.3.0.
+The complete exclusion list in `scripts/native-crosscheck-exclusions.txt` is
+`int_bits`, `int_divmod`, and `int_wrap`, for the width differences above.
+Run `./scripts/crosscheck-native.sh --audit-excluded` to compile and execute
+these too and require each to diverge. The M2 audit compiled all 50 cases:
+47 matched byte-for-byte and only these three differed, all on stdout.

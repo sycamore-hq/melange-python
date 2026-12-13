@@ -25,6 +25,8 @@ jobs:
         run: opam exec -- ./scripts/setup-dev.sh
       - name: Run project tests
         run: opam exec -- make test
+      - name: Compare golden output with native OCaml
+        run: opam exec -- make crosscheck-native
       - name: Run pinned upstream JavaScript blackbox suite
         run: opam exec -- make test-upstream
       - name: Check for handwritten JavaScript

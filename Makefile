@@ -1,4 +1,4 @@
-.PHONY: test test-upstream test-upstream-smoke check-no-js
+.PHONY: test test-upstream test-upstream-smoke check-no-js crosscheck-native
 
 # setup-dev.sh creates .venv when the system Python cannot install pytest.
 ifneq ($(wildcard .venv/bin/python),)
@@ -22,3 +22,7 @@ test-upstream-smoke:
 
 check-no-js:
 	scripts/check-no-js.sh
+
+# Shared semantics against the pinned native OCaml toolchain.
+crosscheck-native:
+	./scripts/crosscheck-native.sh
