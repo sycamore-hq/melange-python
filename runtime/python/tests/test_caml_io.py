@@ -288,3 +288,103 @@ def test_read_blocked_error():
     ch = io.Channel(Blocked())
     raises_ocaml("Sys_blocked_io", io.caml_ml_input_char, ch)
     raises_ocaml("Sys_blocked_io", io.caml_ml_input_scan_line, ch)
+
+
+
+def test_buffered_stdin_without_descriptor(monkeypatch):
+    import io as host_io
+    stdin = host_io.TextIOWrapper(host_io.BufferedReader(host_io.BytesIO(b"A")))
+    monkeypatch.setattr(sys, "stdin", stdin)
+    ch = io.caml_ml_open_descriptor_in(0)
+    assert io.caml_ml_input_char(ch) == 65
+    raises_ocaml("End_of_file", io.caml_ml_input_char, ch)
+    io.caml_ml_seek_in(ch, 0)
+    assert io.caml_ml_channel_size(ch) == 1
+    assert io.caml_ml_input_scan_line(ch) == -1
+    assert io.caml_ml_pos_in(ch) == 0
+    assert io.caml_ml_input_char(ch) == 65
+
+
+def test_text_stdin_byte_seek_replay(monkeypatch):
+    import io as host_io
+    monkeypatch.setattr(sys, "stdin", host_io.StringIO("éZ"))
+    ch = io.caml_ml_open_descriptor_in(0)
+    assert io.caml_ml_input_char(ch) == 195
+    saved = io.caml_ml_pos_in(ch)
+    assert saved == 1
+    assert io.caml_ml_input_char(ch) == 169
+    io.caml_ml_seek_in(ch, saved)
+    assert io.caml_ml_input_char(ch) == 169
+    assert io.caml_ml_input_char(ch) == 90
+
+
+def test_text_stdin_emoji_byte_positions(monkeypatch):
+    import io as host_io
+    monkeypatch.setattr(sys, "stdin", host_io.StringIO("😀Z"))
+    ch = io.caml_ml_open_descriptor_in(0)
+    assert io.caml_ml_channel_size(ch) == 5
+    assert io.caml_ml_input_char(ch) == 0xf0
+    assert io.caml_ml_pos_in(ch) == io.caml_ml_pos_in_64(ch) == 1
+    assert io.caml_ml_channel_size_64(ch) == 5
+    assert bytes(io.caml_ml_input_char(ch) for _ in range(3)) == b"\x9f\x98\x80"
+    assert io.caml_ml_pos_in(ch) == io.caml_ml_pos_in_64(ch) == 4
+    io.caml_ml_seek_in_64(ch, 2)
+    assert io.caml_ml_input_char(ch) == 0x98
+    assert io.caml_ml_input_scan_line(ch) == -2
+    assert io.caml_ml_pos_in(ch) == 3
+    assert io.caml_ml_channel_size(ch) == 5
+    assert io.caml_ml_pos_in(ch) == 3
+    assert bytes(io.caml_ml_input_char(ch) for _ in range(2)) == b"\x80Z"
+    assert io.caml_ml_pos_in_64(ch) == 5
+
+
+def test_text_stdin_initial_cursor(monkeypatch):
+    import io as host_io
+    stdin = host_io.StringIO("é😀Z")
+    stdin.seek(1)
+    monkeypatch.setattr(sys, "stdin", stdin)
+    ch = io.caml_ml_open_descriptor_in(0)
+    assert io.caml_ml_pos_in(ch) == 2
+    assert io.caml_ml_input_char(ch) == 0xf0
+    assert io.caml_ml_pos_in(ch) == 3
+    assert io.caml_ml_channel_size(ch) == 7
+    io.caml_ml_seek_in(ch, 1)
+    assert io.caml_ml_input_char(ch) == 0xa9
+
+
+
+def test_seekable_text_wrapper_byte_view():
+    import io as host_io
+    text = host_io.TextIOWrapper(host_io.BytesIO("é😀Z".encode()), encoding="utf-8")
+    assert text.read(1) == "é"
+    ch = io.Channel(text)
+    assert io.caml_ml_pos_in(ch) == 2
+    assert io.caml_ml_channel_size(ch) == 7
+    assert io.caml_ml_input_char(ch) == 0xf0
+    io.caml_ml_seek_in(ch, 3)
+    assert io.caml_ml_input_char(ch) == 0x9f
+    io.caml_ml_close_channel(ch)
+    raises_ocaml("Sys_error", io.caml_ml_input_char, ch)
+
+
+def test_nonseekable_text_byte_position():
+    import io as host_io
+    class TextPipe(host_io.StringIO):
+        def seekable(self):
+            return False
+
+        def tell(self):
+            raise host_io.UnsupportedOperation("tell")
+
+        def seek(self, *args):
+            raise host_io.UnsupportedOperation("seek")
+
+    ch = io.Channel(TextPipe("😀Z"))
+    assert io.caml_ml_input_char(ch) == 0xf0
+    assert io.caml_ml_pos_in(ch) == 1
+    assert io.caml_ml_input_scan_line(ch) == -4
+    assert io.caml_ml_pos_in(ch) == 1
+    assert bytes(io.caml_ml_input_char(ch) for _ in range(4)) == b"\x9f\x98\x80Z"
+    assert io.caml_ml_pos_in_64(ch) == 5
+    raises_ocaml("Sys_error", io.caml_ml_seek_in, ch, 0)
+    raises_ocaml("Sys_error", io.caml_ml_channel_size, ch)

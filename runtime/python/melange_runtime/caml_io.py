@@ -40,6 +40,8 @@ class Channel:
         self.file = file
         self.output = output
         self.pending = bytearray()
+        self.text_input = None
+        self.text_bytes_read = 0
         self.closed = False
         self.name = ""
         self.binary = True
@@ -75,6 +77,8 @@ def caml_ml_close_channel(ch):
     finally:
         ch.closed = True
         ch.pending.clear()
+        if ch.text_input is not None:
+            ch.text_input.close()
         if ch in _outputs:
             _outputs.remove(ch)
 
@@ -145,19 +149,65 @@ def caml_ml_output_int(ch, value):
     _write(ch, (value & 0xffffffff).to_bytes(4, "big"))
 
 
+def _input_file(ch):
+    """Give seekable text-only inputs a stable byte-addressed view.
+
+    Python text offsets are characters or opaque cookies. A byte snapshot keeps
+    positions, seeks into a UTF-8 character, and sizes in one coordinate system.
+    Binary-backed stdin already uses its buffer and never takes this path.
+    """
+    if not isinstance(ch.file, io.TextIOBase) or not ch.file.seekable():
+        return ch.file
+    if ch.text_input is None:
+        if isinstance(ch.file, io.StringIO):
+            text = ch.file.getvalue()
+            position = ch.file.tell()
+            raw = encode(text)
+            offset = len(encode(text[:position])) + max(0, position - len(text))
+        else:
+            cookie = ch.file.tell()
+            try:
+                ch.file.seek(0)
+                prefix = bytearray()
+                while ch.file.tell() != cookie:
+                    char = ch.file.read(1)
+                    if not char:
+                        raise OSError("cannot map text position to byte offset")
+                    prefix.extend(encode(char))
+                offset = len(prefix)
+                raw = prefix + encode(ch.file.read())
+            finally:
+                ch.file.seek(cookie)
+        ch.text_input = io.BytesIO(raw)
+        ch.text_input.seek(offset)
+    return ch.text_input
+
+
+def _nonblocking(file):
+    try:
+        return not os.get_blocking(file.fileno())
+    except (AttributeError, OSError, ValueError):
+        # Embedded BufferedReaders can wrap BytesIO instead of an OS fd.
+        return False
+
+
 def _read_chunk(ch, length):
-    if isinstance(ch.file, io.TextIOBase):
-        raw = ch.file.read(1)
+    file = _input_file(ch)
+    if isinstance(file, io.TextIOBase):
+        raw = file.read(1)
     else:
-        read = getattr(ch.file, "read1", ch.file.read)
+        read = getattr(file, "read1", file.read)
         # BufferedReader.read1 turns EAGAIN into b"", losing the distinction
         # from EOF. Its read method retains None for a nonblocking descriptor.
-        if isinstance(ch.file, io.BufferedReader) and not os.get_blocking(ch.file.fileno()):
-            read = ch.file.read
+        if isinstance(file, io.BufferedReader) and _nonblocking(file):
+            read = file.read
         raw = read(length)
     if raw is None:
         raise CamlError(Sys_blocked_io)
-    return encode(raw) if isinstance(raw, str) else raw
+    if isinstance(raw, str):
+        raw = encode(raw)
+        ch.text_bytes_read += len(raw)
+    return raw
 
 
 @io_operation
@@ -214,7 +264,9 @@ def caml_ml_input_scan_line(ch):
 @io_operation
 def caml_ml_pos_in_64(ch):
     ch.check(False)
-    return ch.file.tell() - len(ch.pending)
+    file = _input_file(ch)
+    position = ch.text_bytes_read if isinstance(file, io.TextIOBase) else file.tell()
+    return position - len(ch.pending)
 
 
 @io_operation
@@ -226,7 +278,7 @@ def caml_ml_pos_out_64(ch):
 @io_operation
 def caml_ml_seek_in(ch, position):
     ch.check(False)
-    ch.file.seek(position)
+    _input_file(ch).seek(position)
     ch.pending.clear()
 
 
@@ -241,7 +293,16 @@ def caml_ml_channel_size_64(ch):
     ch.check()
     if ch.output:
         ch.file.flush()
-    return os.fstat(ch.file.fileno()).st_size
+    file = ch.file if ch.output else _input_file(ch)
+    try:
+        return os.fstat(file.fileno()).st_size
+    except (AttributeError, OSError, ValueError):
+        # Memory-backed streams have no descriptor; preserve their byte cursor.
+        position = file.tell()
+        try:
+            return file.seek(0, os.SEEK_END)
+        finally:
+            file.seek(position)
 
 
 caml_ml_seek_in_64 = caml_ml_seek_in
