@@ -639,3 +639,12 @@ NaN and functional-value semantics are covered by structural_compare.
 
 NAT-807 review: module publication now emits an ordered runtime-field descriptor
 separate from public exports, so erased aliases do not enter structural traversal.
+
+### NAT-809: Python channel and system dispatch
+
+The Python-only dispatcher, lowering, printer and runtime census now cover
+channel I/O and system services. The census distinguishes individual Pctconst
+values. Word_size/Int_size (32), Max_wosize (2147483647), and Ostype_cygwin
+(false) already fold in the shared conversion. The remaining constants lower
+to Python runtime queries; Backend_type is Other "Python". Runtime5 is absent
+from the pinned OCaml 5.3 Lambda and Lam_compat constant types.

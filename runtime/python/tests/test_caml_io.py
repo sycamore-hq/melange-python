@@ -14,3 +14,179 @@ def test_print_string_and_flush(capsys):
     out, err = capsys.readouterr()
     assert out == "hello"
     assert err == ""
+
+
+# SPDX-License-Identifier: MIT
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+import pytest
+from melange_runtime import caml_io as io, caml_sys as system
+from melange_runtime.caml_exceptions import CamlError
+
+
+def raises_ocaml(name, fn, *args):
+    with pytest.raises(CamlError) as caught:
+        fn(*args)
+    assert caught.value.value["MEL_EXN_ID"] == name
+
+
+def test_file_roundtrip(tmp_path):
+    path = tmp_path / "bytes"
+    out = io.caml_ml_open_descriptor_out(os.open(path, os.O_WRONLY | os.O_CREAT, 0o600))
+    raw = b"A\xc3\xa9\xff\x00"
+    text = raw.decode("utf-8", "surrogateescape")
+    io.caml_ml_output(out, text, 1, 3)
+    io.caml_ml_output_bytes(out, bytearray(raw), 0, len(raw))
+    io.caml_ml_output_char(out, 255)
+    io.caml_ml_output_int(out, -2147483647)
+    io.caml_ml_flush(out)
+    assert path.read_bytes() == raw[1:4] + raw + b"\xff\x80\x00\x00\x01"
+    assert io.caml_ml_pos_out(out) == 13
+    assert io.caml_ml_channel_size_64(out) == 13
+    assert io.caml_ml_pos_out_64(out) == 13
+    io.caml_ml_seek_out_64(out, 0)
+    io.caml_ml_output_char(out, 33)
+    io.caml_ml_seek_out(out, 13)
+    io.caml_ml_set_channel_name(out, "named")
+    io.caml_ml_set_binary_mode(out, True)
+    channels = io.caml_ml_out_channels_list()
+    assert channels["hd"] is out
+    io.caml_ml_close_channel(out)
+    assert out.closed
+    raises_ocaml("Sys_error", io.caml_ml_flush, out)
+    raises_ocaml("Sys_error", io.caml_ml_output_char, out, 65)
+    io.caml_ml_close_channel(out)
+
+    inp = io.caml_ml_open_descriptor_in(os.open(path, os.O_RDONLY))
+    assert io.caml_ml_channel_size(inp) == 13
+    assert io.caml_ml_input_char(inp) == 33
+    data = bytearray(8)
+    assert io.caml_ml_input(inp, data, 0, 8) == 8
+    assert data == (raw[2:4] + raw + b"\xff")
+    assert io.caml_ml_input_int(inp) == -2147483647
+    assert io.caml_ml_pos_in_64(inp) == 13
+    raises_ocaml("End_of_file", io.caml_ml_input_char, inp)
+    raises_ocaml("End_of_file", io.caml_ml_input_int, inp)
+    assert io.caml_ml_input(inp, data, 0, 8) == 0
+    io.caml_ml_seek_in_64(inp, 0)
+    assert io.caml_ml_pos_in(inp) == 0
+    io.caml_ml_seek_in(inp, 12)
+    raises_ocaml("End_of_file", io.caml_ml_input_int, inp)
+    io.caml_ml_close_channel(inp)
+    raises_ocaml("Sys_error", io.caml_ml_input_char, inp)
+
+
+@pytest.mark.parametrize("offset,length", [(-1, 1), (0, -1), (2, 2), (4, 0)])
+def test_bounds(tmp_path, offset, length):
+    path = tmp_path / "file"
+    path.write_bytes(b"abc")
+    inp = io.caml_ml_open_descriptor_in(os.open(path, os.O_RDONLY))
+    out = io.caml_ml_open_descriptor_out(os.open(path, os.O_WRONLY))
+    try:
+        raises_ocaml("Invalid_argument", io.caml_ml_input, inp, bytearray(3), offset, length)
+        raises_ocaml("Invalid_argument", io.caml_ml_output, out, "abc", offset, length)
+        raises_ocaml("Invalid_argument", io.caml_ml_output_bytes, out, bytearray(3), offset, length)
+    finally:
+        io.caml_ml_close_channel(inp)
+        io.caml_ml_close_channel(out)
+
+
+def test_scan_line(tmp_path):
+    path = tmp_path / "lines"
+    path.write_bytes(b"ab\n" + b"x" * io.BUFFER_SIZE + b"tail")
+    ch = io.caml_ml_open_descriptor_in(os.open(path, os.O_RDONLY))
+    try:
+        assert io.caml_ml_input_scan_line(ch) == 3
+        assert io.caml_ml_input_scan_line(ch) == 3
+        assert io.caml_ml_pos_in(ch) == 0
+        assert bytes(io.caml_ml_input_char(ch) for _ in range(3)) == b"ab\n"
+        # The retained remainder of the first refill is reported negatively.
+        n = io.caml_ml_input_scan_line(ch)
+        assert n == -io.BUFFER_SIZE
+        buf = bytearray(-n)
+        assert io.caml_ml_input(ch, buf, 0, -n) == -n
+        assert buf == b"x" * io.BUFFER_SIZE
+        assert io.caml_ml_input_scan_line(ch) == -4
+        assert io.caml_ml_input_char(ch) == ord("t")
+        assert io.caml_ml_input_scan_line(ch) == -3
+        io.caml_ml_seek_in(ch, path.stat().st_size)
+        assert io.caml_ml_input_scan_line(ch) == 0
+    finally:
+        io.caml_ml_close_channel(ch)
+
+
+def run_python(source, *args, merged=False):
+    env = dict(os.environ, PYTHONPATH=str(Path(io.__file__).resolve().parents[1]))
+    return subprocess.run([sys.executable, "-c", source, *map(str, args)], env=env,
+                          stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT if merged else subprocess.PIPE)
+
+
+@pytest.mark.parametrize("explicit_exit", [False, True])
+def test_exit_flush(tmp_path, explicit_exit):
+    path = tmp_path / "exit"
+    result = run_python("""
+import sys
+from melange_runtime import caml_io as io, caml_sys as s
+ch = io.caml_ml_open_descriptor_out(s.caml_sys_open(sys.argv[1],
+    {"hd": 1, "tl": {"hd": 3, "tl": {"hd": 4, "tl": 0}}}, 384))
+io.caml_ml_output(ch, "buffered", 0, 8)
+""" + ("s.caml_sys_exit(7)" if explicit_exit else ""), path)
+    assert result.returncode == (7 if explicit_exit else 0)
+    assert result.stderr == b""
+    assert path.read_bytes() == b"buffered"
+
+
+def test_standard_descriptors_and_order():
+    result = run_python("""
+from melange_runtime import caml_io as io
+a = io.caml_ml_open_descriptor_out(1)
+b = io.caml_ml_open_descriptor_out(2)
+for ch, text in [(a, "a"), (b, "b"), (a, "c"), (b, "d")]:
+    io.caml_ml_output(ch, text, 0, 1)
+    io.caml_ml_flush(ch)
+io.caml_print_endline("é")
+io.caml_prerr_endline("\\udcff")
+""", merged=True)
+    assert result.returncode == 0
+    assert result.stdout == b"abcd\xc3\xa9\n\xff\n"
+
+
+def test_standard_input():
+    result = subprocess.run([sys.executable, "-c", """
+from melange_runtime import caml_io as io
+ch = io.caml_ml_open_descriptor_in(0)
+assert io.caml_ml_input_char(ch) == 255
+"""], input=b"\xff", capture_output=True,
+        env=dict(os.environ, PYTHONPATH=str(Path(io.__file__).resolve().parents[1])))
+    assert result.returncode == 0, result.stderr
+
+
+def test_marshal_rejected():
+    raises_ocaml("Invalid_argument", io.caml_input_value, None)
+    raises_ocaml("Invalid_argument", io.caml_output_value, None, None, 0)
+
+
+def test_invalid_descriptor():
+    raises_ocaml("Sys_error", io.caml_ml_open_descriptor_in, -1)
+    raises_ocaml("Sys_error", io.caml_ml_open_descriptor_out, -1)
+
+
+def test_pipe_input_returns_available_bytes():
+    env = dict(os.environ, PYTHONPATH=str(Path(io.__file__).resolve().parents[1]))
+    result = subprocess.run([sys.executable, "-c", """
+import os
+from melange_runtime import caml_io as io
+reader, writer = os.pipe()
+os.write(writer, b"abc")
+ch = io.caml_ml_open_descriptor_in(reader)
+buf = bytearray(10)
+assert io.caml_ml_input(ch, buf, 0, 10) == 3
+assert buf[:3] == b"abc"
+os.close(writer)
+io.caml_ml_close_channel(ch)
+"""], env=env, capture_output=True, timeout=10)
+    assert result.returncode == 0, result.stderr

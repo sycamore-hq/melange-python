@@ -1,24 +1,278 @@
-"""Stdlib-facing I/O for generated Python."""
-
 # SPDX-License-Identifier: MIT
+"""OCaml byte channels, including non-consuming line scans and exit flushing."""
 
+import atexit
+import functools
+import os
 import sys
 
+from .caml_block import Block
+from .caml_exceptions import CamlError, End_of_file
+from .caml_string import encode, decode, invalid
 
-def print_string(text: str) -> None:
-    stream = sys.stdout
-    if hasattr(stream, "buffer"):
-        stream.flush()
-        stream.buffer.write(text.encode("utf-8", "surrogateescape"))
+BUFFER_SIZE = 65536
+_outputs = []
+
+
+def sys_error(error):
+    raise CamlError(Block({"MEL_EXN_ID": "Sys_error", "_1": str(error)},
+                          tag=0, fields=("MEL_EXN_ID", "_1"))) from None
+
+
+def io_operation(fn):
+    @functools.wraps(fn)
+    def checked(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except (OSError, ValueError) as error:
+            sys_error(error)
+    return checked
+
+
+class Channel:
+    def __init__(self, file, output=False):
+        self.file = file
+        self.output = output
+        self.pending = bytearray()
+        self.closed = False
+        self.name = ""
+        self.binary = True
+        if output:
+            _outputs.append(self)
+
+    def check(self, output=None):
+        if self.closed or self.file.closed:
+            sys_error("Bad file descriptor")
+        if output is not None and self.output != output:
+            sys_error("Bad file descriptor")
+
+
+@io_operation
+def caml_ml_open_descriptor_in(fd):
+    return Channel(getattr(sys.stdin, "buffer", sys.stdin) if fd == 0
+                   else os.fdopen(fd, "rb"))
+
+
+@io_operation
+def caml_ml_open_descriptor_out(fd):
+    stream = {1: sys.stdout, 2: sys.stderr}.get(fd)
+    return Channel(getattr(stream, "buffer", stream) if stream is not None
+                   else os.fdopen(fd, "wb"), True)
+
+
+@io_operation
+def caml_ml_close_channel(ch):
+    if ch.closed:
+        return
+    try:
+        ch.file.close()
+    finally:
+        ch.closed = True
+        ch.pending.clear()
+        if ch in _outputs:
+            _outputs.remove(ch)
+
+
+@io_operation
+def caml_ml_flush(ch):
+    ch.check(True)
+    ch.file.flush()
+
+
+def flush_all():
+    for ch in list(_outputs):
+        try:
+            caml_ml_flush(ch)
+        except CamlError:
+            pass  # flush every channel even when another channel has failed
+
+
+atexit.register(flush_all)
+
+
+def caml_ml_out_channels_list(_unit=None):
+    result = 0
+    for ch in _outputs:
+        if not ch.closed and not ch.file.closed:
+            result = Block({"hd": ch, "tl": result}, tag=0, fields=("hd", "tl"))
+    return result
+
+
+def _range(data, offset, length, name):
+    if offset < 0 or length < 0 or offset > len(data) - length:
+        invalid(name)
+
+
+@io_operation
+def _write(ch, data):
+    ch.check(True)
+    # Text-only streams are useful for embedding and pytest's capture streams.
+    import io
+    if isinstance(ch.file, io.TextIOBase):
+        ch.file.write(decode(data))
     else:
-        stream.write(text)
+        view = memoryview(data)
+        while view:
+            n = ch.file.write(view)
+            if not n:
+                sys_error("output: short write")
+            view = view[n:]
 
 
-def print_endline(text: str) -> None:
-    print_string(text)
-    print_string("\n")
+def caml_ml_output(ch, text, offset, length):
+    raw = encode(text)
+    _range(raw, offset, length, "output")
+    _write(ch, raw[offset:offset + length])
+
+
+def caml_ml_output_bytes(ch, data, offset, length):
+    _range(data, offset, length, "output")
+    _write(ch, data[offset:offset + length])
+
+
+def caml_ml_output_char(ch, char):
+    _write(ch, bytes([char & 255]))
+
+
+def caml_ml_output_int(ch, value):
+    _write(ch, (value & 0xffffffff).to_bytes(4, "big"))
+
+
+@io_operation
+def _read(ch, length):
+    ch.check(False)
+    if not length:
+        return b""
+    if ch.pending:
+        data = bytes(ch.pending[:length])
+        del ch.pending[:length]
+        return data
+    data = getattr(ch.file, "read1", ch.file.read)(length)
+    return encode(data) if isinstance(data, str) else data
+
+
+def caml_ml_input(ch, data, offset, length):
+    _range(data, offset, length, "input")
+    raw = _read(ch, length)
+    data[offset:offset + len(raw)] = raw
+    return len(raw)
+
+
+def caml_ml_input_char(ch):
+    raw = _read(ch, 1)
+    if not raw:
+        raise CamlError(End_of_file)
+    return raw[0]
+
+
+def caml_ml_input_int(ch):
+    raw = bytearray()
+    while len(raw) < 4:
+        part = _read(ch, 4 - len(raw))
+        if not part:
+            raise CamlError(End_of_file)
+        raw.extend(part)
+    return int.from_bytes(raw, "big", signed=True)
+
+
+@io_operation
+def caml_ml_input_scan_line(ch):
+    ch.check(False)
+    while True:
+        newline = ch.pending.find(b"\n")
+        if newline >= 0:
+            return newline + 1
+        if len(ch.pending) >= BUFFER_SIZE:
+            return -len(ch.pending)
+        read = getattr(ch.file, "read1", ch.file.read)
+        raw = read(BUFFER_SIZE - len(ch.pending))
+        if not raw:
+            return -len(ch.pending)
+        ch.pending.extend(encode(raw) if isinstance(raw, str) else raw)
+
+
+@io_operation
+def caml_ml_pos_in(ch):
+    ch.check(False)
+    return ch.file.tell() - len(ch.pending)
+
+
+@io_operation
+def caml_ml_pos_out(ch):
+    ch.check(True)
+    return ch.file.tell()
+
+
+@io_operation
+def caml_ml_seek_in(ch, position):
+    ch.check(False)
+    ch.file.seek(position)
+    ch.pending.clear()
+
+
+@io_operation
+def caml_ml_seek_out(ch, position):
+    ch.check(True)
+    ch.file.seek(position)
+
+
+@io_operation
+def caml_ml_channel_size(ch):
+    ch.check()
+    if ch.output:
+        ch.file.flush()
+    return os.fstat(ch.file.fileno()).st_size
+
+
+caml_ml_pos_in_64 = caml_ml_pos_in
+caml_ml_pos_out_64 = caml_ml_pos_out
+caml_ml_seek_in_64 = caml_ml_seek_in
+caml_ml_seek_out_64 = caml_ml_seek_out
+caml_ml_channel_size_64 = caml_ml_channel_size
+
+
+@io_operation
+def caml_ml_set_binary_mode(ch, binary):
+    ch.check()
+    ch.binary = binary
+    if os.name == "nt":
+        import msvcrt
+        msvcrt.setmode(ch.file.fileno(), os.O_BINARY if binary else os.O_TEXT)
+
+
+def caml_ml_set_channel_name(ch, name):
+    ch.name = name
+
+
+def caml_input_value(ch):
+    invalid("Marshal.input: unsupported by the Python runtime")
+
+
+def caml_output_value(ch, value, flags):
+    invalid("Marshal.output: unsupported by the Python runtime")
+
+
+def print_string(text):
+    # Preserve the M1/M2 entry points, including dynamic capture streams.
+    ch = Channel(getattr(sys.stdout, "buffer", sys.stdout))
+    ch.output = True
+    _write(ch, encode(text))
+
+
+def print_endline(text):
+    print_string(text + "\n")
     flush()
 
 
-def flush() -> None:
+def flush():
     sys.stdout.flush()
+
+
+caml_print_endline = print_endline
+
+
+def caml_prerr_endline(text):
+    ch = Channel(getattr(sys.stderr, "buffer", sys.stderr))
+    ch.output = True
+    _write(ch, encode(text + "\n"))
+    caml_ml_flush(ch)

@@ -111,3 +111,6 @@ jscomp/core/py_dispatch_primitive.ml
 jscomp/core/lam_compile_python.ml
 
 jscomp/core/py_dump.ml
+
+# NAT-809: Python-only channel/system dispatcher, lowering, printer and runtime
+# census changed; no imported upstream files changed.

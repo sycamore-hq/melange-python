@@ -66,7 +66,7 @@ let write path code =
               let detail = Format.asprintf "%a" Printlambda.primitive primitive in
               let detailed =
                 match primitive with
-                | Lambda.Pmakearray _ | Pbswap16 | Pbbswap _
+                | Lambda.Pctconst _ | Lambda.Pmakearray _ | Pbswap16 | Pbbswap _
                 | Pbintofint _ | Pintofbint _ | Pcvtbint _ | Pnegbint _
                 | Paddbint _ | Psubbint _ | Pmulbint _ | Pdivbint _
                 | Pmodbint _ | Pandbint _ | Porbint _ | Pxorbint _
