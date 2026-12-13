@@ -122,16 +122,16 @@ def value(name, *payload):
     ('Not_found', (), 'Not_found'),
     ('Division_by_zero', (), 'Division_by_zero'),
     ('End_of_file', (), 'End_of_file'),
-    ('Stack_overflow', (), 'Stack_overflow'),
-    ('Out_of_memory', (), 'Out_of_memory'),
+    ('Stack_overflow', (), 'Stack overflow'),
+    ('Out_of_memory', (), 'Out of memory'),
     ('Sys_blocked_io', (), 'Sys_blocked_io'),
     ('Stdlib.Exit/1', (), 'Stdlib.Exit'),
     ('Failure', ('boom',), 'Failure("boom")'),
     ('Invalid_argument', ('bad',), 'Invalid_argument("bad")'),
     ('Sys_error', ('bad',), 'Sys_error("bad")'),
-    ('Match_failure', (('f', 2, 3),), 'Match_failure("f", 2, 3)'),
-    ('Assert_failure', (('f', 2, 3),), 'Assert_failure("f", 2, 3)'),
-    ('Undefined_recursive_module', (('f', 2, 3),), 'Undefined_recursive_module("f", 2, 3)'),
+    ('Match_failure', (('f', 2, 3),), 'File "f", line 2, characters 3-8: Pattern matching failed'),
+    ('Assert_failure', (('f', 2, 3),), 'File "f", line 2, characters 3-9: Assertion failed'),
+    ('Undefined_recursive_module', (('f', 2, 3),), 'File "f", line 2, characters 3-9: Undefined recursive module'),
     ('Test.E/123', (), 'Test.E'),
     ('Test.One/2', (7,), 'Test.One(7)'),
     ('Test.Many/1', (3, 's', True, None, 120, 1.5, (1, 2), [1]),
@@ -141,8 +141,7 @@ def value(name, *payload):
     ('Test.Slash/not_a_counter', (), 'Test.Slash/not_a_counter'),
 ])
 def test_format_exception(name, payload, expected):
-    # Expected strings verified against native OCaml 5.3.0 fatal output;
-    # user scalar payloads follow Printexc.to_string.
+    # Expected strings verified against native OCaml 5.3.0 Printexc.to_string.
     assert exn.format_exception(value(name, *payload)) == expected
 
 
@@ -199,7 +198,7 @@ handle_uncaught(CamlError({"MEL_EXN_ID": "Assert_failure", "_1": ("é\\udcff", 1
         capture_output=True)
     assert result.returncode == 2
     assert result.stdout == b'before\n'
-    assert result.stderr == (b'Fatal error: exception Assert_failure("\\195\\169\\255", 1, 2)\n')
+    assert result.stderr == (b'Fatal error: exception File "\xc3\xa9\xff", line 1, characters 2-8: Assertion failed\n')
 
 
 def test_handle_foreign_bytes_under_ascii():
@@ -216,3 +215,28 @@ handle_uncaught(CamlError(internal_to_ocaml_exception(ValueError("é\\udcff"))))
     assert result.returncode == 2
     assert result.stdout == (b'before\nFatal error: exception '
                              b'Melange_python.Error(ValueError: \xc3\xa9\xff)\n')
+
+
+def test_format_immediate_runtime_values():
+    from melange_runtime.caml_option import NONE
+    from melange_runtime.caml_polyvar import poly_tag
+    assert exn.format_exception(value('Probe.E/1', poly_tag('Foo'), NONE)) == (
+        'Probe.E(3505894, 0)')
+
+
+@pytest.mark.parametrize('codepoint', [0xd800, 0xdc00, 0xdc7f, 0xdd00, 0xdfff])
+def test_handle_foreign_lone_surrogate_under_ascii(codepoint):
+    import os
+    import subprocess
+    import sys
+    result = subprocess.run([sys.executable, '-c', f"""
+from melange_runtime.caml_exceptions import *
+handle_uncaught(CamlError(internal_to_ocaml_exception(ValueError(chr({codepoint})))))
+"""], env=dict(os.environ, PYTHONIOENCODING='ascii:strict',
+               PYTHONPATH=str(Path(__file__).resolve().parents[1])), capture_output=True)
+    assert result.returncode == 2
+    assert result.stdout == b''
+    assert result.stderr == (
+        f'Fatal error: exception Melange_python.Error(ValueError: \\u{codepoint:04x})\n'
+    ).encode('ascii')
+    assert b'Traceback' not in result.stderr

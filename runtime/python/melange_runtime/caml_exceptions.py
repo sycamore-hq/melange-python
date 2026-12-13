@@ -102,7 +102,11 @@ def _quoted(value):
 
 
 def _format_field(value):
-    if value is None:
+    from .caml_option import NONE
+    from .caml_polyvar import _PolyTag
+    if type(value) is _PolyTag:
+        return str(value.ocaml_hash)
+    if value is None or value is NONE:
         return "0"  # OCaml unit is an immediate zero.
     if isinstance(value, bool):
         return str(int(value))
@@ -118,19 +122,37 @@ def _format_field(value):
 
 
 def format_exception(exn_value):
-    """OCaml 5.3 fatal-exception text, using Printexc scalar payload rules."""
+    """The default OCaml 5.3 Printexc.to_string (without registered printers)."""
     exn_id = exn_value["MEL_EXN_ID"]
     name = re.sub(r"/\d+$", "", exn_id)
-    if (exn_id in {"Match_failure", "Assert_failure", "Undefined_recursive_module"}
+    if exn_id == "Out_of_memory":
+        return "Out of memory"
+    if exn_id == "Stack_overflow":
+        return "Stack overflow"
+    locations = {
+        "Match_failure": (5, "Pattern matching failed"),
+        "Assert_failure": (6, "Assertion failed"),
+        "Undefined_recursive_module": (6, "Undefined recursive module"),
+    }
+    if (exn_id in locations
             and "_1" in exn_value):
         file, line, col = exn_value["_1"]
-        return f"{name}({_quoted(file)}, {line}, {col})"
+        width, message = locations[exn_id]
+        # OCaml's location format uses %s for the filename, not %S.
+        return (f'File "{file}", line {line}, characters {col}-{col + width}: '
+                f'{message}')
     if exn_id == FOREIGN_EXN_ID:
         error = exn_value["_1"]
         try:
             detail = str(error)
         except Exception:
             detail = "_"
+        # Preserve surrogateescaped OCaml bytes, but escape other lone Python
+        # surrogates, which UTF-8/surrogateescape cannot encode.
+        detail = ''.join(f"\\u{ord(c):04x}"
+                         if 0xd800 <= ord(c) <= 0xdfff
+                         and not 0xdc80 <= ord(c) <= 0xdcff else c
+                         for c in detail)
         return f"{name}({type(error).__name__}: {detail})"
     fields = getattr(exn_value, "ocaml_fields", tuple(exn_value))
     payload = [_format_field(exn_value[key]) for key in fields if key != "MEL_EXN_ID"]

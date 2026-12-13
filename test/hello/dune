@@ -8,6 +8,8 @@
   ../../runtime/python/melange_runtime/caml_exceptions.py
   ../../runtime/python/melange_runtime/caml_block.py
   ../../runtime/python/melange_runtime/caml_string.py
+  ../../runtime/python/melange_runtime/caml_option.py
+  ../../runtime/python/melange_runtime/caml_polyvar.py
   ../../runtime/python/melange_runtime/caml_io.py
   ../../runtime/python/melange_runtime/stdio.py)
  (action
@@ -18,6 +20,8 @@
      cp %{dep:../../runtime/python/melange_runtime/caml_exceptions.py} dist/melange_runtime/caml_exceptions.py
      cp %{dep:../../runtime/python/melange_runtime/caml_block.py} dist/melange_runtime/caml_block.py
      cp %{dep:../../runtime/python/melange_runtime/caml_string.py} dist/melange_runtime/caml_string.py
+     cp %{dep:../../runtime/python/melange_runtime/caml_option.py} dist/melange_runtime/caml_option.py
+     cp %{dep:../../runtime/python/melange_runtime/caml_polyvar.py} dist/melange_runtime/caml_polyvar.py
      cp %{dep:../../runtime/python/melange_runtime/caml_io.py} dist/melange_runtime/caml_io.py
      cp %{dep:../../runtime/python/melange_runtime/stdio.py} dist/melange_runtime/stdio.py
      export MELANGELIB=\"%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange\"

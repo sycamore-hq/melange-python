@@ -24,29 +24,42 @@ stderr comparisons below also reject every Python traceback line.
   > PY
   import propagated CamlError
 
-Compare direct execution to native OCaml 5.3.0, including source locations,
-user payloads and inline records. Assert status 2 and byte-for-byte stderr.
+Compare direct execution to native OCaml 5.3.0 Printexc.to_string for every
+predefined exception, user payloads and inline records. The native driver
+registers a Printexc-based fatal handler without shifting probe.ml locations.
+Assert status 2 and byte-for-byte stderr (including no traceback).
 
-  $ cat > check.py <<'PY'
+  $ cat > check.py <<'PYTEST'
   > # SPDX-License-Identifier: MIT
   > import os, pathlib, subprocess
-  > cases = ['failwith "boom"', 'raise Not_found', 'invalid_arg "bad"', 'ignore (1 / 0)',
-  >          'assert false', 'raise Exit', 'raise (Failure "plain")',
-  >          'raise (E (7, "bad"))', 'raise (R {reason="bad"; number=7})']
-  > for expression in cases:
-  >     pathlib.Path('probe.ml').write_text('(* SPDX-License-Identifier: MIT *)\nexception E of int * string\nexception R of {reason: string; number: int}\nlet () = ' + expression + '\n')
+  > pathlib.Path('driver.ml').write_text('(* SPDX-License-Identifier: MIT *)\nlet () = Printexc.set_uncaught_exception_handler (fun e _ -> prerr_endline ("Fatal error: exception " ^ Printexc.to_string e))\n')
+  > expressions = ['failwith "boom"', 'raise Not_found', 'invalid_arg "bad"',
+  >                'ignore (1 / 0)', 'assert false', 'raise Exit',
+  >                'raise (Failure "\\255\\n\\\"")', 'raise End_of_file',
+  >                'raise Stack_overflow', 'raise Out_of_memory',
+  >                'raise Sys_blocked_io', 'raise (Sys_error "bad")',
+  >                'raise (Match_failure ("f", 2, 3))',
+  >                'raise (Undefined_recursive_module ("f", 2, 3))',
+  >                'raise (E (7, "bad"))', 'raise (R {reason="bad"; number=7})']
+  > definitions = 'exception E of int * string\nexception R of {reason: string; number: int}\n'
+  > cases = [(definitions, e) for e in expressions]
+  > cases.append(('exception E of [`Foo] * int option\n', 'raise (E (`Foo, None))'))
+  > for declarations, expression in cases:
+  >     pathlib.Path('probe.ml').write_text('(* SPDX-License-Identifier: MIT *)\n' + declarations + 'let () = ' + expression + '\n')
   >     subprocess.run(['melpy', '--target', 'python', '-o', 'probe.py', 'probe.ml'], check=True)
-  >     subprocess.run(['ocamlc', '-w', '-a', '-o', 'native', 'probe.ml'], check=True)
+  >     subprocess.run(['ocamlc', '-w', '-a', '-o', 'native', 'driver.ml', 'probe.ml'], check=True)
   >     native = subprocess.run(['./native'], capture_output=True, env=dict(os.environ, OCAMLRUNPARAM='b=0'))
   >     python = subprocess.run(['python3', 'probe.py'], capture_output=True, env=dict(os.environ, PYTHONIOENCODING='ascii:strict'))
   >     assert native.returncode == python.returncode == 2, (expression, native, python)
   >     assert native.stderr == python.stderr, (expression, native.stderr, python.stderr)
   >     assert native.stdout == python.stdout == b''
   >     assert b'Traceback' not in python.stderr
-  > print('9 native exception comparisons passed')
-  > PY
+  >     if '`Foo' in expression:
+  >         assert python.stderr == b'Fatal error: exception Probe.E(3505894, 0)\n'
+  > print(f'{len(cases)} native Printexc exception comparisons passed')
+  > PYTEST
   $ python3 check.py
-  9 native exception comparisons passed
+  17 native Printexc exception comparisons passed
 
 Exports stay in module scope, and source bindings cannot shadow entry detection
 or runtime helpers. A Python caller can still invoke exported functions.

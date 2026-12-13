@@ -100,9 +100,10 @@ use OCaml `string_of_float`, and other payloads print as `_`. The interim foreig
 exception wrapper prints its Python type and message. Output bypasses text
 encoding restrictions when stderr has a binary buffer.
 
-The predefined exception spellings follow OCaml 5.3.0's **fatal handler**,
-including `Stack_overflow` and `Assert_failure("file", line, col)`.
-`Printexc.to_string` differs for these special exceptions: it prints
-`Stack overflow` and a location sentence for assertion/match failures. Native
-fatal output also leaves string bytes unescaped; this backend deliberately uses
-`Printexc` escapes, as required by the Python exception-formatting contract.
+Exception text follows native OCaml 5.3.0 `Printexc.to_string`, including
+`Out of memory`, `Stack overflow`, and location sentences for assertion/match
+failures. The native executable's default fatal handler uses different text for
+these special cases; comparisons install a native handler using
+`Printexc.to_string`. Constant polymorphic variants print their OCaml tag hash
+and absent options print `0`. Foreign Python messages preserve surrogateescaped
+bytes and escape other lone surrogates so reporting does not fail to encode.
