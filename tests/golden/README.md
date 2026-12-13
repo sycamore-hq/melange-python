@@ -47,3 +47,8 @@ python3 -m pytest -q scripts/tests/test_gen_golden_dune.py
 ```
 
 These project test files and scripts are MIT licensed (see the root `LICENSE`).
+
+For exception tracebacks whose paths vary, `expected.stderr.contains` selects a
+required byte substring instead of an exact stderr comparison. Exit status and
+stdout are still checked exactly. See [INT_WIDTH_DIFFS.md](INT_WIDTH_DIFFS.md)
+for integer semantics and cases that intentionally differ from native OCaml.

@@ -86,3 +86,15 @@ band = logand = land
 bor = logor = lor
 bxor = logxor = lxor
 bnot = lognot = lnot
+
+
+def div_unchecked(a: int, b: int) -> int:
+    """Match JavaScript (a / b) | 0 when division checks are disabled."""
+    a, b = to_int32(a), to_int32(b)
+    return 0 if b == 0 else div(a, b)
+
+
+def mod_unchecked(a: int, b: int) -> int | float:
+    """Match JavaScript remainder, including NaN for a zero divisor."""
+    a, b = to_int32(a), to_int32(b)
+    return float("nan") if b == 0 else mod_(a, b)

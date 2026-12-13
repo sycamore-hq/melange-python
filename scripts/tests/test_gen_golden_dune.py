@@ -190,3 +190,14 @@ def test_invalid_expectations_are_clear(harness, filename, value, message):
     assert result.returncode == 1
     assert message in result.stderr
     assert 'Traceback' not in result.stderr
+
+
+def test_traceback_substring_still_checks_failure(harness):
+    case, run = harness
+    (case / 'expected.stdout').write_bytes(b'')
+    (case / 'expected.exit').write_text('1\n')
+    (case / 'expected.stderr.contains').write_text('ZeroDivisionError: division by zero\n')
+    assert run('1 / 0\n').returncode == 0
+    assert run('raise ValueError("wrong exception")\n').returncode == 1
+    assert run('print("unreachable")\n1 / 0\n').returncode == 1
+    assert run('import sys\nsys.stderr.write("ZeroDivisionError: division by zero\\n")\n').returncode == 1

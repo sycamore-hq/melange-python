@@ -232,6 +232,66 @@ and lower_args ctx args =
 
 and lower_prim ctx ~loc primitive args =
   match primitive with
+  | (Lam_primitive.Paddint | Psubint | Pmulint | Pdivint | Pmodint
+    | Pandint | Porint | Pxorint | Plslint | Plsrint | Pasrint) ->
+      let fn = match primitive with
+        | Paddint -> "add" | Psubint -> "sub" | Pmulint -> "mul"
+        | Pdivint -> if !Js_config.check_div_by_zero then "div" else "div_unchecked"
+        | Pmodint -> if !Js_config.check_div_by_zero then "mod_" else "mod_unchecked"
+        | Pandint -> "land" | Porint -> "lor" | Pxorint -> "lxor"
+        | Plslint -> "lsl" | Plsrint -> "lsr" | Pasrint -> "asr"
+        | _ -> assert false
+      in
+      (match args with
+      | [_; _] ->
+          let stmts, exprs = lower_args ctx args in
+          (stmts, Py.Runtime ("caml_int32." ^ fn, exprs))
+      | _ -> unsupported_prim ~loc primitive)
+  | Lam_primitive.Pnegint | Poffsetint _ ->
+      (match args with
+      | [arg] ->
+          let stmts, expr = lower_expr ctx arg in
+          let fn, exprs = match primitive with
+            | Poffsetint n -> "add", [expr; Py.Int n]
+            | _ -> "neg", [expr]
+          in
+          (stmts, Py.Runtime ("caml_int32." ^ fn, exprs))
+      | _ -> unsupported_prim ~loc primitive)
+  | Lam_primitive.Pintcomp cmp ->
+      (match args with
+      | [_; _] ->
+          let stmts, exprs = lower_args ctx args in
+          let op = match cmp with
+            | Lam_compat.Integer_comparison.Ceq -> Py.Eq | Cne -> Py.NotEq
+            | Clt -> Py.Lt | Cgt -> Py.Gt | Cle -> Py.LtE | Cge -> Py.GtE
+          in
+          (match exprs with
+          | [a; b] -> (stmts, Py.Compare (op, a, b))
+          | _ -> assert false)
+      | _ -> unsupported_prim ~loc primitive)
+  | Lam_primitive.Pisint ->
+      (match args with
+      | [arg] ->
+          let stmts, expr = lower_expr ctx arg in
+          (stmts, Py.Compare (Py.Is, Py.Call (Py.Name "type", [expr]), Py.Name "int"))
+      | _ -> unsupported_prim ~loc primitive)
+  | Lam_primitive.Pisout offset ->
+      (match args with
+      | [_; _] ->
+          let stmts, exprs = lower_args ctx args in
+          (* Compare's left operand executes first. Snapshot both Lam operands
+             in their original [range; index] order before reversing them. *)
+          (match exprs with
+          | [range; index] ->
+              let r = fresh_temp ctx in
+              let i = fresh_temp ctx in
+              let unsigned x = Py.Binary (Py.BitAnd, x, Py.Int 4294967295) in
+              (stmts @ [Py.Assign (r, range); Py.Assign (i, index)],
+               Py.Compare (Py.Gt,
+                 unsigned (Py.Runtime ("caml_int32.add", [Py.Name i; Py.Int offset])),
+                 unsigned (Py.Name r)))
+          | _ -> assert false)
+      | _ -> unsupported_prim ~loc primitive)
   | Lam_primitive.Popaque -> (
       match args with
       | [ arg ] -> lower_expr ctx arg

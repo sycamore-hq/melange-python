@@ -35,3 +35,13 @@ This is one temporary placeholder until NAT-777 installs the OCaml
 
 `int64` will use signed 64-bit wraparound, with range `[-2^63, 2^63 - 1]`.
 Its implementation is planned for M5.
+
+### Disabling integer division checks
+
+The Python target honors `-mel-no-check-div-by-zero`, as the JavaScript target
+does. Nonzero integer division and remainder still truncate toward zero and
+use signed 32-bit results. With checks disabled, a zero divisor produces `0`
+for division and float NaN for remainder, matching upstream JavaScript coercion
+and remainder. The default checked helpers raise `CamlDivisionByZero` (the
+runtime placeholder until exception lowering is implemented). See
+[`INT_WIDTH_DIFFS.md`](../tests/golden/INT_WIDTH_DIFFS.md) for regression cases.

@@ -107,3 +107,18 @@ def test_aliases():
     assert i32.bor is i32.logor is i32.lor
     assert i32.bxor is i32.logxor is i32.lxor
     assert i32.bnot is i32.lognot is i32.lnot
+
+
+@pytest.mark.parametrize("a,b", [(-7, 2), (7, -2), (-7, -2), (-2147483648, -1)])
+def test_unchecked_nonzero_matches_checked(a, b):
+    assert i32.div_unchecked(a, b) == i32.div(a, b)
+    assert i32.mod_unchecked(a, b) == i32.mod_(a, b)
+
+
+@pytest.mark.parametrize("b", [0, 1 << 32])
+def test_unchecked_zero_matches_javascript(b):
+    import math
+
+    assert type(i32.div_unchecked(1, b)) is int
+    assert i32.div_unchecked(1, b) == 0
+    assert math.isnan(i32.mod_unchecked(1, b))
