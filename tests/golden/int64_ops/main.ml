@@ -154,3 +154,12 @@ let () =
 let () =
  check (try let _unused = Int64.format "%0000000000000000000000000000d" 42L in false
         with Invalid_argument s -> s = "format_int: format too long")
+
+
+external make_vect : int -> 'a -> 'a array = "caml_make_vect"
+let () =
+ check (try let _unused = make_vect (-1) 0 in false
+        with Invalid_argument s -> s = "Array.make");
+ let a = make_vect 3 7 in
+ check (Array.length a = 3);
+ check (a.(0) = 7 && a.(1) = 7 && a.(2) = 7)

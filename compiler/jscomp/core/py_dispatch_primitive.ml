@@ -22,7 +22,7 @@ let runtime ~loc name args =
   | "caml_py_exn_name" -> "caml_exceptions.python_exception_name"
   | "caml_py_exn_message" -> "caml_exceptions.python_exception_message"
   | "log" -> "print_endline"
-  | "caml_array_make" -> "caml_array.caml_array_make"
+  | "caml_make_vect" | "caml_array_make" -> "caml_array.caml_array_make"
   | "caml_array_create_float" -> "caml_array.caml_array_create_float"
   | "caml_array_sub" -> "caml_array.caml_array_sub"
   | "caml_array_append" -> "caml_array.caml_array_append"
