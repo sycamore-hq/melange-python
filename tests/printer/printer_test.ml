@@ -537,13 +537,17 @@ let () =
   in
   if scoped <> expected_scoped then
     failwith "scope traversal changed external names or missed bindings";
-  let renamed = Py_pass_scope.map_expr in
+  let renamed e =
+    match Py_pass_scope.apply [ Expr e ] with
+    | [ Expr e ] -> e
+    | _ -> failwith "unexpected helpers for pure rename"
+  in
   List.iter
     (fun wrap ->
       if renamed (wrap (n "class")) <> wrap (n "class_") then
         failwith "scope missed expression")
     [
-      (fun x -> Attr (x, "class"));
+      (fun x -> Attr (x, "external_name"));
       (fun x -> Subscript (x, x));
       (fun x -> Unary (Not, x));
       (fun x -> b Add x x);
@@ -854,6 +858,123 @@ let () =
           write_file path (Py_dump.render (Py_pass_scope.apply program));
           check_python name path true)
         import_cases);
+  with_temp_dir (fun dir ->
+      let pkg = Filename.concat dir "normal" in
+      Unix.mkdir pkg 0o700;
+      write_file (Filename.concat pkg "__init__.py") "";
+      write_file (Filename.concat pkg "class.py") "marker = 42\n";
+      let child = Filename.concat pkg "child" in
+      Unix.mkdir child 0o700;
+      write_file (Filename.concat child "__init__.py") "";
+      write_file (Filename.concat dir "class.py") "marker = 42\n";
+      write_file
+        (Filename.concat dir "attribute_support.py")
+        "events = []\n\
+         class Obj:\n\
+        \    def __init__(self):\n\
+        \        self.value = []\n\
+         obj = Obj()\n\
+         setattr(Obj, 'class', property(lambda self: self.value, lambda self, \
+         v: setattr(self, 'value', v)))\n\
+         def target():\n\
+        \    events.append('target')\n\
+        \    return obj\n\
+         def rhs():\n\
+        \    events.append('rhs')\n\
+        \    return [2]\n";
+      let write_module name program =
+        let path = Filename.concat dir name in
+        write_file path (Py_dump.render (Py_pass_scope.apply program));
+        check_python name path false
+      in
+      write_module "normal/use.py"
+        [
+          ImportFrom { module_ = ".class"; names = [ ("marker", Some "one") ] };
+          ImportFrom { module_ = "."; names = [ ("class", Some "module") ] };
+          assert_equal (n "one") (Int 42);
+          assert_equal (Attr (n "module", "__name__")) (Str "normal.class");
+        ];
+      write_module "normal/child/use.py"
+        [
+          ImportFrom { module_ = "..class"; names = [ ("marker", Some "two") ] };
+          ImportFrom { module_ = ".."; names = [ ("class", Some "module") ] };
+          assert_equal (n "two") (Int 42);
+          assert_equal (Attr (n "module", "__name__")) (Str "normal.class");
+        ];
+      let support = n "attribute_support" in
+      let target = Call (Attr (support, "target"), []) in
+      let rhs = Call (Attr (support, "rhs"), []) in
+      let events = Attr (support, "events") in
+      let obj = Attr (support, "obj") in
+      let attr_cases =
+        [
+          Import [ ("normal.class", None); ("attribute_support", None) ];
+          Assign ("getattr", Int 1);
+          Assign ("setattr", Int 2);
+          assert_equal (Attr (Attr (n "normal", "class"), "marker")) (Int 42);
+          Set (TargetAttr (target, "class"), rhs);
+          assert_equal events (List [ Str "rhs"; Str "target" ]);
+          assert_equal (Attr (obj, "class")) (List [ Int 2 ]);
+          Expr (Call (Attr (events, "clear"), []));
+          Assign ("original", Attr (obj, "class"));
+          AugAssign (TargetAttr (target, "class"), Add, rhs);
+          assert_equal events (List [ Str "target"; Str "rhs" ]);
+          assert_equal (Attr (obj, "class")) (List [ Int 2; Int 2 ]);
+          If
+            ( Compare (IsNot, n "original", Attr (obj, "class")),
+              [ Raise { exc = Some (n "AssertionError"); cause = None } ],
+              [] );
+          Set
+            ( TargetTuple
+                [
+                  TargetName "before";
+                  TargetTuple
+                    [ TargetAttr (target, "class"); TargetName "after" ];
+                ],
+              Tuple [ Int 5; Tuple [ Int 6; Int 7 ] ] );
+          assert_equal
+            (Tuple [ n "before"; Attr (obj, "class"); n "after" ])
+            (Tuple [ Int 5; Int 6; Int 7 ]);
+        ]
+      in
+      write_module "attributes.py" attr_cases;
+      check_python "keyword attributes and assignment order"
+        (Filename.concat dir "attributes.py")
+        true;
+      write_module "relative_driver.py"
+        [ Import [ ("normal.use", None); ("normal.child.use", None) ] ];
+      check_python "relative dynamic from imports"
+        (Filename.concat dir "relative_driver.py")
+        true;
+      let missing =
+        [
+          Assign ("caught", Bool false);
+          Assign ("AttributeError", Int 1);
+          Try
+            {
+              body =
+                [
+                  ImportFrom
+                    { module_ = "class"; names = [ ("missing", None) ] };
+                ];
+              handlers =
+                [
+                  {
+                    type_ = Some (n "ImportError");
+                    name = None;
+                    body = [ Assign ("caught", Bool true) ];
+                  };
+                ];
+              orelse = None;
+              finalbody = None;
+            };
+          assert_equal (n "caught") (Bool true);
+        ]
+      in
+      write_module "missing.py" missing;
+      check_python "dynamic missing name raises ImportError"
+        (Filename.concat dir "missing.py")
+        true);
   Printf.printf
     "Passed %d printer fixtures and %d execution regressions with %s\n" !count
     !execution_count

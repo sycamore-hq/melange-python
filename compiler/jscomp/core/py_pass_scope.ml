@@ -31,47 +31,75 @@ let is_hard_keyword name =
 let root path = List.hd (String.split_on_char '.' path)
 let hard_path path = List.exists is_hard_keyword (String.split_on_char '.' path)
 
-let rec map_expr_with rename = function
+type helpers = {
+  builtins_name : string;
+  module_temp : string;
+  mutable needs_builtins : bool;
+  fresh : string -> string;
+}
+
+let builtin_attr helpers name = Py.Attr (Py.Name helpers.builtins_name, name)
+
+let builtin_call helpers name args =
+  helpers.needs_builtins <- true;
+  Py.Call (builtin_attr helpers name, args)
+
+let rec map_expr_with rename builtin = function
   | Py.Name name -> Py.Name (rename name)
   | Py.Call (fn, args) ->
-      Py.Call (map_expr_with rename fn, List.map (map_expr_with rename) args)
+      Py.Call
+        ( map_expr_with rename builtin fn,
+          List.map (map_expr_with rename builtin) args )
   | Py.Runtime (fn, args) ->
-      Py.Runtime (fn, List.map (map_expr_with rename) args)
-  | Py.Attr (x, n) -> Py.Attr ((map_expr_with rename) x, n)
+      Py.Runtime (fn, List.map (map_expr_with rename builtin) args)
+  | Py.Attr (x, n) when is_hard_keyword n ->
+      builtin_call builtin "getattr"
+        [ map_expr_with rename builtin x; Py.Str n ]
+  | Py.Attr (x, n) -> Py.Attr ((map_expr_with rename builtin) x, n)
   | Py.Subscript (a, b) ->
-      Py.Subscript ((map_expr_with rename) a, (map_expr_with rename) b)
-  | Py.Unary (op, x) -> Py.Unary (op, (map_expr_with rename) x)
+      Py.Subscript
+        ((map_expr_with rename builtin) a, (map_expr_with rename builtin) b)
+  | Py.Unary (op, x) -> Py.Unary (op, (map_expr_with rename builtin) x)
   | Py.Binary (op, a, b) ->
-      Py.Binary (op, (map_expr_with rename) a, (map_expr_with rename) b)
+      Py.Binary
+        (op, (map_expr_with rename builtin) a, (map_expr_with rename builtin) b)
   | Py.Boolean (op, a, b) ->
-      Py.Boolean (op, (map_expr_with rename) a, (map_expr_with rename) b)
+      Py.Boolean
+        (op, (map_expr_with rename builtin) a, (map_expr_with rename builtin) b)
   | Py.Compare (op, a, b) ->
-      Py.Compare (op, (map_expr_with rename) a, (map_expr_with rename) b)
+      Py.Compare
+        (op, (map_expr_with rename builtin) a, (map_expr_with rename builtin) b)
   | Py.IfExp { test; body; orelse } ->
       Py.IfExp
         {
-          test = (map_expr_with rename) test;
-          body = (map_expr_with rename) body;
-          orelse = (map_expr_with rename) orelse;
+          test = (map_expr_with rename builtin) test;
+          body = (map_expr_with rename builtin) body;
+          orelse = (map_expr_with rename builtin) orelse;
         }
-  | Py.Tuple xs -> Py.Tuple (List.map (map_expr_with rename) xs)
-  | Py.List xs -> Py.List (List.map (map_expr_with rename) xs)
+  | Py.Tuple xs -> Py.Tuple (List.map (map_expr_with rename builtin) xs)
+  | Py.List xs -> Py.List (List.map (map_expr_with rename builtin) xs)
   | Py.Dict xs ->
       Py.Dict
         (List.map
-           (fun (a, b) -> ((map_expr_with rename) a, (map_expr_with rename) b))
+           (fun (a, b) ->
+             ((map_expr_with rename builtin) a, (map_expr_with rename builtin) b))
            xs)
   | Py.Lambda { params; body } ->
       Py.Lambda
-        { params = List.map rename params; body = (map_expr_with rename) body }
+        {
+          params = List.map rename params;
+          body = (map_expr_with rename builtin) body;
+        }
   | (Py.Unit | Py.Bool _ | Py.Int _ | Py.Num _ | Py.Str _) as expr -> expr
 
-let rec map_target_with rename = function
+let rec map_target_with rename builtin = function
   | Py.TargetName n -> Py.TargetName (rename n)
-  | Py.TargetTuple xs -> Py.TargetTuple (List.map (map_target_with rename) xs)
-  | Py.TargetAttr (x, n) -> Py.TargetAttr ((map_expr_with rename) x, n)
+  | Py.TargetTuple xs ->
+      Py.TargetTuple (List.map (map_target_with rename builtin) xs)
+  | Py.TargetAttr (x, n) -> Py.TargetAttr ((map_expr_with rename builtin) x, n)
   | Py.TargetSubscript (a, b) ->
-      Py.TargetSubscript ((map_expr_with rename) a, (map_expr_with rename) b)
+      Py.TargetSubscript
+        ((map_expr_with rename builtin) a, (map_expr_with rename builtin) b)
 
 (* Imported external names and attributes stay unchanged; only local bindings
    are renamed. Add an alias if an unaliased import binds a Python keyword. *)
@@ -80,21 +108,19 @@ let map_alias rename (external_name, alias) =
   let mapped = rename bound in
   (external_name, if alias <> None || mapped <> bound then Some mapped else None)
 
-type helpers = {
-  builtins_name : string;
-  module_temp : string;
-  mutable dynamic_imports : bool;
-}
-
 let rec map_stmt_with rename builtin = function
   | Py.Assign (name, expr) ->
-      Py.Assign (rename name, (map_expr_with rename) expr)
+      Py.Assign (rename name, (map_expr_with rename builtin) expr)
   | Py.Set (t, e) ->
-      Py.Set ((map_target_with rename) t, (map_expr_with rename) e)
+      Py.Set
+        ((map_target_with rename builtin) t, (map_expr_with rename builtin) e)
   | Py.AugAssign (t, op, e) ->
-      Py.AugAssign ((map_target_with rename) t, op, (map_expr_with rename) e)
-  | Py.Expr expr -> Py.Expr ((map_expr_with rename) expr)
-  | Py.Return expr -> Py.Return ((map_expr_with rename) expr)
+      Py.AugAssign
+        ( (map_target_with rename builtin) t,
+          op,
+          (map_expr_with rename builtin) e )
+  | Py.Expr expr -> Py.Expr ((map_expr_with rename builtin) expr)
+  | Py.Return expr -> Py.Return ((map_expr_with rename builtin) expr)
   | Py.Function { name; params; body } ->
       Py.Function
         {
@@ -104,13 +130,13 @@ let rec map_stmt_with rename builtin = function
         }
   | Py.If (cond, then_, else_) ->
       Py.If
-        ( (map_expr_with rename) cond,
+        ( (map_expr_with rename builtin) cond,
           (map_block_with rename builtin) then_,
           (map_block_with rename builtin) else_ )
   | Py.While { test; body } ->
       Py.While
         {
-          test = (map_expr_with rename) test;
+          test = (map_expr_with rename builtin) test;
           body = (map_block_with rename builtin) body;
         }
   | Py.Try { body; handlers; orelse; finalbody } ->
@@ -121,7 +147,7 @@ let rec map_stmt_with rename builtin = function
             List.map
               (fun (h : Py.handler) ->
                 {
-                  Py.type_ = Option.map (map_expr_with rename) h.type_;
+                  Py.type_ = Option.map (map_expr_with rename builtin) h.type_;
                   name = Option.map rename h.name;
                   body = (map_block_with rename builtin) h.body;
                 })
@@ -132,8 +158,8 @@ let rec map_stmt_with rename builtin = function
   | Py.Raise { exc; cause } ->
       Py.Raise
         {
-          exc = Option.map (map_expr_with rename) exc;
-          cause = Option.map (map_expr_with rename) cause;
+          exc = Option.map (map_expr_with rename builtin) exc;
+          cause = Option.map (map_expr_with rename builtin) cause;
         }
   | Py.Import xs -> Py.Import (List.map (map_alias rename) xs)
   | Py.ImportFrom { module_; names } ->
@@ -143,22 +169,71 @@ let rec map_stmt_with rename builtin = function
   | (Py.Pass | Py.Break | Py.Continue) as stmt -> stmt
 
 and map_block_with rename builtin stmts =
-  let builtin_call name args =
-    Py.Call (Py.Attr (Py.Name builtin.builtins_name, name), args)
-  in
+  let builtin_call = builtin_call builtin in
   let import_module path fromlist =
-    builtin.dynamic_imports <- true;
+    let rec leading_dots i =
+      if i < String.length path && path.[i] = '.' then leading_dots (i + 1)
+      else i
+    in
+    let level = leading_dots 0 in
+    let module_ = String.sub path level (String.length path - level) in
     builtin_call "__import__"
       [
-        Py.Str path;
+        Py.Str module_;
         builtin_call "globals" [];
         builtin_call "locals" [];
         Py.Tuple (List.map (fun name -> Py.Str name) fromlist);
-        Py.Int 0;
+        Py.Int level;
       ]
+  in
+  let rec has_keyword_target = function
+    | Py.TargetAttr (_, name) -> is_hard_keyword name
+    | Py.TargetTuple targets -> List.exists has_keyword_target targets
+    | Py.TargetName _ | Py.TargetSubscript _ -> false
+  in
+  let rec assign target value =
+    match target with
+    | Py.TargetAttr (obj, name) when is_hard_keyword name ->
+        let saved = builtin.fresh "__melange_value" in
+        [
+          Py.Assign (saved, value);
+          Py.Expr
+            (builtin_call "setattr"
+               [ map_expr_with rename builtin obj; Py.Str name; Py.Name saved ]);
+        ]
+    | Py.TargetTuple targets ->
+        let names =
+          List.map (fun _ -> builtin.fresh "__melange_unpack") targets
+        in
+        (* Unpack one level before assigning children, preserving Python's
+           left-to-right target evaluation and partial assignments on failure. *)
+        Py.Set
+          (Py.TargetTuple (List.map (fun n -> Py.TargetName n) names), value)
+        :: List.concat
+             (List.map2
+                (fun target name -> assign target (Py.Name name))
+                targets names)
+    | target -> [ Py.Set (map_target_with rename builtin target, value) ]
   in
   List.concat_map
     (function
+      | Py.Set (target, value) when has_keyword_target target ->
+          assign target (map_expr_with rename builtin value)
+      | Py.AugAssign (Py.TargetAttr (obj, name), op, value)
+        when is_hard_keyword name ->
+          let saved_obj = builtin.fresh "__melange_object" in
+          let saved_value = builtin.fresh "__melange_value" in
+          [
+            Py.Assign (saved_obj, map_expr_with rename builtin obj);
+            Py.Assign
+              ( saved_value,
+                builtin_call "getattr" [ Py.Name saved_obj; Py.Str name ] );
+            Py.AugAssign
+              (Py.TargetName saved_value, op, map_expr_with rename builtin value);
+            Py.Expr
+              (builtin_call "setattr"
+                 [ Py.Name saved_obj; Py.Str name; Py.Name saved_value ]);
+          ]
       | Py.Import xs ->
           if
             List.exists
@@ -188,10 +263,41 @@ and map_block_with rename builtin stmts =
           Py.Assign (module_name, import_module module_ (List.map fst names))
           :: List.map
                (fun (name, alias) ->
-                 Py.Assign
-                   ( rename (Option.value ~default:name alias),
-                     builtin_call "getattr" [ Py.Name module_name; Py.Str name ]
-                   ))
+                 Py.Try
+                   {
+                     body =
+                       [
+                         Py.Assign
+                           ( rename (Option.value ~default:name alias),
+                             builtin_call "getattr"
+                               [ Py.Name module_name; Py.Str name ] );
+                       ];
+                     handlers =
+                       [
+                         {
+                           Py.type_ =
+                             Some (builtin_attr builtin "AttributeError");
+                           name = None;
+                           body =
+                             [
+                               Py.Raise
+                                 {
+                                   exc =
+                                     Some
+                                       (builtin_call "ImportError"
+                                          [
+                                            Py.Str
+                                              ("cannot import name '" ^ name
+                                             ^ "' from '" ^ module_ ^ "'");
+                                          ]);
+                                   cause = None;
+                                 };
+                             ];
+                         };
+                       ];
+                     orelse = None;
+                     finalbody = None;
+                   })
                names
       | stmt -> [ map_stmt_with rename builtin stmt ])
     stmts
@@ -208,7 +314,12 @@ let apply program =
     name
   in
   let collector =
-    { builtins_name = ""; module_temp = ""; dynamic_imports = false }
+    {
+      builtins_name = "";
+      module_temp = "";
+      needs_builtins = false;
+      fresh = (fun _ -> "__collect_temp");
+    }
   in
   ignore (map_block_with collect collector program);
   (* Import roots are binding sites even for an unaliased dotted path. *)
@@ -225,7 +336,8 @@ let apply program =
     {
       builtins_name = fresh "__melange_builtins";
       module_temp = fresh "__melange_import_module";
-      dynamic_imports = false;
+      needs_builtins = false;
+      fresh;
     }
   in
   let renamed name =
@@ -239,13 +351,9 @@ let apply program =
           mapped
   in
   let mapped = map_block_with renamed builtin program in
-  (* Only dynamic imports require access to builtins. The alias is fresh, so
-     source bindings named __import__, getattr, or builtins cannot shadow it. *)
-  if builtin.dynamic_imports then
+  (* Dynamic imports and keyword attributes require builtins. The alias is
+     fresh, so source bindings named __import__, getattr, or builtins cannot
+     shadow these generated operations. *)
+  if builtin.needs_builtins then
     Py.Import [ ("builtins", Some builtin.builtins_name) ] :: mapped
   else mapped
-
-let map_expr expr =
-  match apply [ Py.Expr expr ] with
-  | [ Py.Expr expr ] -> expr
-  | _ -> assert false
