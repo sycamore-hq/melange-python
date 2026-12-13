@@ -679,3 +679,106 @@ let () =
     (Lam.const (Lam.Constant.Const_block (0, Blk_extension {exn=false}, [c])))))
     "assert result is caml_exceptions.nullary('User.Constant/1')\n" "";
   print_endline "Nullary extension singleton lowering passed"
+
+(* NAT-775: construct exits directly; source optimizations can erase them. *)
+let () =
+  let catch body id params handler = Lam.staticcatch body (id,params) handler in
+  let exit id args = Lam.staticraise id args in
+  let a = Ident.create_local "a" and b = Ident.create_local "b" in
+  let caught = Ident.create_local "caught" in
+  let tuple = prim (Pmakeblock (0,Blk_tuple,Asttypes.Immutable)) [Lam.var a;Lam.var b] in
+  let probe lam assertions expected =
+    run_python (Py_pass_scope.apply (lower (C.Assign "result") lam)) assertions expected in
+  probe (catch (exit 1 [seq (say "left") (int 3);seq (say "right") (int 4)])
+    1 [a;b] tuple) "assert result == (3,4)\n" "left\nright\n";
+  List.iter (fun fired -> List.iter (fun k ->
+    let lam = catch (if fired then exit 1 [] else seq (say "body") (int 5))
+        1 [] (seq (say "handler") (int 7)) in
+    let body = lower k lam in
+    let program,assertions = match k with
+      | C.Return -> [Py.Function {name="f";params=[];body}],
+          ("assert f() == " ^ (if fired then "7\n" else "5\n"))
+      | C.Discard -> body,""
+      | _ -> body,("assert result == " ^ (if fired then "7\n" else "5\n")) in
+    run_python (Py_pass_scope.apply program) assertions
+      (if fired then "handler\n" else "body\n"))
+    [C.Return;C.Discard;C.Assign "result";C.Declare "result"]) [true;false];
+  probe (catch (catch (exit 1 [int 8]) 2 [] (int 99)) 1 [a] (Lam.var a))
+    "assert result == 8\n" "";
+  probe (catch (catch (exit 1 []) 1 [] (exit 1 [int 9])) 1 [a] (Lam.var a))
+    "assert result == 9\n" "";
+  probe (catch (Lam.try_ (exit 1 [int 10]) caught (int 99)) 1 [a] (Lam.var a))
+    "assert result == 10\n" "";
+  let error = prim Praise [prim (Pmakeblock (0,Blk_extension {exn=true},Asttypes.Immutable))
+      [str "Failure";str "argument"]] in
+  probe (Lam.try_ (catch (exit 1 [seq (say "first") (int 1);
+      seq (say "second") error]) 1 [a;b] (say "WRONG")) caught (int 11))
+    "assert result == 11\n" "first\nsecond\n";
+  let i = Ident.create_local "i" in
+  let wrappers = [
+    (fun body -> Lam.while_ (int 1) body);
+    (fun body -> Lam.for_ i (int 0) (int 2) Asttypes.Upto body)] in
+  List.iter (fun wrap -> List.iter (fun wrap2 ->
+    probe (catch (seq (wrap (wrap2 (exit 1 [int 12]))) (say "WRONG"))
+      1 [a] (Lam.var a)) "assert result == 12\n" "") wrappers) wrappers;
+  List.iter (fun wrap -> probe (wrap (catch (exit 1 []) 1 [] (say "iteration")))
+      "assert result is None\n" "iteration\niteration\niteration\n")
+    [(fun body -> Lam.for_ i (int 0) (int 2) Asttypes.Upto body)];
+  (* Loop helpers must propagate exits while retaining per-iteration cells. *)
+  probe (call (fn [] (catch (Lam.for_ i (int 0) (int 2) Asttypes.Upto
+      (Lam.let_ Lam_compat.Strict b (fn [] (Lam.var i)) (exit 1 [int 13]))) 1 [a] (Lam.var a))) [])
+    "assert result == 13\n" "" ;
+  check "unbound exit rejected" (fails (fun () -> value (exit 999 [])));
+  check "arity mismatch rejected" (fails (fun () -> value (catch (exit 1 []) 1 [a] (int 0))));
+  check "function boundaries clear exit scope" (fails (fun () -> value
+    (catch (fn [] (exit 1 [])) 1 [] (int 0))));
+  print_endline "Static exit scope, arguments, loops, try and continuations passed"
+
+let () =
+  let catch body id params handler = Lam.staticcatch body (id,params) handler in
+  let exit = Lam.staticraise in
+  let a = Ident.create_local "arg" and count = Ident.create_local "count" in
+  let probe lam assertions = execute lam assertions in
+  probe (Lam.let_ Lam_compat.Strict a
+      (catch (int 4) 1 [] (int 99)) (prim Paddint [Lam.var a;int 1]))
+    "assert result == 5\n";
+  probe (catch (catch (exit 2 [int 3]) 2 [a] (exit 1 [Lam.var a]))
+    1 [a] (Lam.var a)) "assert result == 3\n";
+  probe (Lam.mutlet count (int 0)
+    (seq (Lam.while_ (prim (Pintcomp Clt) [Lam.mutvar count;int 3])
+      (seq (catch (Lam.while_ (int 1) (exit 1 [])) 1 [] (int 0))
+        (Lam.assign count (prim Paddint [Lam.mutvar count;int 1])))) (Lam.mutvar count)))
+    "assert result == 3\n";
+  let f = Ident.create_local "reentrant" and n = Ident.create_local "n" in
+  let recurse = call (Lam.var f) [prim Psubint [Lam.var n;int 1]] in
+  let body = catch
+    (seq (branch (prim (Pintcomp Cgt) [Lam.var n;int 0]) recurse (int 0))
+      (exit 1 [Lam.var n])) 1 [a] (Lam.var a) in
+  probe (Lam.letrec [f,fn [n] body] (call (Lam.var f) [int 4]))
+    "assert result == 4\n";
+  (* A false normal condition after defining a closure, and a condition helper
+     taking an exit, both preserve the caller's catch and lexical cells. *)
+  let local = Ident.create_local "condition_closure" in
+  let cond = Lam.let_ Lam_compat.Strict local (fn [] (int 0)) (exit 1 [int 14]) in
+  probe (call (fn [] (catch (Lam.while_ cond (int 0)) 1 [a] (Lam.var a))) [])
+    "assert result == 14\n";
+  let protected = lower C.Return (catch (int 0) 1 []
+      (call (Lam.var f) [int 1])) in
+  check "TCO can reach catch handler without crossing a loop"
+    (match Py_pass_tco.maybe_loop (C.py_ident f) [C.py_ident n] protected with
+    | [Py.While _] -> true | _ -> false);
+  let loop = [Py.While {test=Py.Bool true;
+      body=[Py.Return (Py.Call (Py.Name "self",[]));Py.Break]}] in
+  check "TCO never rewrites a return into the wrong loop"
+    (Py_pass_tco.maybe_loop "self" [] loop = loop);
+  print_endline "Static exit reentrancy, expression joins, condition helpers and TCO passed"
+
+let () =
+  let a = Ident.create_local "first" and b = Ident.create_local "second" in
+  let caught = Ident.create_local "argument_exception" in
+  let error = prim Praise [prim (Pmakeblock (0,Blk_extension {exn=true},Asttypes.Immutable))
+      [str "Not_found"]] in
+  execute (Lam.staticcatch
+      (Lam.try_ (Lam.staticraise 1 [int 1;error]) caught (int 15))
+      (1,[a;b]) (int 99)) "assert result == 15\n";
+  print_endline "Argument exceptions caught inside a catch never activate its exit"

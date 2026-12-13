@@ -123,8 +123,10 @@ let effect_of expr = if pure expr then [] else [ Py.Expr expr ]
 type continuation = Return | Assign of string | Declare of string | Discard
 
 type scope = { mutable locals : string list; mutable writes : string list }
+type static_exit = { exit_id : int; flag : string; params : string list }
+
 type context = { mutable next_temp : int; names : Py_ident.t;
-  mutable scopes : scope list; mutable arities : (Ident.t * int) list }
+  mutable exits : static_exit list; mutable scopes : scope list; mutable arities : (Ident.t * int) list }
 let new_scope () = { locals = []; writes = [] }
 let declare ctx name =
   let scope = List.hd ctx.scopes in
@@ -142,7 +144,7 @@ let rec contains_function = function
       !found
 
 let create_context ?(exports = []) () =
-  { next_temp = 0; names = Py_ident.create ~exports; scopes = [new_scope ()]; arities = [] }
+  { next_temp = 0; names = Py_ident.create ~exports; scopes = [new_scope ()]; arities = []; exits = [] }
 
 let binding_name ctx id = Py_ident.name ctx.names id
 
@@ -248,6 +250,12 @@ let curry_call fn args =
     Py.Runtime ("curry._" ^ string_of_int n, fn :: args)
   else Py.Runtime ("curry.app", [fn; Py.List args])
 
+(* Each active catch owns a one-shot loop. After a source loop or inner
+   catch, propagate pending exits by one Python break, stopping at the owning
+   catch. No Python exception is involved, including across OCaml try/with. *)
+let propagate exits =
+  List.map exits ~f:(fun exit -> Py.If (Py.Name exit.flag, [Py.Break], []))
+
 let rec lower ctx k lam =
   match lam with
   | Lam.Lmutlet (id, rhs, body) ->
@@ -293,6 +301,40 @@ let rec lower ctx k lam =
       let cases = List.map cases ~f:(fun (name, action) ->
         (Py.Compare (Py.Eq, Py.Name temp, Py.Str name), action)) in
       pre @ [Py.Assign (temp, expr)] @ lower_cases ctx k cases fallback
+  | Lam.Lstaticcatch (body, (exit_id, ids), handler) ->
+      let outer = ctx.exits in
+      let flag = fresh_temp ctx in
+      declare ctx flag;
+      let params = List.map ids ~f:(binding_name ctx) in
+      List.iter params ~f:(declare ctx);
+      let exit = { exit_id; flag; params } in
+      ctx.exits <- exit :: outer;
+      let body = Fun.protect ~finally:(fun () -> ctx.exits <- outer)
+          (fun () -> lower ctx k body) in
+      let handler = lower ctx k handler in
+      (* Bind slots in this frame even when only a loop helper writes them;
+         Python nonlocal requires a syntactic binding in the owner. *)
+      List.map params ~f:(fun name -> Py.Assign (name, Py.Unit)) @
+      [Py.Assign (flag, Py.Bool false);
+       Py.While {test = Py.Bool true; body = body @ [Py.Break]}] @
+      propagate outer @ [Py.If (Py.Name flag, handler, [])]
+  | Lam.Lstaticraise (exit_id, args) ->
+      let exit = match List.find_opt ctx.exits ~f:(fun e -> e.exit_id = exit_id) with
+        | Some exit -> exit
+        | None -> unsupported_at (find_loc lam) "unbound Lstaticraise" in
+      if List.length args <> List.length exit.params then
+        unsupported_at (find_loc lam) "Lstaticraise arity mismatch";
+      (* Snapshot every argument before assigning ANY handler variable or the
+         flag. An exception during evaluation must leave the exit inactive. *)
+      let snapshots, values = List.split (List.map args ~f:(fun arg ->
+        let pre, expr = lower_expr ctx arg in
+        let tmp = fresh_temp ctx in
+        (pre @ [Py.Assign (tmp, expr)], Py.Name tmp))) in
+      let scope = List.hd ctx.scopes in
+      scope.writes <- exit.flag :: exit.params @ scope.writes;
+      List.concat snapshots @
+      List.map2 exit.params values ~f:(fun name value -> Py.Assign (name, value)) @
+      [Py.Assign (exit.flag, Py.Bool true); Py.Break]
   | Lam.Ltrywith (body, id, handler) ->
       let caught = fresh_temp ctx in
       let name = binding_name ctx id in
@@ -387,33 +429,35 @@ and lower_expr ctx lam =
          still resolve through lower_function's lexical declarations. *)
       let body = if contains_function body then
           let helper = fresh_temp ctx in
-          (lower_function ctx helper { arity = 1; params = [id]; body;
+          (lower_function ~loop_helper:true ctx helper { arity = 1; params = [id]; body;
             attr = Lambda.default_function_attribute } @ [
-           Py.Expr (Py.Call (Py.Name helper, [Py.Name (binding_name ctx id)]))])
+           Py.Expr (Py.Call (Py.Name helper, [Py.Name (binding_name ctx id)]))] @ propagate ctx.exits)
         else lower ctx Discard body in
       declare ctx (binding_name ctx id);
       (start_stmts @ [Py.Assign (first, start_expr)] @
        stop_stmts @ [Py.Assign (last, stop_expr);
          Py.For { target = binding_name ctx id;
-                  iter = Py.Runtime ("range", args); body }], Py.Unit)
+                  iter = Py.Runtime ("range", args); body }] @ propagate ctx.exits, Py.Unit)
   | Lam.Lwhile (cond, body) ->
       let cond_stmts, test = if contains_function cond then
           let helper = fresh_temp ctx in
-          (lower_function ctx helper { arity = 0; params = []; body = cond;
-            attr = Lambda.default_function_attribute }, Py.Call (Py.Name helper, []))
+          (lower_function ~loop_helper:true ctx helper { arity = 0; params = []; body = cond;
+            attr = Lambda.default_function_attribute } @
+           [Py.Assign (helper ^ "_test", Py.Call (Py.Name helper, []))] @
+           propagate ctx.exits, Py.Name (helper ^ "_test"))
         else lower_expr ctx cond in
       let body = if contains_function body then
           let helper = fresh_temp ctx in
-          (lower_function ctx helper { arity = 0; params = []; body;
+          (lower_function ~loop_helper:true ctx helper { arity = 0; params = []; body;
             attr = Lambda.default_function_attribute } @ [
-           Py.Expr (Py.Call (Py.Name helper, []))])
+           Py.Expr (Py.Call (Py.Name helper, []))] @ propagate ctx.exits)
         else lower ctx Discard body in
       let loop = if cond_stmts = [] then Py.While { test; body }
         else Py.While { test = Py.Bool true;
           body = cond_stmts @
             [Py.If (Py.Unary (Py.Not, test), [Py.Break], [])] @ body }
       in
-      ([loop], Py.Unit)
+      ([loop] @ propagate ctx.exits, Py.Unit)
   | Lam.Lassign (id, rhs) ->
       let name = binding_name ctx id in
       let scope = List.hd ctx.scopes in
@@ -421,22 +465,30 @@ and lower_expr ctx lam =
       (lower ctx (Assign name) rhs, Py.Unit)
   | Lam.Lifused (_, body) -> lower_expr ctx body
   | Lam.Lprim { primitive; args; loc } -> lower_prim ctx ~loc primitive args
-  | Lam.Lswitch _ | Lam.Lstringswitch _ | Lam.Ltrywith _ ->
+  | Lam.Lswitch _ | Lam.Lstringswitch _ | Lam.Ltrywith _
+  | Lam.Lstaticcatch _ | Lam.Lstaticraise _ ->
       let tmp = fresh_temp ctx in
       (lower ctx (Assign tmp) lam, Py.Name tmp)
-  | Lam.Lstaticraise _ | Lam.Lstaticcatch _
   | Lam.Lsend _ -> unsupported lam
 
-and lower_function ctx name (fn : Lam.lfunction) =
+and lower_function ?(loop_helper = false) ctx name (fn : Lam.lfunction) =
   if fn.arity <> List.length fn.params then
     unsupported_at (find_loc fn.body) "Lfunction arity mismatch";
   let outer = ctx.scopes in
+  let exits = ctx.exits in
+  if not loop_helper then ctx.exits <- [];
   let scope = new_scope () in
   ctx.scopes <- scope :: outer;
   let params = List.map fn.params ~f:(binding_name ctx) in
   List.iter params ~f:(declare ctx);
-  let body = Fun.protect ~finally:(fun () -> ctx.scopes <- outer)
+  let body = Fun.protect ~finally:(fun () -> ctx.scopes <- outer; ctx.exits <- exits)
       (fun () -> lower ctx Return fn.body) in
+  (* Generated iteration helpers preserve closure cells but are not Lam
+     function boundaries. Share caller exit slots, catch their break locally,
+     then let the caller propagate after the helper returns. *)
+  let body = if loop_helper && exits <> [] then
+      [Py.While {test = Py.Bool true; body = body @ [Py.Break]}]
+    else body in
   let globals = ref [] and nonlocals = ref [] in
   List.iter (Stdlib.List.sort_uniq String.compare scope.writes) ~f:(fun target ->
     if not (List.mem target ~set:scope.locals) then
