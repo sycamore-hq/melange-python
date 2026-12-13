@@ -153,10 +153,7 @@ let continue k expr =
   | Assign name | Declare name -> [ Py.Assign (name, expr) ]
   | Discard -> effect_of expr
 
-let check_attributes ~loc attrs =
-  List.iter attrs ~f:(fun { Parsetree.attr_name = {txt; _}; _ } ->
-    if txt = "mel.as" || txt = "mel.tag" then
-      unsupported_at loc (txt ^ " constructor layout modifier"))
+let check_attributes = Py_variant_layout.check_attributes
 
 let variant_block ~loc tag fields values =
   if List.length fields <> List.length values then
@@ -259,6 +256,7 @@ let rec lower ctx k lam =
       let orelse = lower ctx k else_ in
       pre @ [ Py.If (test, body, orelse) ]
   | Lam.Lswitch (scrut, sw) ->
+      Py_variant_layout.check_switch_names ~loc:(find_loc scrut) sw.sw_names;
       let pre, expr = lower_expr ctx scrut in
       let temp = fresh_temp ctx in
       let obj = Py.Name temp in

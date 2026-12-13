@@ -595,3 +595,23 @@ let () =
     [Lam.Constant.Const_string {s="Payload";unicode=false};
      Lam.Constant.Const_int {i=8l;comment=None}])))
     "assert result['NAME'] == 'Payload'\nassert result['VAL'] == 8\nassert result.ocaml_kind == 'poly_variant'\n"
+
+(* Switch metadata is checked even for match-only input and unused cases. *)
+let () =
+  let scrut = Ident.create_local "layout_input" in
+  let ctor as_modifier = {Lambda.name="A";as_modifier} in
+  let names consts blocks = {Lambda.consts;blocks} in
+  let reject metadata =
+    check "match-only switch layout rejected" (fails (fun () ->
+      value (Lam.switch (Lam.var scrut)
+        {sw_consts_full=true;sw_consts=[0,int 3];sw_blocks_full=true;
+         sw_blocks=[];sw_failaction=None;sw_names=Some metadata}))) in
+  List.iter (fun modifier ->
+    reject (names [|ctor (Some modifier)|] [||]);
+    reject (names [||]
+      [|{Lambda.cstr_name=ctor (Some modifier);tag_name=None}|]))
+    Lambda.[Int 10;String "foo";Bool true;Null;Undefined];
+  reject (names [||] [|{Lambda.cstr_name=ctor None;tag_name=Some "kind"}|]);
+  (* An explicit TAG attribute is still an unsupported custom FFI modifier. *)
+  reject (names [||] [|{Lambda.cstr_name=ctor None;tag_name=Some "TAG"}|]);
+  print_endline "Match-only constructor layout metadata rejection passed"

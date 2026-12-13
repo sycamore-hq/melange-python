@@ -57,7 +57,12 @@ let names_from_construct_pattern
     match Env.find_type path pat.pat_env with
     | exception Not_found -> None
     | { type_kind = Type_variant (cstrs, _repr); _ } ->
-        Some (names_from_type_variant cstrs)
+        let names = names_from_type_variant cstrs in
+        (* Single-constructor and two-case matches may become field reads or
+           comparisons, losing sw_names before the Python backend sees them. *)
+        if !Js_config.emit_target = Python then
+          Py_variant_layout.check_switch_names ~loc:pat.pat_loc (Some names);
+        Some names
     | { type_kind =
 #if OCAML_VERSION >= (5,2,0)
           Type_abstract _
