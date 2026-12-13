@@ -192,13 +192,22 @@ def main():
     parser.add_argument('--ppx', choices=['melppx'])
     parser.add_argument('--py-library', action='store_true')
     parser.add_argument('--check', action='store_true')
+    parser.add_argument('--stdlib', action='store_true', help='isolated M5 Stdlib bootstrap rules')
     args = parser.parse_args()
     try:
-        content = generate(args.package, ppx=args.ppx, py_library=args.py_library)
+        if args.stdlib:
+            from stdlib_py import generate as generate_stdlib
+            if args.ppx or args.py_library:
+                raise ValueError('--stdlib cannot be combined with package FFI options')
+            content = generate_stdlib(args.package)
+        else:
+            content = generate(args.package, ppx=args.ppx, py_library=args.py_library)
         target = args.package / 'dune.inc'
         if args.check:
             if not target.exists() or target.read_text() != content:
                 options = ['--ppx', args.ppx] if args.ppx else []
+                if args.stdlib:
+                    options.append('--stdlib')
                 if args.py_library:
                     options.append('--py-library')
                 repair = shlex.join([sys.executable, sys.argv[0], *options,

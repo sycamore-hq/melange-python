@@ -1,0 +1,7 @@
+; SPDX-License-Identifier: MIT
+(include dune.inc)
+
+; Implementation ports are opt-in until the remaining M5 issues land.
+(alias
+ (name default)
+ (deps (alias cmi)))

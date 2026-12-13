@@ -1,5 +1,7 @@
 (cram
  (deps
+  (alias ../../stdlib-py/cmi)
+  (glob_files ../../stdlib-py/dist/*.cmi)
   ../../lib/py/Py.cmi
   ../../lib/py/Py.py
   ../../lib/py/.melange-python-cmj/py.cmj

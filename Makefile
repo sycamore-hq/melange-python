@@ -10,7 +10,7 @@ endif
 # Project tests, outside the vendored compiler sources.
 test:
 	$(PYTHON) scripts/check-stdlib-status.py
-	dune build @runtest
+	dune build @stdlib-py/cmi @runtest
 	$(PYTHON) -m pytest -q runtime/python/tests scripts/tests
 
 # Full pinned upstream JavaScript blackbox suite, locally and in CI.

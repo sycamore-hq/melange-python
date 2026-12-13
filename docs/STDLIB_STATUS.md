@@ -2,8 +2,9 @@
 # Python Stdlib status
 
 This is the **planned M5 target**, not the current M4 implementation status.
-At the NAT-801 baseline there is no `stdlib-py/` build; Python still uses temporary
-prelude implementations. NAT-812 removes those shims.
+NAT-803 adds an isolated [interface bootstrap](../stdlib-py/README.md) for all
+45 selected units. Implementations still use temporary prelude shims; NAT-812
+removes them. Interface builds do not mark a module compiled.
 
 The selected source directory is [compiler/jscomp/stdlib/](../compiler/jscomp/stdlib/),
 pinned to Melange `ddc1436070616766f45e5000b7822c7156c36515` (7.0.1-53) with
