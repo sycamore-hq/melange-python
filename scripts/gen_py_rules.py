@@ -11,7 +11,9 @@ import argparse
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 LIBRARIES = ('compiler/jscomp/stdlib/.stdlib.objs/melange',
@@ -74,6 +76,9 @@ def generate(package, *, ppx=None, py_library=False):
     if ppx not in (None, "melppx"):
         raise ValueError("ppx must be melppx")
     package = package.resolve()
+    if py_library and any(source.stem.casefold() == 'py'
+                          for source in [*package.glob('*.ml'), *package.glob('*.mli')]):
+        raise ValueError('local Py unit conflicts with --py-library')
     ordered, deps = dependencies(package)
     root = Path(os.path.relpath(ROOT, package)).as_posix()
     # The wrapper resolves Dune workspace_root relative to the action cwd.
@@ -193,7 +198,9 @@ def main():
         target = args.package / 'dune.inc'
         if args.check:
             if not target.exists() or target.read_text() != content:
-                parser.exit(1, f'{target}: stale; run scripts/gen_py_rules.py {args.package}\n')
+                repair = shlex.join([sys.executable, sys.argv[0],
+                                     *[arg for arg in sys.argv[1:] if arg != '--check']])
+                parser.exit(1, f'{target}: stale; run {repair}\n')
         else:
             target.write_text(content)
     except subprocess.CalledProcessError as error:

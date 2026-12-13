@@ -4,6 +4,7 @@ import importlib.util
 import os
 from pathlib import Path
 import shutil
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -200,3 +201,41 @@ def test_ppx_and_py_library(tmp_path):
     assert '(target py.cmj)' in rules
     with pytest.raises(ValueError, match='ppx must be melppx'):
         gen.generate(tmp_path, ppx='other')
+
+
+@pytest.mark.parametrize('options', [[], ['--ppx', 'melppx'], ['--py-library'],
+                                   ['--ppx', 'melppx', '--py-library']])
+def test_stale_repair_command_roundtrip(tmp_path, options):
+    package = tmp_path / "package with spaces and 'quotes'"
+    package.mkdir()
+    source(package, 'main.ml')
+    command = [sys.executable, str(SCRIPT), str(package), *options]
+    subprocess.run(command, check=True)
+    target = package / 'dune.inc'
+    expected = target.read_text()
+    target.write_text(expected + '\n')
+    result = subprocess.run(command + ['--check'], capture_output=True, text=True)
+    repair = shlex.join(command)
+    assert result.returncode == 1
+    assert result.stderr == f'{target}: stale; run {repair}\n'
+    # Execute the exact printed shell command, including its path quoting.
+    subprocess.run(repair, shell=True, executable='/bin/sh', check=True)
+    assert target.read_text() == expected
+    subprocess.run(command + ['--check'], check=True)
+
+
+@pytest.mark.parametrize('filename', ['py.ml', 'Py.ml', 'pY.ml', 'py.mli', 'Py.mli'])
+def test_py_library_rejects_local_py_unit(tmp_path, filename):
+    source(tmp_path, filename, 'val x : int\n' if filename.endswith('.mli') else 'let x = 1\n')
+    command = [sys.executable, str(SCRIPT), str(tmp_path), '--py-library']
+    target = tmp_path / 'dune.inc'
+    for existing in (None, 'keep existing rules\n'):
+        if existing is not None:
+            target.write_text(existing)
+        result = subprocess.run(command, capture_output=True, text=True)
+        assert result.returncode == 1
+        assert result.stderr == 'local Py unit conflicts with --py-library\n'
+        if existing is None:
+            assert not target.exists()
+        else:
+            assert target.read_text() == existing
