@@ -67,3 +67,12 @@ was checked byte-for-byte against native OCaml 5.3.0 and generated Python.
 `collatz` explores starts 1 through 100 (largest peak 9232). These cases need
 no native integer-width exclusions. `string_builder` uses local declarations
 of supported byte primitives, as in `strings`, until M5 supplies the modules.
+
+The M2 list, option, exception, recursive data, closure, and deep recursion
+references are `list_ops`, `option_chain`, `exn_flow`, `mutual_data`,
+`closures_counter`, and `sum_10k_tail`. All six match native OCaml 5.3.0
+byte-for-byte, without integer-width exclusions. They use local list/option
+helpers and only the permitted M2 prelude. `sum_10k_tail` runs self-tail calls
+for 10,000 and 12,000 steps with the default Python recursion limit; its largest
+sum is 72,006,000, within signed 31-bit range. `mutual_data` keeps mutual
+recursion bounded (depth seven), pending M6 mutual tail-call support.

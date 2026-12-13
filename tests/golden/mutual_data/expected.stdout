@@ -1,0 +1,8 @@
+8
+sum=8, depth=1
+empty[]
+sum=0, depth=1
+root[3,pair[5,-2]]
+sum=6, depth=3
+level[5,level[4,level[3,level[2,level[1,level[0,1]]]]]]
+sum=16, depth=7

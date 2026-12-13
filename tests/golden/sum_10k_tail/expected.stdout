@@ -1,0 +1,6 @@
+sum 1..10000=50005000
+alternating 10000=5000
+multiples of 3 sum=16668333
+multiples of 3 count=3333
+sum empty=0
+sum 1..12000=72006000
