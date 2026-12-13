@@ -616,3 +616,6 @@ Invalid unsafe array indices raise the same error as checked access, avoiding
 Python negative-index wraparound; valid unsafe accesses preserve OCaml behavior.
 Float-to-Int64 conversion truncates finite in-range input; unspecified
 out-of-range conversions use native x86-64's minimum integer result.
+
+The upstream file `jscomp/core/lam_constant_convert.cppo.ml` converts nativeint
+literals to signed 32-bit values only for Python, preserving JavaScript behavior.

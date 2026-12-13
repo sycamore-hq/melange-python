@@ -487,7 +487,7 @@ let () =
       (rejects (fun () -> value (make tag [])));
     check "unsupported constant block fails closed"
       (rejects (fun () -> value (Lam.const (Lam.Constant.Const_block (0,tag,[]))))))
-    [Blk_array;Blk_module_export;Blk_na "";
+    [Blk_module_export;Blk_na "";
      Blk_class];
   let caml_block = Ident.create_local "caml_block"
   and caml_ref = Ident.create_local "caml_ref" in

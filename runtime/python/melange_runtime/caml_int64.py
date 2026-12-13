@@ -123,4 +123,3 @@ def format(fmt, n):
         elif conversion in "xX" and n != 0:
             prefix = "0x" if conversion == "x" else "0X"
     return _pad(prefix, digits, flags, width, zero=precision is None)
-
