@@ -86,9 +86,10 @@ def test_cli_check(tmp_path):
     assert 'stale' in result.stderr
 
 
-@pytest.mark.parametrize('package', ['two_modules', 'three_modules'])
+@pytest.mark.parametrize('package', ['tests/packages/two_modules', 'tests/packages/three_modules',
+                                     'tests/packages/interface_only', 'test/hello'])
 def test_committed_rules(package):
-    directory = ROOT / 'tests/packages' / package
+    directory = ROOT / package
     assert gen.generate(directory) == (directory / 'dune.inc').read_text()
 
 
@@ -150,3 +151,29 @@ def test_dune_incremental_and_native():
         assert '_py_foo_ml' not in log and '_py_bar_ml' not in log
         final = snapshot()
         assert {p for p in after if after[p] != final[p]} == {'Main.py', '.melange-python-cmj/main.cmj'}
+
+
+def test_interface_only_dependencies_in_symlink_sandbox():
+    with tempfile.TemporaryDirectory(prefix='interface-', dir=ROOT / 'tests/packages') as name:
+        package = Path(name)
+        for path in (ROOT / 'tests/packages/interface_only').iterdir():
+            if path.is_file():
+                shutil.copyfile(path, package / path.name)
+        rules = gen.generate(package)
+        (package / 'dune.inc').write_text(rules)
+        for stage in ('a_ml', 'c_mli', 'd_mli', 'c_ml', 'd_ml'):
+            rule = next(r for r in rules.split('(rule') if f'(dir _py_{stage})' in r)
+            assert 'dist/b.cmi' in rule
+            # B occurs only in the signatures, so its Python implementation
+            # must not become a compilation dependency of these units.
+            assert 'dist/B.py' not in rule
+        result = subprocess.run(['dune', 'build', '--sandbox=symlink',
+                                 f'@{package.relative_to(ROOT)}/py', '--display=short'],
+                                cwd=ROOT, capture_output=True, text=True)
+        assert result.returncode == 0, result.stderr
+        environment = os.environ.copy()
+        environment.pop('PYTHONPATH', None)
+        environment['PYTHONDONTWRITEBYTECODE'] = '1'
+        output = ROOT / '_build/default' / package.relative_to(ROOT) / 'dist'
+        assert subprocess.check_output([sys.executable, '-m', 'Main'],
+                                       cwd=output, env=environment) == b'43\n'

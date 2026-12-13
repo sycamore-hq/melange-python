@@ -68,7 +68,7 @@
 
 (rule
  (targets (dir _py_main_ml))
- (deps main.ml dist/bar.cmi dist/Bar.py dist/.melange-python-cmj/bar.cmj dist/foo.cmi dist/Foo.py dist/.melange-python-cmj/foo.cmj (alias ../../../compiler/project-libs) (glob_files ../../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi) (glob_files ../../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj) (glob_files ../../../compiler/jscomp/runtime/.js.objs/melange/*.cmi) (glob_files ../../../compiler/jscomp/runtime/.js.objs/melange/*.cmj))
+ (deps main.ml dist/bar.cmi dist/foo.cmi dist/Bar.py dist/.melange-python-cmj/bar.cmj dist/Foo.py dist/.melange-python-cmj/foo.cmj (alias ../../../compiler/project-libs) (glob_files ../../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi) (glob_files ../../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj) (glob_files ../../../compiler/jscomp/runtime/.js.objs/melange/*.cmi) (glob_files ../../../compiler/jscomp/runtime/.js.objs/melange/*.cmj))
  (action
   (progn
    (run mkdir -p _py_main_ml)

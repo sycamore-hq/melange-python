@@ -55,7 +55,7 @@
 
 (rule
  (targets (dir _py_main_ml))
- (deps main.ml dist/a.cmi dist/A.py dist/.melange-python-cmj/a.cmj dist/b.cmi dist/B.py dist/.melange-python-cmj/b.cmj (alias ../../../compiler/project-libs) (glob_files ../../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi) (glob_files ../../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj) (glob_files ../../../compiler/jscomp/runtime/.js.objs/melange/*.cmi) (glob_files ../../../compiler/jscomp/runtime/.js.objs/melange/*.cmj))
+ (deps main.ml dist/a.cmi dist/b.cmi dist/A.py dist/.melange-python-cmj/a.cmj dist/B.py dist/.melange-python-cmj/b.cmj (alias ../../../compiler/project-libs) (glob_files ../../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi) (glob_files ../../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj) (glob_files ../../../compiler/jscomp/runtime/.js.objs/melange/*.cmi) (glob_files ../../../compiler/jscomp/runtime/.js.objs/melange/*.cmj))
  (action
   (progn
    (run mkdir -p _py_main_ml)

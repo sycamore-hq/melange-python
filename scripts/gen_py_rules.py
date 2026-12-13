@@ -103,15 +103,30 @@ def generate(package):
                         include_transitive(child)
             for dep in list(dependencies_to_track):
                 include_transitive(dep)
-        for dep in sorted(dependencies_to_track):
-            depunit = dep[0].upper() + dep[1:]
-            local.append(f'dist/{dep}.cmi')
-            if extension == '.ml':
-                local += [f'dist/{depunit}.py', f'dist/.melange-python-cmj/{dep[0].lower() + dep[1:]}.cmj']
         has_interface = (package / (stem + '.mli')).exists()
+        # Reading a CMI may require loading types from its imported signatures,
+        # even when those modules never occur in this source's ocamldep output.
+        # Declare the signature closure explicitly for Dune sandbox population.
+        cmi_dependencies = set(dependencies_to_track)
+        if extension == '.ml' and has_interface:
+            cmi_dependencies.add(stem)
+
+        def include_signature_dependencies(dep):
+            signature = dep + ('.mli' if (package / (dep + '.mli')).exists() else '.ml')
+            for child in deps[signature]:
+                if child not in cmi_dependencies:
+                    cmi_dependencies.add(child)
+                    include_signature_dependencies(child)
+
+        for dep in list(cmi_dependencies):
+            include_signature_dependencies(dep)
+        local += [f'dist/{dep}.cmi' for dep in sorted(cmi_dependencies)]
+        if extension == '.ml':
+            for dep in sorted(dependencies_to_track):
+                depunit = dep[0].upper() + dep[1:]
+                local += [f'dist/{depunit}.py', f'dist/.melange-python-cmj/{dep[0].lower() + dep[1:]}.cmj']
         preparation = f'(run cp {filename} {stage}/{filename})'
         if extension == '.ml' and has_interface:
-            local.append(f'dist/{stem}.cmi')
             preparation += f'\n   (run cp dist/{stem}.cmi {stage}/{unit}.cmi)\n   (run cp {stem}.mli {stage}/{stem}.mli)'
             local.append(stem + '.mli')
         output = unit + ('.cmi' if extension == '.mli' else '.py')
