@@ -19,16 +19,28 @@ The full Melange 7.0.1-53 source and compiler libraries are pinned under `compil
 
 ## Quickstart
 
-The compiler builds from the vendored source on OCaml 5.3.0; no installed Melange package is needed. Python 3.12 or newer is required. Create or select an OCaml 5.3.0 opam switch, then run these commands in its environment.
+The compiler builds from the vendored source. Install Git, Make, opam, and Python 3.12 or newer (with virtualenv support), then create or select an OCaml **5.3.0** opam switch. CI uses OCaml 5.3.0 and Python 3.12 on GitHub-hosted Ubuntu. Run these commands from the repository root:
 
 ```sh
-./scripts/setup-dev.sh
-make test
-dune build test/hello/dist
+opam exec -- ./scripts/setup-dev.sh
+opam exec -- make test
+opam exec -- dune build test/hello/dist
 python3 _build/default/test/hello/dist/hello.py
 ```
 
-`make test` runs the Dune tests, including `tests/cram/hello.t`, and `python3 -m pytest -q runtime/python/tests` (`.venv/bin/python` after `scripts/setup-dev.sh`, when that script created a virtualenv). `python3` prints `hello` and exits 0. The Dune rule copies `melange_runtime` next to the artifact so that command needs no `PYTHONPATH`. `test/run-hello.sh` is the same hello check.
+For a named local switch, use `opam exec --switch=melange-python --` in place of `opam exec --` in each command. The setup script checks OCaml and Python, installs the exact pinned opam build dependencies used by CI, and creates `.venv` with the local `melange-runtime` package and `pytest`. No externally installed `melange` package is needed. See [`compiler/UPSTREAM.md`](compiler/UPSTREAM.md) for dependency versions and source pins.
+
+`make test` runs `dune build @runtest` for the project tests, including `tests/cram/hello.t` and `tests/printer`, followed by pytest on `runtime/python/tests` and `scripts/tests`. It uses `.venv/bin/python` after setup (otherwise `python3`). The final Quickstart command prints `hello` and exits 0. The Dune rule copies `melange_runtime` next to the artifact, so that command needs no `PYTHONPATH`. `test/run-hello.sh` is the same hello check.
+
+Additional checks:
+
+```sh
+opam exec -- make test-upstream-smoke
+opam exec -- make test-upstream
+opam exec -- make check-no-js
+```
+
+`make test-upstream-smoke` runs the fast JavaScript-target `console.log` smoke check. `make test-upstream` runs the pinned upstream JavaScript blackbox suite: 132 compatible cases with 8 documented exclusions. The full suite also needs Node.js (CI uses 22.16.0), `jq`, and `tree`; see [`compiler/UPSTREAM.md`](compiler/UPSTREAM.md#upstream-javascript-blackbox-runner-nat-845) for dependencies and exclusion reasons. `make check-no-js` checks tracked JavaScript against the unchanged upstream allowlist and verifies upstream source integrity.
 
 ## Licensing
 
