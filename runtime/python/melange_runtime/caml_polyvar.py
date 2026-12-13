@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: MIT
-"""Grouped Lam constant variant names with their signed OCaml tag hashes."""
+"""Grouped Lam variant names, payload blocks, and signed OCaml tag hashes."""
+
+from .caml_block import Block
 
 
 def hash_variant(name):
@@ -23,3 +25,23 @@ class _PolyTag(str):
 
 
 poly_tag = _PolyTag
+
+
+class _PolyBlock(Block):
+    __slots__ = ()
+
+    def __init__(self, name, value):
+        # Lam compares NAME against Const_pointer via physical equality.
+        super().__init__({"NAME": poly_tag(name), "VAL": value},
+                         tag=0, fields=("NAME", "VAL"), kind="poly_variant")
+
+    @property
+    def ocaml_hash(self):
+        return hash_variant(self["NAME"])
+
+
+poly_block = _PolyBlock
+
+
+def is_const(value):
+    return type(value) is _PolyTag

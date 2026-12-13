@@ -33,3 +33,9 @@ def set_field(block, index, value):
 
 def set_named(block, name, value):
     block[name] = value
+
+
+def variant(tag, fields, values):
+    block = make(tag, fields, values)
+    block["TAG"] = tag
+    return block

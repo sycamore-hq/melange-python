@@ -487,10 +487,8 @@ let () =
       (rejects (fun () -> value (make tag [])));
     check "unsupported constant block fails closed"
       (rejects (fun () -> value (Lam.const (Lam.Constant.Const_block (0,tag,[]))))))
-    [Blk_array;Blk_poly_var;Blk_module [];Blk_module_export;Blk_na "";
-     Blk_class;Blk_extension {exn=false};Blk_record_ext {fields=[||];exn=false};
-     Blk_constructor {name="C";num_nonconst=1;attributes=[]};
-     Blk_record_inlined {name="C";num_nonconst=1;fields=[||];attributes=[]}];
+    [Blk_array;Blk_module [];Blk_module_export;Blk_na "";
+     Blk_class;Blk_extension {exn=false};Blk_record_ext {fields=[||];exn=false}];
   let caml_block = Ident.create_local "caml_block"
   and caml_ref = Ident.create_local "caml_ref" in
   let context = C.create_context ~exports:[caml_block;caml_ref] () in
@@ -508,3 +506,92 @@ let () =
     (seq (prim (Poffsetref (-1)) [Lam.var r]) (Lam.var r)))
     "assert result['contents'] == 2147483647\n";
   print_endline "Reference decrement boundary wraparound passed"
+
+(* NAT-774: surviving grouped Lam, including exhaustive and degenerate switches. *)
+let () =
+  let ctor = Lam.Tag_info.Blk_constructor {name="C";num_nonconst=1;attributes=[]} in
+  let inline fields = Lam.Tag_info.Blk_record_inlined
+      {name="R";num_nonconst=2;fields;attributes=[]} in
+  let make tag info args = prim (Pmakeblock (tag,info,Asttypes.Mutable)) args in
+  execute (make 3 ctor [int 7;str "x"])
+    "assert result == {'TAG': 3, '_0': 7, '_1': 'x'}\nassert result.ocaml_tag == 3\nassert result.ocaml_fields == ('_0', '_1')\n";
+  execute (prim (Pfield (0,Fld_variant)) [make 0 ctor [int 9]]) "assert result == 9\n";
+  let r = Ident.create_local "inline" in
+  let with_r body = Lam.let_ Lam_compat.Strict r
+      (make 1 (inline [|"from";"value"|]) [int 3;int 4]) body in
+  execute (with_r (prim (Pfield (0,Fld_record_inline {name="from"})) [Lam.var r]))
+    "assert result == 3\n";
+  let set = prim (Psetfield (1,Fld_record_inline_set "value")) [Lam.var r;int 8] in
+  execute (with_r (seq set (Lam.var r)))
+    "assert result == {'TAG': 1, 'from': 3, 'value': 8}\nassert result.ocaml_fields == ('from', 'value')\n";
+  execute (with_r set) "assert result is None\n";
+  check "reserved TAG field rejected" (fails (fun () -> value (make 0 (inline [|"TAG"|]) [int 1])));
+  List.iter (fun attr ->
+    let attributes = [Ast_helper.Attr.mk (Location.mknoloc attr) (Parsetree.PStr [])] in
+    List.iter (fun info -> check "FFI constructor modifier rejected" (fails (fun () -> value (make 0 info []))))
+      [Blk_constructor {name="C";num_nonconst=1;attributes};
+       Blk_record_inlined {name="R";num_nonconst=1;fields=[||];attributes}])
+    ["mel.as";"mel.tag"];
+  let c n = Lam.Constant.Const_int {i=Int32.of_int n;comment=None} in
+  List.iter (fun (info,fields) ->
+    let constant = Lam.const (Lam.Constant.Const_block (2,info,[c 4])) in
+    execute (call (fn [] constant) [])
+      ("assert result.ocaml_fields == " ^ fields ^ "\n");
+    let f = Ident.create_local "fresh" in
+    let x = Ident.create_local "x" in
+    execute (Lam.let_ Lam_compat.Strict f (fn [] constant)
+      (Lam.let_ Lam_compat.Strict x (call (Lam.var f) [])
+        (prim (Pintcomp Cne) [Lam.var x;call (Lam.var f) []])))
+      "assert result is True\n")
+    [ctor,"('_0',)";inline [|"value"|],"('value',)"];
+  let poly = make 0 Blk_poly_var [str "P";int 9] in
+  execute poly "from melange_runtime.caml_polyvar import _PolyBlock, _PolyTag\nassert type(result) is _PolyBlock\nassert type(result['NAME']) is _PolyTag\nassert result['VAL'] == 9\nassert result.ocaml_kind == 'poly_variant'\n";
+  execute (prim (Pfield (0,Fld_poly_var_tag)) [poly])
+    "assert result == 'P'\nassert result.ocaml_hash == 80\n";
+  execute (prim (Pfield (1,Fld_poly_var_content)) [poly]) "assert result == 9\n";
+  let switch scrut consts blocks fallback = Lam.switch scrut
+    {sw_consts_full=fallback=None;sw_consts=consts;sw_blocks_full=fallback=None;
+     sw_blocks=blocks;sw_failaction=fallback;sw_names=None} in
+  let scrut = Ident.create_local "scrut" in
+  let probe consts blocks fallback assertions =
+    let body = lower C.Return (switch (Lam.var scrut) consts blocks fallback) in
+    run_python [Py.Function {name="probe";params=[C.py_ident scrut];body}]
+      assertions "" in
+  probe [0,str "zero";1,str "one";2,str "one"] [] (Some (str "default"))
+    "assert [probe(i) for i in [0,1,2,3,True]] == ['zero','one','one','default','default']\n";
+  probe [] [0,str "C";1,str "D"] None
+    "assert probe({'TAG': 0}) == 'C'\nassert probe({'TAG': 1}) == 'D'\n";
+  probe [0,str "A";1,str "B"] [0,str "C";1,str "D"] (Some (str "default"))
+    "assert [probe(i) for i in [0,1,2,{'TAG':0},{'TAG':1},{'TAG':2}]] == ['A','B','default','C','D','default']\n";
+  probe [0,str "A";1,str "B"] [] None "assert probe(0) == 'A'\nassert probe(1) == 'B'\n";
+  probe [] [] (Some (str "default")) "assert probe(0) == 'default'\n";
+  List.iter (fun k ->
+    let lam = switch (seq (say "once") (int 0)) [0,str "ok"] [] None in
+    let body = lower k lam in
+    let program, assertion = match k with
+      | C.Return -> [Py.Function {name="probe";params=[];body}], "assert probe() == 'ok'\n"
+      | C.Discard -> body,""
+      | _ -> body,"assert out == 'ok'\n" in
+    run_python program assertion "once\n")
+    [C.Return;C.Assign "out";C.Declare "out";C.Discard];
+  List.iter (fun fallback ->
+    let e = Lam.stringswitch (seq (say "once") (str "a"))
+      ["a",str "ok";"b",str "wrong"] fallback in
+    let stmts,expr = value e in
+    run_python (stmts @ [Py.Assign ("result",expr)]) "assert result == 'ok'\n" "once\n")
+    [None;Some (str "fallback")];
+  execute (Lam.stringswitch (Lam.const (Lam.Constant.Const_pointer "A"))
+    ["A",str "ok"] (Some (str "wrong"))) "assert result == 'ok'\n";
+  execute (Lam.stringswitch (str "missing") ["A",str "wrong"] (Some (str "fallback")))
+    "assert result == 'fallback'\n";
+  print_endline "Constructor, inline record, polyvariant and switch lowering passed"
+
+let () =
+  let tag = Lam.Constant.Pt_constructor
+      {name={Lambda.name="C";as_modifier=Some (Lambda.Int 7)};const=1;non_const=0} in
+  check "constant constructor modifier rejected" (fails (fun () ->
+    value (Lam.const (Lam.Constant.Const_int {i=0l;comment=tag}))));
+  execute (Lam.const (Lam.Constant.Const_block (0,Blk_poly_var,
+    [Lam.Constant.Const_string {s="Payload";unicode=false};
+     Lam.Constant.Const_int {i=8l;comment=None}])))
+    "assert result['NAME'] == 'Payload'\nassert result['VAL'] == 8\nassert result.ocaml_kind == 'poly_variant'\n"
