@@ -105,3 +105,26 @@ let () =
  check (fun () -> ignore (text64_safe raw 0));
  check (fun () -> store64_safe bytes 0 (-9223372036854775808L));
  ()
+
+(* Unused checked reads must retain their observable exceptions through DCE. *)
+external string_get : string -> int -> char = "%string_safe_get"
+let empty_bytes = of_string ""
+let () =
+ (try let _unused = string_get "" 0 in print_endline "continued"
+  with Invalid_argument msg -> print_endline msg);
+ (try let _unused = get empty_bytes 0 in print_endline "continued"
+  with Invalid_argument msg -> print_endline msg);
+ (try let _unused = text16_safe "" 0 in print_endline "continued"
+  with Invalid_argument msg -> print_endline msg);
+ (try let _unused = text32_safe "" 0 in print_endline "continued"
+  with Invalid_argument msg -> print_endline msg);
+ (try let _unused = text64_safe "" 0 in print_endline "continued"
+  with Invalid_argument msg -> print_endline msg);
+ (try let _unused = load16_safe empty_bytes 0 in print_endline "continued"
+  with Invalid_argument msg -> print_endline msg);
+ (try let _unused = load32_safe empty_bytes 0 in print_endline "continued"
+  with Invalid_argument msg -> print_endline msg);
+ (try let _unused = load64_safe empty_bytes 0 in print_endline "continued"
+  with Invalid_argument msg -> print_endline msg);
+ (try let _unused = create (-1) in print_endline "continued"
+  with Invalid_argument msg -> print_endline msg)

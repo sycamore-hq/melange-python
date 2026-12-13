@@ -43,8 +43,18 @@ let rec no_side_effects (lam : Lam.t) : bool =
       List.for_all ~f:no_side_effects args
       &&
       match primitive with
+      (* Python checked byte accesses can raise Invalid_argument even when the
+         result is unused. Preserve the upstream JavaScript purity table. *)
+      | (Pstringrefs | Pbytesrefs
+        | Pstring_load_16 false | Pstring_load_32 false | Pstring_load_64 false
+        | Pbytes_load_16 false | Pbytes_load_32 false | Pbytes_load_64 false)
+        when !Js_config.emit_target = Python ->
+          false
       | Pccall { prim_name } -> (
           match (prim_name, args) with
+          | ("caml_create_bytes" | "caml_bytes_create" | "caml_string_repeat"), _
+            when !Js_config.emit_target = Python ->
+              false
           | ( ( "caml_register_named_value"
               (* register to c runtime does not make sense  in ocaml *)
               | "caml_int64_float_of_bits"
