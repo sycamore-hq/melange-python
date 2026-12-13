@@ -84,3 +84,26 @@ supports C99 `%a`/`%A` hexadecimal floats, including round-to-nearest ties-to-ev
 at explicit precision, subnormals, signs, and padding. Integer precision controls
 digit padding and overrides the zero-width-padding flag. Malformed single
 conversion formats raise OCaml `Invalid_argument`.
+
+## Uncaught exceptions
+
+Generated Python modules execute their top-level code in module global scope.
+When executed as `__main__`, an uncaught `CamlError` flushes stdout, reports
+`Fatal error: exception ...` on stderr, and exits with status 2 without a Python
+traceback. Imports propagate the original `CamlError`; Python bugs and process
+control exceptions propagate in both modes.
+
+Exception text uses constructor names without the runtime's generative `/N`
+suffix. Payload fields follow Lam descriptor order, including inline records.
+Strings use OCaml `%S` byte escapes, immediate values print as integers, floats
+use OCaml `string_of_float`, and other payloads print as `_`. The interim foreign
+exception wrapper prints its Python type and message. Output bypasses text
+encoding restrictions when stderr has a binary buffer.
+
+Exception text follows native OCaml 5.3.0 `Printexc.to_string`, including
+`Out of memory`, `Stack overflow`, and location sentences for assertion/match
+failures. The native executable's default fatal handler uses different text for
+these special cases; comparisons install a native handler using
+`Printexc.to_string`. Constant polymorphic variants print their OCaml tag hash
+and absent options print `0`. Foreign Python messages preserve surrogateescaped
+bytes and escape other lone surrogates so reporting does not fail to encode.

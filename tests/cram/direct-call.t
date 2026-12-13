@@ -8,7 +8,7 @@ A saturated two-argument call uses the exported Python identifier directly.
   > ML
   $ melpy --target python -o direct.py direct.ml
   $ grep 'f(1, 2)' direct.py
-  result = f(1, 2)
+      result = f(1, 2)
   $ grep -i curry direct.py
   [1]
   $ PYTHONPATH=../../runtime/python python3 direct.py

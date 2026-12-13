@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: MIT
 """OCaml exception values, generative constructor IDs, and Python boundaries."""
 
+import re
+import sys
 from weakref import WeakValueDictionary
 
 from .caml_block import Block
@@ -88,3 +90,85 @@ def internal_to_ocaml_exception(exc):
                      fields=("MEL_EXN_ID", "_1"))
     # Preserve process-control exceptions even for direct helper calls.
     raise exc
+
+
+def _quoted(value):
+    """OCaml %S: escape the encoded bytes, never Python Unicode code points."""
+    from .caml_string import encode
+    escapes = {34: '\\"', 92: "\\\\", 10: "\\n", 9: "\\t", 13: "\\r", 8: "\\b"}
+    return '"' + ''.join(escapes.get(byte, chr(byte) if 32 <= byte <= 126
+                                      else f"\\{byte:03d}")
+                         for byte in encode(value)) + '"'
+
+
+def _format_field(value):
+    from .caml_option import NONE
+    from .caml_polyvar import _PolyTag
+    if type(value) is _PolyTag:
+        return str(value.ocaml_hash)
+    if value is None or value is NONE:
+        return "0"  # OCaml unit is an immediate zero.
+    if isinstance(value, bool):
+        return str(int(value))
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, str):
+        return _quoted(value)
+    if isinstance(value, float):
+        from .caml_format import format_float
+        text = format_float("%.12g", value)
+        return text + "." if all(c in "-0123456789" for c in text) else text
+    return "_"
+
+
+def format_exception(exn_value):
+    """The default OCaml 5.3 Printexc.to_string (without registered printers)."""
+    exn_id = exn_value["MEL_EXN_ID"]
+    name = re.sub(r"/\d+$", "", exn_id)
+    if exn_id == "Out_of_memory":
+        return "Out of memory"
+    if exn_id == "Stack_overflow":
+        return "Stack overflow"
+    locations = {
+        "Match_failure": (5, "Pattern matching failed"),
+        "Assert_failure": (6, "Assertion failed"),
+        "Undefined_recursive_module": (6, "Undefined recursive module"),
+    }
+    if (exn_id in locations
+            and "_1" in exn_value):
+        file, line, col = exn_value["_1"]
+        width, message = locations[exn_id]
+        # OCaml's location format uses %s for the filename, not %S.
+        return (f'File "{file}", line {line}, characters {col}-{col + width}: '
+                f'{message}')
+    if exn_id == FOREIGN_EXN_ID:
+        error = exn_value["_1"]
+        try:
+            detail = str(error)
+        except Exception:
+            detail = "_"
+        # Preserve surrogateescaped OCaml bytes, but escape other lone Python
+        # surrogates, which UTF-8/surrogateescape cannot encode.
+        detail = ''.join(f"\\u{ord(c):04x}"
+                         if 0xd800 <= ord(c) <= 0xdfff
+                         and not 0xdc80 <= ord(c) <= 0xdcff else c
+                         for c in detail)
+        return f"{name}({type(error).__name__}: {detail})"
+    fields = getattr(exn_value, "ocaml_fields", tuple(exn_value))
+    payload = [_format_field(exn_value[key]) for key in fields if key != "MEL_EXN_ID"]
+    return name + ("(" + ", ".join(payload) + ")" if payload else "")
+
+
+def handle_uncaught(err):
+    """Report a program's uncaught CamlError and exit without a traceback."""
+    from .caml_string import encode
+    sys.stdout.flush()
+    message = f"Fatal error: exception {format_exception(err.value)}\n"
+    # Location filenames and foreign messages may contain arbitrary OCaml bytes.
+    # Use the binary stream when available; text-only streams remain testable.
+    if hasattr(sys.stderr, "buffer"):
+        sys.stderr.buffer.write(encode(message))
+    else:
+        sys.stderr.write(message)
+    sys.stderr.flush()
+    sys.exit(2)

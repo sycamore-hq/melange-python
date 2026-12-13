@@ -48,7 +48,7 @@ python3 -m pytest -q scripts/tests/test_gen_golden_dune.py
 
 These project test files and scripts are MIT licensed (see the root `LICENSE`).
 
-For exception tracebacks whose paths vary, `expected.stderr.contains` selects a
+For diagnostics whose paths vary, `expected.stderr.contains` selects a
 required byte substring instead of an exact stderr comparison. Exit status and
 stdout are still checked exactly. See [INT_WIDTH_DIFFS.md](INT_WIDTH_DIFFS.md)
 for integer semantics and cases that intentionally differ from native OCaml.
@@ -56,3 +56,6 @@ for integer semantics and cases that intentionally differ from native OCaml.
 See [the temporary M2 Stdlib prelude](../../docs/m2-stdlib-shim.md) for permitted
 Stdlib uses and its removal in NAT-812. `stdlib_prelude` is byte-for-byte compared
 with OCaml 5.3.0 output; its integer checks are independent of native word width.
+
+Uncaught OCaml exceptions use exact stderr files and exit status 2. Exact comparison
+rejects any Python traceback, including for `uncaught_failure` and division by zero.
