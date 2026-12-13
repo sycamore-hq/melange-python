@@ -296,10 +296,11 @@ let () =
   execute (call (fn [x] (Lam.var x)) [int 9]) "assert result == 9\n";
   execute (call (fn [x;y] (prim Paddint [Lam.var x; Lam.var y])) [int 1;int 2])
     "assert result == 3\n";
-  check "unknown application fails closed" (fails (fun () ->
-    value (call ~status:Lam.App_na (Lam.var x) [int 1])));
-  check "known mismatch fails despite full status" (fails (fun () ->
-    value (call (fn [x;y] (int 0)) [int 1])));
+  check "unknown application uses Curry"
+    (value (call ~status:Lam.App_na (Lam.var x) [int 1]) =
+     ([], Py.Runtime ("curry._1", [Py.Name (C.py_ident x); Py.Int 1])));
+  execute (call (fn [x;y] (int 0)) [int 1])
+    "assert result._arity == 1\nassert result(2) == 0\n";
   check "recursive data fails closed" (fails (fun () ->
     value (Lam.letrec [x, int 0] (Lam.var x))));
   let f = Ident.create_local "fact" in
@@ -385,19 +386,27 @@ let () =
     "captures[0]()\nassert captures[1]() == 10\nassert captures[3]() == 1\ncaptures[2]()\nassert captures[3]() == 11\n" "";
   print_endline "Unit parameters, call order and shared loop cells passed"
 
-(* Source partial/over-application can normalize before this boundary. Only
-   surviving Lam forms need a Curry runtime: known full App_na is direct, but
-   partial/over-applied functions and unknown App_na remain fail-closed. *)
+(* Exercise Curry dispatch on surviving Lam, independently of normalization. *)
 let () =
   let x = Ident.create_local "x" and y = Ident.create_local "y" in
   let f = fn [x;y] (prim Paddint [Lam.var x;Lam.var y]) in
   execute (call ~status:Lam.App_na f [int 2;int 3]) "assert result == 5\n";
   List.iter (fun status ->
-    List.iter (fun args ->
-      check "surviving non-full Lam requires Curry" (fails (fun () ->
-        value (call ~status f args)))) [[int 2];[int 2;int 3;int 4]])
+    execute (call ~status f [int 2])
+      "assert result._arity == 1\nassert result(3) == 5\n";
+    execute (call ~status (fn [x] (fn [y] (prim Paddint [Lam.var x;Lam.var y])))
+      [int 2;int 3]) "assert result == 5\n")
     [Lam.App_na;Lam.App_infer_full];
-  print_endline "Approved normalized-call and fail-closed Lam boundary passed"
+  for n = 1 to 9 do
+    let args = List.init n (fun _ -> int 1) in
+    let _, expr = value (call ~status:Lam.App_na (Lam.var x) args) in
+    check "arity selects Curry entry point"
+      (match expr with
+       | Py.Runtime (name, _) -> name = (if n <= 8 then "curry._" ^ string_of_int n else "curry.app")
+       | _ -> false)
+  done;
+  execute (prim Pfull_apply [f;int 2;int 3]) "assert result == 5\n";
+  print_endline "Curry partial, over-application and full-apply lowering passed"
 
 let () =
   let left = Ident.create_local "left" and right = Ident.create_local "right" in

@@ -347,6 +347,8 @@ let render (program : Py.program) =
     Buffer.add_string buf "from melange_runtime import caml_phys\n\n";
   if uses_runtime "caml_polyvar" program then
     Buffer.add_string buf "from melange_runtime import caml_polyvar\n\n";
+  if uses_runtime "curry" program then
+    Buffer.add_string buf "from melange_runtime import curry\n\n";
   dump_block buf 0 program;
   Buffer.contents buf
 

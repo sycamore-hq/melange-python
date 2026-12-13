@@ -33,7 +33,7 @@ let is_reserved name =
   || has_prefix "_mel_" name
   || has_prefix "__melange_" name
   || List.mem name
-       [ "print_endline"; "melange_runtime"; "range"; "len"; "int"; "str";
+       [ "curry"; "print_endline"; "melange_runtime"; "range"; "len"; "int"; "str";
          "float"; "bool"; "bytes"; "bytearray"; "list"; "tuple"; "dict";
          "set"; "object"; "isinstance"; "getattr"; "setattr"; "hasattr";
          "Exception"; "ImportError"; "AttributeError"; "ZeroDivisionError";
