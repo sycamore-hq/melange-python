@@ -1228,6 +1228,31 @@
 
 (rule
  (alias runtest)
+ (targets (dir _structural_compare))
+ (deps
+  (alias golden-deps)
+  ../../lib/py/Py.py
+  (source_tree structural_compare)
+  (glob_files ../../lib/py/*.cmi)
+  (glob_files ../../lib/py/*.cmj)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmi)
+  (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmj)
+  ../../scripts/install-python-runtime.py
+  (source_tree ../../runtime/python/melange_runtime))
+ (action
+  (progn
+   (run python3 %{dep:../../scripts/install-python-runtime.py}
+    ../../runtime/python/melange_runtime _structural_compare)
+   (run python3 %{dep:run_case.py} --case structural_compare
+   --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
+   --melangelib "%{workspace_root}/lib/py:%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
+   --output _structural_compare))))
+
+(rule
+ (alias runtest)
  (targets (dir _sum_10k_tail))
  (deps
   (alias golden-deps)

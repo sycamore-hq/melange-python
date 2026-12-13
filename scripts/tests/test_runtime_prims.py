@@ -59,7 +59,7 @@ def test_non_emitting_units_and_synthesized_calls():
         ('caml_lessthan', 'Format'),
     ]:
         assert unit in rows[primitive][1]
-    assert rows['caml_equal'][0] == 'missing'
+    assert rows['caml_equal'][0] == 'implemented'
     assert rows['caml_format_float'][0] == 'implemented'
     assert "| `Pbswap16 (bswap16)` | implemented |" in text
     for primitive in ('Pmakearray', 'Paddbint', 'Pbbswap'):

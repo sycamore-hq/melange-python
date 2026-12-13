@@ -632,3 +632,7 @@ in unused let bindings. Other potentially raising family calls already used
 the conservative fallback. JavaScript continues through the original whitelist;
 lowering tests verify both targets. Native-comparable goldens cover unused
 negative allocations, invalid subranges and overlong Int64 format strings.
+
+NAT-807 adds Python structural comparison/hash dispatch and runtime imports in
+`py_dispatch_primitive.ml`, `lam_compile_python.ml`, and `py_dump.ml`. Native
+NaN and functional-value semantics are covered by structural_compare.

@@ -19,12 +19,34 @@ class CamlError(Exception):
 
 
 _ids = {}
+# OCaml 5.3 predefined extension IDs; dynamic IDs increase globally.
+_constructor_ordinals = {
+    name: -i for i, name in enumerate((
+        "Out_of_memory", "Sys_error", "Failure", "Invalid_argument",
+        "End_of_file", "Division_by_zero", "Not_found", "Match_failure",
+        "Stack_overflow", "Sys_blocked_io", "Assert_failure",
+        "Undefined_recursive_module"), 1)
+}
+_constructor_ordinals["Stdlib.Exit/1"] = 0
+_next_constructor_ordinal = 1
+
+
+def constructor_id(exn_id):
+    """Identity ordinal shared by comparison and future exn_slot_id support."""
+    global _next_constructor_ordinal
+    if exn_id not in _constructor_ordinals:
+        _constructor_ordinals[exn_id] = _next_constructor_ordinal
+        _next_constructor_ordinal += 1
+    return _constructor_ordinals[exn_id]
+
 
 
 def create(name):
     counter = _ids.get(name, 0) + 1
     _ids[name] = counter
-    return f"{name}/{counter}"
+    exn_id = f"{name}/{counter}"
+    constructor_id(exn_id)
+    return exn_id
 
 
 # Predefined values have process lifetime. Dynamic declarations are shared only

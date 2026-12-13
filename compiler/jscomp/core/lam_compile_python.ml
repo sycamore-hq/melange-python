@@ -1023,7 +1023,7 @@ and lower_prim ctx ~loc primitive args =
   | Lam_primitive.Pccall { prim_name = "caml_m2_string_of_int" } ->
       let pre, values = lower_args ctx args in
       (pre, Py.Runtime ("caml_format.format_int", Py.Str "%d" :: values))
-  | Lam_primitive.Pccall { prim_name = ("caml_min" | "caml_max" | "caml_int_min" | "caml_int_max" | "caml_float_min" | "caml_float_max" | "caml_string_min" | "caml_string_max") as prim_name } ->
+  | Lam_primitive.Pccall { prim_name = ("caml_int_min" | "caml_int_max" | "caml_float_min" | "caml_float_max" | "caml_string_min" | "caml_string_max") as prim_name } ->
       let pre, values = lower_args ctx args in
       (Py.ImportFrom {module_ = "melange_runtime.shim";
           names = [("Stdlib", Some "_mel_stdlib")]} :: pre,
