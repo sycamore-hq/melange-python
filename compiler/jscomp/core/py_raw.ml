@@ -250,6 +250,7 @@ let statements ~loc code =
     if String.trim (String.sub masked start (stop-start)) = "" then acc
     else min acc (leading (String.sub code start (stop-start)))) max_int logical in
   let levels = ref [0] and pending = ref None and contexts = ref [] in
+  let decorators = ref None in
   let check_context kinds start stop =
     let text = String.sub masked start (stop-start) in
     let tokens = words text @ List.filter_map (fun (pos, word) ->
@@ -265,6 +266,18 @@ let statements ~loc code =
     let text = String.sub masked start (stop-start) in
     if String.trim text <> "" then (
       let indent = leading (String.sub code start (stop-start)) - common in
+      let tokens = words text in
+      let decorator = (String.trim text).[0] = '@' in
+      let definition = match tokens with
+        | "def"::_ | "async"::"def"::_ | "class"::_ -> true
+        | _ -> false in
+      (* A decorator sequence must bind a definition in this payload at the
+         same indentation; it must never decorate a following generated def. *)
+      (match !decorators with
+      | Some level when indent <> level || not (decorator || definition) ->
+          fail loc "incomplete decorator sequence"
+      | _ -> ());
+      decorators := if decorator then Some indent else None;
       let current = List.hd !levels in
       (match !pending with
       | Some kind ->
@@ -308,10 +321,16 @@ let statements ~loc code =
              suite. Only tokens after the header colon see the new context. *)
           check_context kinds start colon;
           check_context (kind :: kinds) (colon+1) stop;
-          let body = String.sub masked (colon+1) (stop-colon-1) |> String.trim in
+          let suffix = String.sub masked (colon+1) (stop-colon-1) in
+          (* Comments are already masked. A physical line join is whitespace,
+             not an inline suite token, even when followed by a comment. *)
+          let body = String.mapi (fun i c ->
+            if c = '\\' && i+1 < String.length suffix && suffix.[i+1] = '\n'
+            then ' ' else c) suffix |> String.trim in
           pending := if body = "" then Some kind else None)))
     logical;
   if !pending <> None then fail loc "incomplete suite";
+  if !decorators <> None then fail loc "incomplete decorator sequence";
   let rec trim = function x::xs when String.trim x = "" -> trim xs | xs -> xs in
   trim (List.rev (trim (List.rev lines)))
   |> List.map (fun line -> if String.trim line = "" then ""

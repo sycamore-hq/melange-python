@@ -217,4 +217,28 @@ for block in header_blocks:
 for header in ['if value := 42:', 'if lambda: 42:', 'if lambda x: lambda y: x + y:']:
     reject(stmt(header), 'incomplete suite')
     reject(nested(header), 'incomplete suite')
+# Decorators must finish on a definition in the same payload and scope.
+for block in ['@lambda fn: lambda x: 0', '@dec\n@dec',
+              '@(lambda fn: lambda x: 0)\n@dec',
+              '@dec\nx = 1',
+              '@dec\nif True:\n    pass',
+              'if True:\n    @dec\ndef f(): return 42']:
+    reject(stmt(block), 'incomplete decorator sequence')
+    reject(nested(block), 'incomplete decorator sequence')
+reject(stmt('@lambda fn: lambda x: 0') + '\nlet add_one x = x + 1',
+       'incomplete decorator sequence')
+review_blocks = [
+    'def dec(fn): return fn\n@dec\n# comment\n@dec\ndef f(): return 42\nassert f() == 42',
+    'def dec(fn): return fn\n@dec\nclass C: value = 42\nassert C.value == 42',
+    'def dec(fn): return fn\n@dec\nasync def f(): return 42',
+    'if value := 42: ' + chr(92) + '\n    # comment\n    assert value == 42',
+]
+for block in review_blocks:
+    for source in [stmt(block) + '\nlet () = print_endline "ran"',
+                   'let run () = let module M = struct\n' + stmt(block)
+                   + '\nend in print_endline "ran"\nlet () = run ()']:
+        result = compile_source(source)
+        assert result.returncode == 0, result.stderr
+        subprocess.run(['python3', '-m', 'py_compile', 'Probe.py'], check=True)
+        assert subprocess.check_output(['python3', 'Probe.py'], env=env) == b'ran\n'
 print('raw Python lexical, placement, indentation, and execution checks passed')
