@@ -425,12 +425,18 @@ and lower_prim ctx ~loc primitive args =
       (match args with
       | [_; _] ->
           let stmts, exprs = lower_args ctx args in
-          let op = match cmp with
-            | Lam_compat.Integer_comparison.Ceq -> Py.Eq | Cne -> Py.NotEq
-            | Clt -> Py.Lt | Cgt -> Py.Gt | Cle -> Py.LtE | Cge -> Py.GtE
-          in
-          (match exprs with
-          | [a; b] -> (stmts, Py.Compare (op, a, b))
+          (* Ceq/Cne also carry polymorphic physical equality (%eq/%noteq),
+             including refs and functions. Python == would compare dict fields
+             and coerce bool/int/float categories. *)
+          (match cmp, exprs with
+          | Lam_compat.Integer_comparison.Ceq, _ ->
+              (stmts, Py.Runtime ("caml_phys.equal", exprs))
+          | Cne, _ -> (stmts, Py.Runtime ("caml_phys.not_equal", exprs))
+          | (Clt | Cgt | Cle | Cge), [a; b] ->
+              let op = match cmp with
+                | Clt -> Py.Lt | Cgt -> Py.Gt | Cle -> Py.LtE | Cge -> Py.GtE
+                | _ -> assert false in
+              (stmts, Py.Compare (op, a, b))
           | _ -> assert false)
       | _ -> unsupported_prim ~loc primitive)
   | Lam_primitive.Pisint ->

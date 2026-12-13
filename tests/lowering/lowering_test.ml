@@ -384,3 +384,38 @@ let () =
       Py.Assign ("print_endline", Py.Attr (Py.Name "captures", "append"))] @ program))
     "captures[0]()\nassert captures[1]() == 10\nassert captures[3]() == 1\ncaptures[2]()\nassert captures[3]() == 11\n" "";
   print_endline "Unit parameters, call order and shared loop cells passed"
+
+(* Source partial/over-application can normalize before this boundary. Only
+   surviving Lam forms need a Curry runtime: known full App_na is direct, but
+   partial/over-applied functions and unknown App_na remain fail-closed. *)
+let () =
+  let x = Ident.create_local "x" and y = Ident.create_local "y" in
+  let f = fn [x;y] (prim Paddint [Lam.var x;Lam.var y]) in
+  execute (call ~status:Lam.App_na f [int 2;int 3]) "assert result == 5\n";
+  List.iter (fun status ->
+    List.iter (fun args ->
+      check "surviving non-full Lam requires Curry" (fails (fun () ->
+        value (call ~status f args)))) [[int 2];[int 2;int 3;int 4]])
+    [Lam.App_na;Lam.App_infer_full];
+  print_endline "Approved normalized-call and fail-closed Lam boundary passed"
+
+let () =
+  let left = Ident.create_local "left" and right = Ident.create_local "right" in
+  let check_pair setup expected =
+    List.iter (fun (cmp, expected) ->
+      let program = lower (C.Declare "result")
+          (prim (Pintcomp cmp) [Lam.var left;Lam.var right]) in
+      run_python (setup @ Py_pass_scope.apply program)
+        ("assert result is " ^ (if expected then "True\n" else "False\n")) "")
+      [Lam_compat.Integer_comparison.Ceq,expected;Cne,not expected] in
+  let l = C.py_ident left and r = C.py_ident right in
+  let ref_cell = Py.Runtime ("caml_ref.make", [Py.Int 0]) in
+  check_pair [Py.Assign (l,ref_cell);Py.Assign (r,ref_cell)] false;
+  check_pair [Py.Assign (l,ref_cell);Py.Assign (r,Py.Name l)] true;
+  check_pair [Py.Assign (l,Py.Runtime ("caml_int32.add", [Py.Int 1000;Py.Int 1]));
+    Py.Assign (r,Py.Int 1001)] true;
+  check_pair [Py.Assign (l,Py.Bool true);Py.Assign (r,Py.Int 1)] false;
+  let closure = Py.Lambda {params=[];body=Py.Int 0} in
+  check_pair [Py.Assign (l,closure);Py.Assign (r,closure)] false;
+  check_pair [Py.Assign (l,closure);Py.Assign (r,Py.Name l)] true;
+  print_endline "Physical equality and inequality lowering passed"
