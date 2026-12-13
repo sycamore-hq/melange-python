@@ -237,7 +237,10 @@ let rec const = function
         let text = Printf.sprintf "%.17g" f in
         Py.Num (if String.contains text '.' || String.contains text 'e'
                 then text else text ^ ".0")
-      else Py.Runtime ("caml_float.of_string", [Py.Str lit])
+      else
+        let spelling = if Float.is_nan f then "nan"
+          else if f < 0. then "-inf" else "inf" in
+        Py.Runtime ("caml_float.of_string", [Py.Str spelling])
   | Lam.Constant.Const_int64 i -> Py.Num (Int64.to_string i)
   | Lam.Constant.Const_js_true -> Py.Bool true
   | Lam.Constant.Const_js_false -> Py.Bool false

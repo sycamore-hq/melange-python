@@ -26,3 +26,13 @@ let () =
  b (x = y); b (x <> y); b (x < y); b (x <= y); b (x > y); b (x >= y);
  i (compare_string x y); i (compare_string "a" "ab");
  b (opaque "\x80" < opaque "\xc2\x80")
+
+external unsafe_string_get : string -> int -> char = "%string_unsafe_get"
+external unsafe_bytes_get : bytes -> int -> char = "%bytes_unsafe_get"
+external unsafe_bytes_set : bytes -> int -> char -> unit = "%bytes_unsafe_set"
+let () =
+ let buf = of_string (opaque "az") in
+ i (Char.code (unsafe_string_get (opaque "az") (opaque 1)));
+ i (Char.code (unsafe_bytes_get buf (opaque 1)));
+ unsafe_bytes_set buf (opaque 1) '!';
+ b (unsafe_bytes_get buf (opaque 1) = '!')

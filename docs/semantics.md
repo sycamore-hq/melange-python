@@ -60,3 +60,19 @@ byte indexing reject negative offsets and raise `Invalid_argument("index out
 of bounds")`. String/byte conversions copy; byte mutations never alter the
 original string. Numeric formatting currently supports a single C-style
 numeric conversion; complete Printf formatting belongs to the library milestone.
+
+### Scalar parsing and primitive bounds
+
+The Python target also checks the unsafe string/byte indexing and mutation
+primitives. Invalid offsets raise the same `Invalid_argument` as checked
+indexing, rather than exposing Python negative indexing or native undefined
+memory access.
+
+Numeric parsers follow the OCaml 5.3.0 grammar, with 32-bit integer bounds.
+Integer underscores require an initial digit after any sign and base prefix.
+Float parsing removes underscores before parsing, accepts leading ASCII
+whitespace, and rejects trailing whitespace. In particular, native OCaml accepts
+`float_of_string "_1"` but rejects `int_of_string "_1"` and
+`float_of_string "1 "`. Overflowing floats produce signed infinities.
+Single-conversion formatting uses C-style alternate octal prefixes and
+preserves nonfinite float case, signs, alignment, and space padding.

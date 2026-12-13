@@ -79,3 +79,66 @@ def test_numeric_parsing_and_format():
     for text in ['', ' 1', '2147483648', '1z']:
         with pytest.raises(CamlError):
             fmt.int_of_string(text)
+
+
+@pytest.mark.parametrize('index', [-1, 2, 100])
+def test_unchecked_indices_are_still_bounded(index):
+    buf = bytearray(b'az')
+    for call in [lambda: s.get_unchecked('az', index),
+                 lambda: b.get_unchecked(buf, index),
+                 lambda: b.set_unchecked(buf, index, 33)]:
+        with pytest.raises(CamlError) as exc:
+            call()
+        assert exc.value.value['MEL_EXN_ID'] == 'Invalid_argument'
+        assert exc.value.value['_1'] == 'index out of bounds'
+        assert buf == b'az'
+
+
+@pytest.mark.parametrize('text', ['', '_1', '+_1', '-_1', '_', '0x_1', '0x', '0u_1', '0u', '0b_1', '0o_1'])
+def test_int_parser_requires_initial_digit(text):
+    with pytest.raises(CamlError) as exc:
+        fmt.int_of_string(text)
+    assert exc.value.value['MEL_EXN_ID'] == 'Failure'
+    assert exc.value.value['_1'] == 'int_of_string'
+
+
+@pytest.mark.parametrize('text,expected', [('1_000', 1000), ('1__0', 10), ('1_', 1),
+    ('0x1_', 1), ('0u4294967295', -1), ('-0u4294967295', 1)])
+def test_int_parser_native_underscore_grammar(text, expected):
+    assert fmt.int_of_string(text) == expected
+
+
+@pytest.mark.parametrize('text,expected', [(' 1', 1.), ('\t1.5', 1.5), ('\v1', 1.),
+    ('_1', 1.), ('+_1', 1.), ('-_1', -1.), ('0x_1', 1.), ('1e_2', 100.),
+    ('0x1_0p1024', math.inf), ('-0x1_0p1024', -math.inf), ('1e309', math.inf),
+    ('inf', math.inf), ('-inf', -math.inf), ('0x1p-1074', float.fromhex('0x1p-1074'))])
+def test_float_parser_native_grammar(text, expected):
+    assert fmt.float_of_string(text) == expected
+    assert f.of_string(text) == expected
+
+
+@pytest.mark.parametrize('text', ['', '_', '1 ', '\t1.5\n', '1\x00', '\u00a01', '0x', '0x1p'])
+def test_float_parser_rejects_trailing_whitespace_and_junk(text):
+    with pytest.raises(CamlError) as exc:
+        fmt.float_of_string(text)
+    assert exc.value.value['MEL_EXN_ID'] == 'Failure'
+    assert exc.value.value['_1'] == 'float_of_string'
+
+
+@pytest.mark.parametrize('conversion', ['f', 'F', 'e', 'E', 'g', 'G', 'a', 'A'])
+@pytest.mark.parametrize('flags', ['', '+', ' ', '-', '+0', '-+'])
+def test_nonfinite_printf_flags(conversion, flags):
+    for value, word in [(math.nan, 'nan'), (math.inf, 'inf'), (-math.inf, '-inf')]:
+        if conversion.isupper():
+            word = word.upper()
+        if value != -math.inf:
+            word = ('+' if '+' in flags else ' ' if ' ' in flags else '') + word
+        expected = word.ljust(8) if '-' in flags else word.rjust(8)
+        assert fmt.format_float('%' + flags + '8.2' + conversion, value) == expected
+    assert fmt.format_float('%+08F', math.copysign(math.nan, -1)) == '    -NAN'
+
+
+@pytest.mark.parametrize('pattern,n,expected', [('%#o', 8, '010'), ('%#o', 0, '0'),
+    ('%#08o', 8, '00000010'), ('%-#8.4o', 8, '0010    '), ('%#8.4o', 8, '    0010')])
+def test_octal_printf_c_prefix(pattern, n, expected):
+    assert fmt.format_int(pattern, n) == expected

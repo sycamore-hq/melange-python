@@ -29,7 +29,7 @@ def get(s, i):
 
 
 def get_unchecked(s, i):
-    return encode(s)[i]
+    return get(s, i)
 
 
 def add(a, b):

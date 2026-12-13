@@ -102,10 +102,8 @@ atan2 = math.atan2
 
 
 def of_string(s):
-    try:
-        return float.fromhex(s) if '0x' in s.lower() else float(s)
-    except OverflowError:
-        return -math.inf if s.startswith('-') else math.inf
+    from .caml_format import float_of_string
+    return float_of_string(s)
 
 
 def add(a, b):

@@ -20,11 +20,11 @@ def set(b, i, value):
 
 
 def get_unchecked(b, i):
-    return b[i]
+    return get(b, i)
 
 
 def set_unchecked(b, i, value):
-    b[i] = value & 255
+    set(b, i, value)
 
 
 def create(n):
