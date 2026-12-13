@@ -169,7 +169,7 @@ def _text_snapshot(file):
         for char in text:
             offsets.append(offsets[-1] + len(encode(char)))
         position = offsets[min(cookie, len(text))] + max(0, cookie - len(text))
-        return encode(text), offsets, list(range(len(text) + 1)), position, text
+        return encode(text), offsets, list(range(len(text) + 1)), position
 
     try:
         file.seek(0)
@@ -187,7 +187,7 @@ def _text_snapshot(file):
                 position = len(raw)
         if position is None:
             raise OSError("cannot map text position to byte offset")
-        return bytes(raw), offsets, cookies, position, None
+        return bytes(raw), offsets, cookies, position
     finally:
         file.seek(cookie)
 
@@ -201,7 +201,7 @@ class _TextView(io.BytesIO):
         self._load(file)
 
     def _load(self, file):
-        raw, self.offsets, self.cookies, position, self.text = _text_snapshot(file)
+        raw, self.offsets, self.cookies, position = _text_snapshot(file)
         super().seek(0)
         super().truncate()
         super().write(raw)
@@ -210,8 +210,7 @@ class _TextView(io.BytesIO):
 
     def _refresh(self):
         file = self.source()
-        changed = isinstance(file, io.StringIO) and file.getvalue() != self.text
-        if file.tell() != self.host_cookie or changed:
+        if file.tell() != self.host_cookie:
             self._load(file)
         return file
 
@@ -247,6 +246,29 @@ class _TextView(io.BytesIO):
 
     def write(self, raw):
         file = self._refresh()
+        if super().tell() == self.offsets[-1]:
+            # Write only the appended text. Capture only the newly stored
+            # characters: the host may translate LF to CRLF, so both the byte
+            # offset and cookie must come from the actual resulting stream.
+            start = file.tell()
+            file.write(decode(raw))
+            end = file.tell()
+            appended = bytearray()
+            try:
+                file.seek(start)
+                while file.tell() != end:
+                    char = file.read(1)
+                    if not char:
+                        raise OSError("cannot read appended text")
+                    encoded = encode(char)
+                    appended.extend(encoded)
+                    self.offsets.append(self.offsets[-1] + len(encoded))
+                    self.cookies.append(file.tell())
+            finally:
+                file.seek(end)
+            super().write(appended)
+            self.host_cookie = end
+            return len(raw)
         count = super().write(raw)
         position = super().tell()
         file.seek(0)
@@ -259,7 +281,7 @@ class _TextView(io.BytesIO):
 
     def size(self):
         self._refresh()
-        return len(super().getvalue())
+        return self.offsets[-1]
 
     def scan_line(self):
         self._refresh()
