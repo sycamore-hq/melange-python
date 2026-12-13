@@ -43,14 +43,19 @@ let preserve_stdlib_string_of_int structure =
     | Texp_ident (path, lid, ({Types.val_kind = Val_prim primitive; _} as desc))
         when primitive.prim_name = "String" ->
         let path = Env.normalize_value_path None expression.exp_env path in
-        (match path with
-         | Path.Pdot (Path.Pident id, "string_of_int")
-             when Ident.global id && Ident.name id = "Stdlib" ->
-             let primitive = Primitive.simple ~name:"caml_m2_string_of_int"
-                 ~arity:1 ~alloc:true in
-             {expression with exp_desc = Texp_ident
-                 (path, lid, {desc with val_kind = Val_prim primitive})}
-         | _ -> expression)
+        (* A separate interface can hide the module alias path, while
+           [module type of Stdlib] retains the original value declaration UID.
+           Compare that declaration identity rather than accepting String FFI
+           specs (which are shared with unsupported Js.String.make). *)
+        let stdlib_path = Path.Pdot
+            (Path.Pident (Ident.create_persistent "Stdlib"), "string_of_int") in
+        let stdlib_desc = Env.find_value stdlib_path Env.empty in
+        if Types.Uid.equal desc.val_uid stdlib_desc.val_uid then
+          let primitive = Primitive.simple ~name:"caml_m2_string_of_int"
+              ~arity:1 ~alloc:true in
+          {expression with exp_desc = Texp_ident
+              (path, lid, {desc with val_kind = Val_prim primitive})}
+        else expression
     | _ -> expression
   in
   let mapper = {Tast_mapper.default with expr} in

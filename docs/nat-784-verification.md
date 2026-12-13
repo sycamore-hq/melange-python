@@ -7,10 +7,10 @@ creating that directory. The local virtualenv uses CPython 3.14.8.
 
 | Command | Observed result |
 | --- | --- |
-| `make test` | `dune build @runtest` succeeds, including all 50 M2 golden cases and the package regression; `496 passed in 18.32s` for runtime/script pytest |
+| `make test` | `dune build @runtest` succeeds, including all 50 M2 golden cases and the package regression; `498 passed in 16.65s` for runtime/script pytest |
 | `make crosscheck-native` | `native summary: total=50, passed=47, excluded=3, failed=0, audited=0` |
-| `uv run --no-project --python 3.12 --with pytest python -m pytest -q runtime/python/tests scripts/tests` | `496 passed in 17.67s` |
-| `.venv/bin/pytest -q runtime/python/tests scripts/tests` | `496 passed in 18.24s` |
+| `uv run --no-project --python 3.12 --with pytest python -m pytest -q runtime/python/tests scripts/tests` | `498 passed in 17.49s` |
+| `.venv/bin/pytest -q runtime/python/tests scripts/tests` | `498 passed in 17.98s` |
 | `make test-upstream-smoke` | `js smoke: ok` |
 | `make check-no-js` | `check-upstream: ok (2947 unchanged imported files)` and `check-no-js: ok` |
 | `git diff --check` | No output; exit 0 |
@@ -59,3 +59,20 @@ error handler (exit 2) and imports propagate CamlError unchanged.
 
 `dune build @tests/packages/two_modules/runtest --force` also passes and prints
 all native comparison messages above, using the same TMPDIR/opam wrapper.
+
+The signature-hidden Stdlib alias regression now compiles `b.mli` separately
+(`module M : module type of Stdlib`), followed by `b.ml` (`module M = Stdlib`)
+and its consumer. Generated Python and native OCaml 5.3.0 produce identical raw
+stdout bytes: `42\nalias:24\ntrue\n3\nexit\nmessage\n`. This covers `print_int`,
+`^`, `string_of_int`, `not`, `@`, Exit and Failure constructor matching.
+The exact success message is:
+
+```text
+stdlib_interface_alias: Python stdout matches native OCaml 5.3.0 byte-for-byte
+```
+
+Runtime tests verify all supported shim mappings, curry arities and constructor
+IDs, and assert that unsupported members and internal helpers raise an explicit
+`AttributeError` instead of leaking through module lookup. The typed String
+rewrite compares the original Stdlib value declaration UID, which survives
+`module type of` interfaces; existing arbitrary String FFI rejection tests pass.

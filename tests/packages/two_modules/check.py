@@ -60,10 +60,14 @@ assert run(sys.executable, 'Edge.py') == 'B initialized\n58\ncaught\n'
 print('unit keyword, builtin, constructor collisions and sorted imports passed')
 
 
-def regression(name, sources, expected):
+def regression(name, sources, expected, interfaces=None):
     """Build Python and native in separate directories, compare stdout bytes."""
     Path(name).mkdir()
     os.chdir(name)
+    for filename, source in (interfaces or {}).items():
+        Path(filename + '.mli').write_text(source)
+        run(compiler, '--target', 'python', '-I', '.', '-c',
+            '-o', filename.capitalize() + '.cmi', filename + '.mli')
     for filename, source in sources.items():
         Path(filename + '.ml').write_text(source)
         run(compiler, '--target', 'python', '-I', '.', '-o',
@@ -74,7 +78,11 @@ def regression(name, sources, expected):
     Path('native').mkdir()
     for filename in sources:
         shutil.copyfile(filename + '.ml', 'native/' + filename + '.ml')
+    for filename in (interfaces or {}):
+        shutil.copyfile(filename + '.mli', 'native/' + filename + '.mli')
     os.chdir('native')
+    for filename in (interfaces or {}):
+        run('ocamlc', '-c', filename + '.mli')
     for filename in sources:
         run('ocamlc', '-c', filename + '.ml')
     run('ocamlc', '-o', 'program', *(f + '.cmo' for f in sources))
@@ -160,3 +168,16 @@ probe = ('from melange_runtime.caml_exceptions import CamlError\n'
 run(sys.executable, '-c', probe)
 os.chdir('..')
 print('OCaml __name__ preserves Python entry-point and imported-module exception behavior')
+
+
+regression('stdlib_interface_alias', {
+    'b': 'module M = Stdlib\n',
+    'a': 'let () = B.M.print_int 42; B.M.print_newline (); '
+         'B.M.print_endline (B.M.(^) "alias:" (B.M.string_of_int 24)); '
+         'B.M.print_endline (B.M.string_of_bool (B.M.not false)); '
+         '(match B.M.(@) [1] [2] with [a; b] -> B.M.print_int (a + b) | _ -> assert false); '
+         'B.M.print_newline (); '
+         '(try raise B.M.Exit with B.M.Exit -> B.M.print_endline "exit"); '
+         '(try B.M.failwith "message" with B.M.Failure s -> B.M.print_endline s)\n',
+}, b'42\nalias:24\ntrue\n3\nexit\nmessage\n',
+    interfaces={'b': 'module M : module type of Stdlib\n'})

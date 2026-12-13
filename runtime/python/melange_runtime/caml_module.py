@@ -10,4 +10,8 @@ def make(export_names, fields, values):
 
 
 def get(module, name):
-    return getattr(module, module.__melange_export_names[name])
+    try:
+        attribute = module.__melange_export_names[name]
+    except KeyError:
+        raise AttributeError(f"unsupported OCaml module export {name!r}") from None
+    return getattr(module, attribute)

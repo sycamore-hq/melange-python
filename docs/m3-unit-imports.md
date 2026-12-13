@@ -51,3 +51,12 @@ keeps Python module and SimpleNamespace descriptors such as `__dict__` and
 The usual deterministic collision allocation also protects a literal source
 binding such as `source__dict__`. Direct unit attributes, module-block fields
 and nested export maps all use this same allocation.
+
+The temporary Stdlib shim publishes the same export-name map for supported
+prelude names, including `@`/`append`, `^`/`concat`, `not`/`not_` and exception
+constructor IDs (`Exit` maps to `_exit_id`, preserving the cached Python API).
+Module lookup checks this map rather than exposing arbitrary shim helpers;
+unsupported raw names raise `AttributeError`. A separately compiled `.mli`
+containing `module M : module type of Stdlib` exercises this lookup contract.
+The `string_of_int` typed-tree rewrite recognizes the original declaration UID
+through such signatures, keeping its distinction from arbitrary String FFI.
