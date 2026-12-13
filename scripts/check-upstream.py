@@ -5,7 +5,9 @@ from hashlib import sha256
 from pathlib import Path
 import subprocess
 
-JS_SUFFIXES = {'.js', '.mjs', '.cjs'}
+
+def is_javascript(name):
+    return name.endswith(('.js', '.mjs', '.cjs'))
 
 
 def check(root):
@@ -25,13 +27,13 @@ def check(root):
     files = subprocess.run(
         ['git', 'ls-files', '-z'], cwd=root, check=True, capture_output=True
     ).stdout.decode().split('\0')
-    tracked = {name for name in files if Path(name).suffix in JS_SUFFIXES}
+    tracked = {name for name in files if is_javascript(name)}
     approved = {
         line for line in (root / 'scripts/js-allowlist.txt').read_text().splitlines()
         if line and not line.startswith('#')
     }
     hashed = {
-        'compiler/' + name for name in manifest if Path(name).suffix in JS_SUFFIXES
+        'compiler/' + name for name in manifest if is_javascript(name)
     }
     for label, paths in [('allowlist', approved), ('hash manifest', hashed)]:
         if paths != tracked:
@@ -45,7 +47,7 @@ def check(root):
         path = compiler / name
         if not path.is_file():
             raise SystemExit(f'Missing imported source: {name}')
-        if name in modified and path.suffix not in JS_SUFFIXES:
+        if name in modified and not is_javascript(name):
             continue
         if sha256(path.read_bytes()).hexdigest() != expected:
             raise SystemExit(f'Changed upstream source without recorded patch: {name}')

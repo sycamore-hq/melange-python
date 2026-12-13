@@ -83,3 +83,17 @@ def test_changed_js_cannot_be_exempted(repo):
 def test_git_enumeration_error_fails(repo):
     shutil.rmtree(repo / '.git')
     assert run_check(repo).returncode != 0
+
+
+@pytest.mark.parametrize('name', ['.js', '.mjs', '.cjs'])
+def test_unapproved_literal_js_basename_fails(repo, name):
+    # Leave only the tracked dotfile, with no approved or hashed paths.
+    subprocess.run(['git', 'rm', '--cached', '-r', 'compiler'], cwd=repo, check=True)
+    (repo / 'compiler' / name).write_text('// unapproved fixture\n')
+    subprocess.run(['git', 'add', f'compiler/{name}'], cwd=repo, check=True)
+    (repo / 'scripts/js-allowlist.txt').write_text('')
+    (repo / 'compiler/UPSTREAM-FILES.sha256').write_text('')
+    result = run_check(repo)
+    assert result.returncode != 0
+    assert 'JavaScript path-set mismatch (allowlist vs tracked)' in result.stderr
+    assert f'compiler/{name}' in result.stderr
