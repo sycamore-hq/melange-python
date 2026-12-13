@@ -1,0 +1,152 @@
+# SPDX-License-Identifier: MIT
+"""Dependency planning, committed rules, and real Dune incremental builds."""
+import importlib.util
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / 'scripts/gen_py_rules.py'
+spec = importlib.util.spec_from_file_location('gen_py_rules', SCRIPT)
+gen = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gen)
+
+
+def source(root, name, text='let x = 1\n'):
+    (root / name).write_text(text)
+
+
+def test_dependencies_and_interface_order(tmp_path):
+    source(tmp_path, 'a.ml', 'let f x = B.x + x\n')
+    source(tmp_path, 'a.mli', 'val f : int -> int\n')
+    source(tmp_path, 'b.ml')
+    source(tmp_path, 'b.mli', 'val x : int\n')
+    order, deps = gen.dependencies(tmp_path)
+    assert order.index('b.ml') < order.index('a.ml')
+    assert order.index('a.mli') < order.index('a.ml')
+    assert deps['a.ml'] == ['b']
+    assert deps['a.mli'] == []
+    assert gen.generate(tmp_path) == gen.generate(tmp_path)
+    interface_rule = gen.generate(tmp_path).split('(rule')[1]
+    assert 'dist/b.cmi' not in interface_rule
+
+
+
+def test_interface_dependencies_are_separate(tmp_path):
+    source(tmp_path, 'a.ml', 'let x : B.t = B.x\n')
+    source(tmp_path, 'a.mli', 'val x : B.t\n')
+    source(tmp_path, 'b.ml', 'type t = int\nlet x = 1\n')
+    source(tmp_path, 'b.mli', 'type t = int\nval x : t\n')
+    order, deps = gen.dependencies(tmp_path)
+    assert deps['a.mli'] == ['b']
+    assert order.index('b.mli') < order.index('a.mli')
+    rules = gen.generate(tmp_path)
+    rule = next(r for r in rules.split('(rule') if '(dir _py_a_mli)' in r)
+    assert 'dist/b.cmi' in rule
+    assert 'dist/B.py' not in rule and 'dist/.melange-python-cmj/b.cmj' not in rule
+
+
+def test_interface_can_break_cycle(tmp_path):
+    source(tmp_path, 'a.ml', 'let x = B.x\n')
+    source(tmp_path, 'a.mli', 'val x : int\n')
+    source(tmp_path, 'b.ml', 'let x = 1\nlet f () = A.x\n')
+    source(tmp_path, 'b.mli', 'val x : int\nval f : unit -> int\n')
+    # Implementations consume Python metadata, so this is still an unsupported
+    # compilation cycle even though OCaml interfaces alone could break it.
+    with pytest.raises(ValueError, match='dependency cycle'):
+        gen.generate(tmp_path)
+
+
+@pytest.mark.parametrize('files,message', [
+    ({'a.ml': 'let x = B.x', 'b.ml': 'let x = A.x'}, 'cycle: a.ml -> b.ml -> a.ml'),
+    ({'a.mli': 'val x : int'}, 'missing implementation'),
+    ({'a.ml': '', 'A.ml': ''}, 'duplicate case-insensitive'),
+    ({}, 'no OCaml sources'),
+])
+def test_invalid_packages(tmp_path, files, message):
+    for name, text in files.items():
+        source(tmp_path, name, text)
+    with pytest.raises(ValueError, match=message):
+        gen.generate(tmp_path)
+
+
+def test_cli_check(tmp_path):
+    source(tmp_path, 'a.ml')
+    command = [sys.executable, str(SCRIPT), str(tmp_path)]
+    subprocess.run(command, check=True)
+    assert subprocess.run(command + ['--check']).returncode == 0
+    source(tmp_path, 'b.ml')
+    result = subprocess.run(command + ['--check'], capture_output=True, text=True)
+    assert result.returncode == 1
+    assert 'stale' in result.stderr
+
+
+@pytest.mark.parametrize('package', ['two_modules', 'three_modules'])
+def test_committed_rules(package):
+    directory = ROOT / 'tests/packages' / package
+    assert gen.generate(directory) == (directory / 'dune.inc').read_text()
+
+
+def test_dune_incremental_and_native():
+    # Unique source directory in this workspace: share the expensive compiler
+    # build, never edit committed fixtures, and permit concurrent test runs.
+    with tempfile.TemporaryDirectory(prefix='incremental-', dir=ROOT / 'tests/packages') as name:
+        package = Path(name)
+        for path in (ROOT / 'tests/packages/three_modules').iterdir():
+            if path.is_file():
+                shutil.copyfile(path, package / path.name)
+        (package / 'dune.inc').write_text(gen.generate(package))
+        relative = package.relative_to(ROOT)
+        output = ROOT / '_build/default' / relative / 'dist'
+
+        def build():
+            result = subprocess.run(['dune', 'build', f'@{relative}/py', '--display=short'],
+                                    cwd=ROOT, capture_output=True, text=True)
+            assert result.returncode == 0, result.stderr
+            return result.stderr + result.stdout
+
+        build()
+        environment = os.environ.copy()
+        environment.pop('PYTHONPATH', None)
+        environment['PYTHONDONTWRITEBYTECODE'] = '1'
+        actual = subprocess.check_output([sys.executable, '-m', 'Main'], cwd=output, env=environment)
+        assert actual == b'42\n'
+        assert 'Bar.add(20, 22)' in (output / 'Foo.py').read_text()
+        native = package / 'native'
+        native.mkdir()
+        for path in package.glob('*.ml*'):
+            shutil.copyfile(path, native / path.name)
+        subprocess.run(['ocamlc', '-o', 'main', 'bar.mli', 'bar.ml', 'foo.ml', 'main.ml'],
+                       cwd=native, check=True)
+        assert subprocess.check_output([str(native / 'main')]) == actual
+
+        def snapshot():
+            return {str(p.relative_to(output)): p.stat().st_mtime_ns
+                    for p in output.rglob('*') if p.is_file()}
+
+        before = snapshot()
+        source(package, 'bar.ml', 'let add a b = a + b + 1\n')
+        log = build()
+        print('bar.ml rebuild:\n' + log)
+        after = snapshot()
+        changed = {p for p in before if before[p] != after[p]}
+        assert 'Bar.py' in changed
+        assert 'bar.cmi' not in changed
+        assert 'Util.py' not in changed
+        assert '__init__.py' not in changed
+        assert not any(p.startswith('melange_runtime/') for p in changed)
+        assert '_py_bar_ml' in log and '_py_foo_ml' in log and '_py_main_ml' in log
+        assert '_py_util_ml' not in log and '_py_bar_mli' not in log
+        assert subprocess.check_output([sys.executable, '-m', 'Main'], cwd=output, env=environment) == b'43\n'
+        source(package, 'main.ml', 'let () = print_int (Foo.answer () + 1); print_newline ()\n')
+        log = build()
+        print('main.ml rebuild:\n' + log)
+        assert '_py_main_ml' in log
+        assert '_py_foo_ml' not in log and '_py_bar_ml' not in log
+        final = snapshot()
+        assert {p for p in after if after[p] != final[p]} == {'Main.py', '.melange-python-cmj/main.cmj'}
