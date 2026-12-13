@@ -1,0 +1,7 @@
+; Copyright (C) 2026 Nathan Sculli. LGPL-2.1-or-later.
+; Compile project-owned MIT tests against the private backend library.
+(copy_files ../../tests/lowering/lowering_test.ml)
+(executable
+ (name lowering_test)
+ (libraries melangelib)
+ (flags :standard -open Melange_compiler_libs))

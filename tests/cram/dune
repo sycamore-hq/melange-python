@@ -1,6 +1,8 @@
 (cram
  (deps
   %{bin:melpy}
+  ../golden/if_value/main.ml
+  check_if_value.py
   (alias ../../compiler/project-libs)
   (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
   (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)

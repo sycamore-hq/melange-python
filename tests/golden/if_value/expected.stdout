@@ -1,0 +1,11 @@
+condition
+other
+pure yes
+else effect
+else value
+nested condition
+before argument
+outer effect
+inner effect
+argument value
+after argument
