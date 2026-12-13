@@ -9,7 +9,9 @@ import sys
 
 os.environ["MELANGELIB"] = os.pathsep.join(
     str(Path(p).resolve()) for p in os.environ["MELANGELIB"].split(os.pathsep))
-os.environ["PYTHONPATH"] = str(Path(os.environ["PYTHONPATH"]).resolve())
+os.environ.pop("PYTHONPATH", None)
+runtime = Path("melange_runtime").resolve()
+installer = Path("../../../scripts/install-python-runtime.py").resolve()
 compiler = str(Path(sys.argv[1]).resolve())
 units = ("external_arg", "functor_unit", "lib", "main")
 
@@ -68,6 +70,7 @@ os.chdir("..")
 
 
 def separate_case(directory, case_units, python_expected, native_expected, probe=None):
+    run(sys.executable, str(installer), str(runtime), directory)
     os.chdir(directory)
     for unit in case_units:
         run(compiler, "--target", "python", "-I", ".", "-o",

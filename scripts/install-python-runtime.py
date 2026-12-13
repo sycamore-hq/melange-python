@@ -14,13 +14,24 @@ import tempfile
 
 def install_runtime(source: Path, output: Path) -> None:
     source = source.resolve()
-    target = output.absolute() / 'melange_runtime'
+    output = output.absolute()
+    target = output / 'melange_runtime'
+    # Check the lexical path before resolving: resolving first would hide a
+    # symlink that redirects replacement into somebody else's runtime tree.
+    for directory in (output, *output.parents):
+        if directory.is_symlink():
+            raise ValueError(f'Runtime output path traverses a symlink: {directory}')
     if not (source / '__init__.py').is_file():
         raise ValueError(f'Runtime source has no __init__.py: {source}')
     if target.is_symlink() or (target.exists() and not target.is_dir()):
         raise ValueError(f'Runtime target is not a directory: {target}')
-    if target.resolve() == source or source.is_relative_to(target.resolve()):
-        raise ValueError('Runtime source must be outside the target directory')
+    output_resolved = output.resolve()
+    target_resolved = target.resolve()
+    if (output_resolved.is_relative_to(source)
+            or target_resolved.is_relative_to(source)
+            or source.is_relative_to(target_resolved)):
+        raise ValueError('Runtime source must be outside the target directory; '
+                         'runtime output must be outside the source directory')
     output.mkdir(parents=True, exist_ok=True)
     # Stage before replacing so a failed copy leaves the previous runtime intact.
     with tempfile.TemporaryDirectory(prefix='.runtime-', dir=output) as temporary:

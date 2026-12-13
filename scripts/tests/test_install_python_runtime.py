@@ -72,3 +72,41 @@ def test_reject_source_inside_target(tmp_path):
     with pytest.raises(ValueError, match='outside'):
         INSTALLER.install_runtime(source, tmp_path)
     assert (source / '__init__.py').exists()
+
+
+@pytest.mark.parametrize('nested', [False, True])
+def test_symlinked_output_preserves_external_runtime(tmp_path, nested):
+    external = tmp_path / 'external'
+    runtime = external / 'melange_runtime'
+    runtime.mkdir(parents=True)
+    sentinel = runtime / 'sentinel.py'
+    sentinel.write_text('EXTERNAL = "must survive"\n')
+    link = tmp_path / 'linked_output'
+    link.symlink_to(external, target_is_directory=True)
+    # Also reject a symlinked parent, even if the output root does not exist.
+    output = link / 'new_output' if nested else link
+    result = subprocess.run([sys.executable, str(SCRIPT),
+        str(ROOT / 'runtime/python/melange_runtime'), str(output)], capture_output=True, text=True)
+    assert result.returncode == 1
+    assert 'symlink' in result.stderr
+    assert 'Traceback' not in result.stderr
+    assert sentinel.read_text() == 'EXTERNAL = "must survive"\n'
+    assert list(external.iterdir()) == [runtime]
+    assert list(runtime.iterdir()) == [sentinel]
+
+
+@pytest.mark.parametrize('location', ['self', 'nested', 'target'])
+def test_output_overlapping_source_fails_before_mutation(tmp_path, location):
+    source = tmp_path / 'melange_runtime'
+    source.mkdir()
+    marker = source / '__init__.py'
+    marker.write_text('# SPDX-License-Identifier: MIT\n')
+    output = {'self': source, 'nested': source / 'out', 'target': tmp_path}[location]
+    for _ in range(2):
+        result = subprocess.run([sys.executable, str(SCRIPT), str(source), str(output)],
+                                capture_output=True, text=True)
+        assert result.returncode == 1
+        assert 'outside' in result.stderr
+        assert 'Traceback' not in result.stderr
+        assert list(source.iterdir()) == [marker]
+        assert marker.read_text() == '# SPDX-License-Identifier: MIT\n'
