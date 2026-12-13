@@ -593,3 +593,14 @@ NAT-805 adds an internal Python-only inventory hook in
 simplification. `MELANGE_INTERNAL_RUNTIME_PRIMS` selects its output file and
 stops before code generation. New `py_runtime_inventory.ml` probes the real
 Lambda conversion and Python lowering for dispatch status and target expression.
+
+NAT-806 extends the Python-only lam_compile_python.ml and
+py_dispatch_primitive.ml with byte load/store, bswap16 and string concatenation
+lowering. Both checked and unsafe loads/stores use little-endian runtime helpers;
+32/64-bit loads return signed values and stores retain the low bits.
+
+NAT-806 review correction updates jscomp/core/lam_analysis.ml to retain
+potentially raising checked string/bytes reads and byte allocation in Python
+effect analysis, including unused let bindings. The original JavaScript purity
+table is unchanged; bytes_ops regressions compare all checked read widths and
+negative allocation with native OCaml 5.3.

@@ -53,3 +53,29 @@ lessthan = lambda a, b: compare(a, b) < 0
 lessequal = lambda a, b: compare(a, b) <= 0
 greaterthan = lambda a, b: compare(a, b) > 0
 greaterequal = lambda a, b: compare(a, b) >= 0
+
+
+# caml_string_concat is the binary primitive behind OCaml (^).
+concat = add
+
+
+def sub(s, pos, n):
+    raw = encode(s)
+    if pos < 0 or n < 0 or pos > len(raw) - n:
+        invalid("String.sub / Bytes.sub")
+    return decode(raw[pos:pos + n])
+
+
+def load_16(s, i):
+    from ._byte_ops import load
+    return load(encode(s), i, 2)
+
+
+def load_32(s, i):
+    from ._byte_ops import load
+    return load(encode(s), i, 4)
+
+
+def load_64(s, i):
+    from ._byte_ops import load
+    return load(encode(s), i, 8)

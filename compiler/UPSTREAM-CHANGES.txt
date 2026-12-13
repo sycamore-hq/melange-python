@@ -99,3 +99,6 @@ jscomp/stdlib/camlinternalOO.cppo.ml
 
 # NAT-805: js_implementation.cppo.ml (listed above) has an internal Python-only
 # pre-simplification Lambda census hook; ordinary JS/Python emission is unchanged.
+
+# NAT-806: lam_analysis.ml (listed above) preserves Python checked byte/string
+# access and allocation exceptions when their results are unused.

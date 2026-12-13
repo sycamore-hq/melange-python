@@ -754,6 +754,21 @@ and lower_prim ctx ~loc primitive args =
            let expr = Py.Compare (op, a, b) in
            (pre, if negate then Py.Unary (Py.Not, expr) else expr)
        | _ -> unsupported_prim ~loc primitive)
+  | Lam_primitive.Pbytes_load_16 _ | Pbytes_load_32 _ | Pbytes_load_64 _
+  | Pbytes_set_16 _ | Pbytes_set_32 _ | Pbytes_set_64 _
+  | Pstring_load_16 _ | Pstring_load_32 _ | Pstring_load_64 _ | Pbswap16 ->
+      let name = match primitive with
+        | Pbytes_load_16 _ -> "caml_bytes.load_16"
+        | Pbytes_load_32 _ -> "caml_bytes.load_32"
+        | Pbytes_load_64 _ -> "caml_bytes.load_64"
+        | Pbytes_set_16 _ -> "caml_bytes.set_16"
+        | Pbytes_set_32 _ -> "caml_bytes.set_32"
+        | Pbytes_set_64 _ -> "caml_bytes.set_64"
+        | Pstring_load_16 _ -> "caml_string.load_16"
+        | Pstring_load_32 _ -> "caml_string.load_32"
+        | Pstring_load_64 _ -> "caml_string.load_64"
+        | _ -> "caml_bytes.bswap16" in
+      let pre, values = lower_args ctx args in (pre, Py.Runtime (name, values))
   | Lam_primitive.Pstringlength | Pstringrefs | Pstringrefu | Pstringadd
   | Pbyteslength | Pbytesrefs | Pbytesrefu | Pbytessets | Pbytessetu
   | Pbytes_of_string | Pbytes_to_string ->

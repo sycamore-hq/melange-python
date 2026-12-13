@@ -61,8 +61,9 @@ def test_non_emitting_units_and_synthesized_calls():
         assert unit in rows[primitive][1]
     assert rows['caml_equal'][0] == 'missing'
     assert rows['caml_format_float'][0] == 'implemented'
-    for primitive in ('Pmakearray', 'Pbswap16', 'Paddbint'):
+    for primitive in ('Pmakearray', 'Paddbint'):
         assert re.search(r'\| `' + primitive + r'(?: \(.*?\))?` \| missing \|', text)
+    assert "| `Pbswap16 (bswap16)` | implemented |" in text
     for name, status, callers in [
         ('caml_int_compare', 'implemented', ['Bool', 'Int', 'Uchar']),
         ('caml_float_compare', 'implemented', ['Float']),
