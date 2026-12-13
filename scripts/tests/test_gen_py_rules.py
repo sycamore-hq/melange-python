@@ -215,7 +215,7 @@ def test_stale_repair_command_roundtrip(tmp_path, options):
     expected = target.read_text()
     target.write_text(expected + '\n')
     result = subprocess.run(command + ['--check'], capture_output=True, text=True)
-    repair = shlex.join(command)
+    repair = shlex.join([sys.executable, str(SCRIPT), *options, '--', str(package)])
     assert result.returncode == 1
     assert result.stderr == f'{target}: stale; run {repair}\n'
     # Execute the exact printed shell command, including its path quoting.
@@ -239,3 +239,26 @@ def test_py_library_rejects_local_py_unit(tmp_path, filename):
             assert not target.exists()
         else:
             assert target.read_text() == existing
+
+
+@pytest.mark.parametrize('check_flag,package_name', [('--chec', 'example'),
+                                                   ('--check', '--check')])
+def test_stale_repair_uses_parsed_arguments(tmp_path, check_flag, package_name):
+    package = tmp_path / package_name
+    package.mkdir()
+    source(package, 'main.ml')
+    options = ['--ppx', 'melppx', '--py-library']
+    repair_command = [sys.executable, str(SCRIPT), *options, '--', package_name]
+    subprocess.run(repair_command, cwd=tmp_path, check=True)
+    target = package / 'dune.inc'
+    expected = target.read_text()
+    target.write_text(expected + '\n')
+    check_command = [sys.executable, str(SCRIPT), check_flag, *options, '--', package_name]
+    result = subprocess.run(check_command, cwd=tmp_path, capture_output=True, text=True)
+    repair = shlex.join(repair_command)
+    assert result.returncode == 1
+    assert result.stderr == f'{package_name}/dune.inc: stale; run {repair}\n'
+    printed_command = result.stderr.rstrip().split(': stale; run ', 1)[1]
+    subprocess.run(printed_command, cwd=tmp_path, shell=True, executable='/bin/sh', check=True)
+    assert target.read_text() == expected
+    subprocess.run(check_command, cwd=tmp_path, check=True)

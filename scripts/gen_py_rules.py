@@ -198,8 +198,11 @@ def main():
         target = args.package / 'dune.inc'
         if args.check:
             if not target.exists() or target.read_text() != content:
-                repair = shlex.join([sys.executable, sys.argv[0],
-                                     *[arg for arg in sys.argv[1:] if arg != '--check']])
+                options = ['--ppx', args.ppx] if args.ppx else []
+                if args.py_library:
+                    options.append('--py-library')
+                repair = shlex.join([sys.executable, sys.argv[0], *options,
+                                     '--', str(args.package)])
                 parser.exit(1, f'{target}: stale; run {repair}\n')
         else:
             target.write_text(content)
