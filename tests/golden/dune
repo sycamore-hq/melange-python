@@ -1,0 +1,19 @@
+; SPDX-License-Identifier: MIT
+(include dune.inc)
+
+; Build library targets before each case. The generated rules also declare the
+; actual library/runtime files directly so Dune copies them into each sandbox.
+(alias
+ (name golden-deps)
+ (deps (alias ../../compiler/project-libs)))
+
+(rule
+ (targets dune.inc.generated)
+ (deps ../../scripts/gen_golden_dune.py (source_tree .))
+ (action
+  (run python3 %{dep:../../scripts/gen_golden_dune.py}
+   --cases . --output dune.inc.generated)))
+
+(rule
+ (alias runtest)
+ (action (diff dune.inc dune.inc.generated)))

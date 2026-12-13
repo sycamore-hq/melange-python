@@ -1,0 +1,49 @@
+<!-- SPDX-License-Identifier: MIT -->
+# Python golden tests
+
+Each case is a directory `tests/golden/<case>/`. Use lowercase names starting
+with a letter, followed by letters, digits, underscores, or hyphens.
+
+- `main.ml`: OCaml source compiled with the in-tree `melpy --target python`.
+- `expected.stdout`: required, exact stdout bytes (including final newlines).
+- `expected.stderr`: optional, exact stderr bytes; absent means empty stderr.
+- `expected.exit`: optional integer process exit status; absent means `0`.
+- `expected.phase`: optional `compile` for compiler diagnostic/failure cases;
+  absent (or `run`) checks the generated Python process. Compilation failure
+  always fails a `run` case, even if it matches the expected Python exit status.
+
+For example, `hello/main.ml` contains `let () = print_endline "hello"` and
+`hello/expected.stdout` contains `hello` followed by a newline. For a new case,
+create its directory and required files, then run from the repository root:
+
+```sh
+python3 scripts/gen_golden_dune.py
+opam exec --switch=melange-python -- dune test tests/golden
+```
+
+With the `melange-python` switch selected as the current switch, the test command
+is also `opam exec -- dune test tests/golden`. `make test` includes these tests.
+Regenerate and commit `tests/golden/dune.inc` whenever case directories change.
+Dune regenerates a temporary include and compares it to the checked-in file on
+`@runtest`; a stale include fails with a diff. The generator sorts cases by name
+and rejects incomplete case directories.
+
+All cases share `run_case.py` and the `golden-deps` build alias in `dune`.
+Each generated case also declares the library CMI/CMJ files and runtime source
+tree as direct dependencies so they are available in Dune copy sandboxes. The generator
+sets the shared in-tree `MELANGELIB` paths and runtime location; the runner sets
+`PYTHONPATH` to that runtime location for `python3`. No installed Melange library
+is queried. Compilation and execution use a temporary directory, keeping build
+artifacts out of case directories. Dune tracks the runtime source tree so runtime
+changes rerun the cases. Each mismatch reports the case, phase, and stream or exit
+status. Unified diffs display byte strings to make trailing newlines, CRs, and
+non-UTF-8 bytes visible.
+
+The runner and generator contract tests also cover nonzero exits, stderr,
+compile failures, and readable mismatch diagnostics:
+
+```sh
+python3 -m pytest -q scripts/tests/test_gen_golden_dune.py
+```
+
+These project test files and scripts are MIT licensed (see the root `LICENSE`).

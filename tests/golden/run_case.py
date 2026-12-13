@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Compile one golden case and compare the selected process's exact output."""
+import argparse
+import difflib
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+def compare(case: Path, result: subprocess.CompletedProcess, phase: str) -> bool:
+    exit_file = case / 'expected.exit'
+    expected_exit = int(exit_file.read_text().strip()) if exit_file.exists() else 0
+    ok = result.returncode == expected_exit
+    if not ok:
+        print(f'{case.name}: {phase} exit status: expected {expected_exit}, actual {result.returncode}', file=sys.stderr)
+    for stream in ('stdout', 'stderr'):
+        reference = case / f'expected.{stream}'
+        expected = reference.read_bytes() if reference.exists() else b''
+        actual = getattr(result, stream)
+        if expected == actual:
+            continue
+        ok = False
+        print(f'{case.name}: {phase} {stream} differs', file=sys.stderr)
+        # repr preserves non-UTF-8 bytes, CRs, and missing final newlines.
+        diff = difflib.unified_diff(
+            [repr(line) + '\n' for line in expected.splitlines(keepends=True)],
+            [repr(line) + '\n' for line in actual.splitlines(keepends=True)],
+            fromfile=f'{case.name}/expected.{stream}',
+            tofile=f'{case.name}/actual.{stream}',
+        )
+        sys.stderr.writelines(diff)
+    return ok
+
+
+def run_case(case: Path, melpy: Path, melangelib: str, runtime: Path) -> bool:
+    if not (case / 'main.ml').is_file() or not (case / 'expected.stdout').is_file():
+        raise ValueError(f'{case.name}: main.ml and expected.stdout are required')
+    phase_file = case / 'expected.phase'
+    phase = phase_file.read_text().strip() if phase_file.exists() else 'run'
+    if phase not in ('compile', 'run'):
+        raise ValueError(f'{case.name}: expected.phase must be compile or run')
+    # Dune paths may be relative to its action directory; compilation changes cwd.
+    melangelib = os.pathsep.join(str(Path(path).resolve()) for path in melangelib.split(os.pathsep))
+    env = dict(os.environ, MELANGELIB=melangelib)
+    with tempfile.TemporaryDirectory(prefix='melpy-golden-') as temporary:
+        work = Path(temporary)
+        shutil.copyfile(case / 'main.ml', work / 'main.ml')
+        compiled = subprocess.run(
+            [str(melpy), '--target', 'python', '-o', 'main.py', 'main.ml'],
+            cwd=work, env=env, capture_output=True,
+        )
+        if phase == 'compile':
+            return compare(case, compiled, 'compile')
+        if compiled.returncode:
+            print(f'{case.name}: compilation failed (exit {compiled.returncode})', file=sys.stderr)
+            sys.stderr.write(compiled.stdout.decode('utf-8', errors='backslashreplace'))
+            sys.stderr.write(compiled.stderr.decode('utf-8', errors='backslashreplace'))
+            return False
+        # Keep the runtime location in one place; do not inherit host PYTHONPATH.
+        env['PYTHONPATH'] = str(runtime)
+        env['PYTHONDONTWRITEBYTECODE'] = '1'
+        result = subprocess.run(
+            ['python3', 'main.py'], cwd=work, env=env, capture_output=True,
+        )
+        return compare(case, result, 'run')
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--case', type=Path, required=True)
+    parser.add_argument('--melpy', type=Path, required=True)
+    parser.add_argument('--melangelib', required=True)
+    parser.add_argument('--runtime', type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        return 0 if run_case(args.case.resolve(), args.melpy.resolve(), args.melangelib, args.runtime.resolve()) else 1
+    except (ValueError, OSError) as error:
+        print(f'{args.case.name}: {error}', file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
