@@ -804,6 +804,6 @@ let emit ~output_prefix ~exports groups =
   let ctx = create_context ~exports () in
   let program = List.concat (List.map groups ~f:(lower_group ctx)) in
   let program = Py_pass_scope.apply program in
-  (* Self-TCO wiring is reserved for NAT-780. Ordinary calls retain fresh cells. *)
+  let program = Py_pass_tco.apply program in
   if not !Clflags.dont_write_files then
     Py_dump.write (output_prefix ^ ".py") program

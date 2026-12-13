@@ -17,39 +17,47 @@
 (* Rewrite self tail calls to assignments inside `while True`.
    Mutual recursion is left for a later milestone. *)
 
-let temps args =
-  let rec loop i acc = function
-    | [] -> List.rev acc
-    | arg :: rest ->
-        loop (i + 1) ((Printf.sprintf "_tco_%d" i, arg) :: acc) rest
+(* Every Return is a function exit, including returns nested in a static
+   catch's one-shot loop. Never descend into another function. *)
+let rec rewrite_returns ~self ~arity ~tail ~finish ~recur stmts =
+  let hit = ref false in
+  let rec block tail xs = List.concat_map (stmt tail) xs
+  and stmt tail = function
+    | Py.Return (Py.Call (Py.Name name, args))
+      when tail && name = self && List.length args = arity ->
+        hit := true; recur args
+    | Py.Return value -> finish value
+    | Py.If (test, yes, no) ->
+        [Py.If (test, block tail yes, block tail no)]
+    | Py.While {test; body} ->
+        [Py.While {test; body = block tail body}]
+    | Py.For {target; iter; body} ->
+        [Py.For {target; iter; body = block tail body}]
+    | Py.Try {body; handlers; orelse; finalbody} ->
+        (* The call in a protected body must execute before its handler goes
+           out of scope. Finally also runs after returns from handlers. *)
+        let handler_tail = tail && finalbody = None in
+        [Py.Try {body = block false body;
+          handlers = List.map (fun (h : Py.handler) ->
+            {h with body = block handler_tail h.body}) handlers;
+          orelse = Option.map (block handler_tail) orelse;
+          finalbody = Option.map (block false) finalbody}]
+    | stmt -> [stmt]
   in
-  loop 0 [] args
+  let result = block tail stmts in
+  result, !hit
 
-let rec rewrite_tail ~self ~params stmts =
-  match List.rev stmts with
-  | Py.Return (Py.Call (Py.Name name, args)) :: rev_prefix
-    when name = self && List.length args = List.length params ->
-      let prefix = List.rev rev_prefix in
-      let temps = temps args in
-      let binds = List.map (fun (tmp, arg) -> Py.Assign (tmp, arg)) temps in
-      let sets =
-        List.map2
-          (fun param (tmp, _) -> Py.Assign (param, Py.Name tmp))
-          params temps
-      in
-      (prefix @ binds @ sets, true)
-  | Py.If (cond, then_, else_) :: rev_prefix ->
-      let then_, then_hit = rewrite_tail ~self ~params then_ in
-      let else_, else_hit = rewrite_tail ~self ~params else_ in
-      ( List.rev rev_prefix @ [ Py.If (cond, then_, else_) ],
-        then_hit || else_hit )
-  | _ -> (stmts, false)
+let rec has_loop = function
+  | Py.While _ | Py.For _ -> true
+  | Py.If (_, a, b) -> List.exists has_loop (a @ b)
+  | Py.Try {body; handlers; orelse; finalbody} ->
+      List.exists has_loop body
+      || List.exists (fun (h : Py.handler) -> List.exists has_loop h.body) handlers
+      || List.exists (Option.fold ~none:false ~some:(List.exists has_loop))
+           [orelse; finalbody]
+  | _ -> false
 
-(* A loop reuses one Python frame, whereas a recursive call allocates fresh
-   closure cells. Conservatively retain recursion if a nested closure contains
-   any name reference: it may observe a parameter or a local rebound by the
-   loop. Count shadowed names as well, avoiding an unsound partial free-variable
-   analysis. Constant closures do not capture anything and remain safe. *)
+(* Detect functions that need a fresh set of closure cells each iteration. *)
 let rec closure_expr nested = function
   | Py.Name _ -> nested
   | Py.Lambda { body; _ } -> closure_expr true body
@@ -149,40 +157,78 @@ let rec binds_stmt name = function
   | Py.Global names | Py.Nonlocal names -> List.mem name names
   | Py.Expr _ | Py.Return _ | Py.Pass | Py.Break | Py.Continue | Py.Raise _ -> false
 
-let maybe_loop name params body =
-  if List.mem name params || List.exists (binds_stmt name) body
-     || List.exists (closure_stmt false) body then body
+let maybe_loop fresh name params body =
+  if List.mem name params || List.exists (binds_stmt name) body then body
   else
-    match rewrite_tail ~self:name ~params body with
-    | body, true -> [ Py.While { test = Py.Bool true; body } ]
-    | body, false -> body
+    let arity = List.length params in
+    if List.exists (closure_stmt false) body || List.exists has_loop body then
+      (* The driver never recurses. Calling this helper allocates fresh cells
+         for ALL iteration locals and parameters, including shared nonlocal
+         mutable bindings. Returning a tagged next-argument tuple also crosses
+         arbitrary static-catch loops without an ambiguous Python continue. *)
+      let step = fresh "_tco_step" and result = fresh "_tco_result" in
+      let finish value = [Py.Return (Py.Tuple [Py.Bool false; value])] in
+      let recur args =
+        [Py.Return (Py.Tuple [Py.Bool true; Py.Tuple args])] in
+      let step_body, hit =
+        rewrite_returns ~self:name ~arity ~tail:true ~finish ~recur body in
+      if not hit then body else
+      [Py.Function {name = step; params;
+         body = step_body @ finish Py.Unit};
+       Py.While {test = Py.Bool true; body =
+         [Py.Assign (result, Py.Call (Py.Name step, List.map (fun p -> Py.Name p) params));
+          Py.If (Py.Subscript (Py.Name result, Py.Int 0),
+            [Py.Set (Py.TargetTuple (List.map (fun p -> Py.TargetName p) params),
+               Py.Subscript (Py.Name result, Py.Int 1))],
+            [Py.Return (Py.Subscript (Py.Name result, Py.Int 1))])]}]
+    else
+      let recur args =
+        (* Tuple RHS evaluation finishes before any parameter is assigned. *)
+        [Py.Set (Py.TargetTuple (List.map (fun p -> Py.TargetName p) params),
+           Py.Tuple args); Py.Continue] in
+      let body, hit = rewrite_returns ~self:name ~arity ~tail:true
+          ~finish:(fun value -> [Py.Return value]) ~recur body in
+      if hit then [Py.While {test = Py.Bool true; body}] else body
 
-let rec map_stmt = function
+let rec map_stmt fresh = function
   | Py.Function { name; params; body } ->
-      let body = List.map map_stmt body in
-      Py.Function { name; params; body = maybe_loop name params body }
+      let body = List.map (map_stmt fresh) body in
+      Py.Function { name; params; body = maybe_loop fresh name params body }
   | Py.If (cond, then_, else_) ->
-      Py.If (cond, List.map map_stmt then_, List.map map_stmt else_)
+      Py.If (cond, List.map (map_stmt fresh) then_, List.map (map_stmt fresh) else_)
   | Py.For { target; iter; body } ->
-      Py.For { target; iter; body = List.map map_stmt body }
-  | Py.While { test; body } -> Py.While { test; body = List.map map_stmt body }
+      Py.For { target; iter; body = List.map (map_stmt fresh) body }
+  | Py.While { test; body } -> Py.While { test; body = List.map (map_stmt fresh) body }
   (* Never rewrite returns across try: handlers/finally must observe the
      original call and its exceptions before returning to the caller. *)
   | Py.Try { body; handlers; orelse; finalbody } ->
       Py.Try
         {
-          body = List.map map_stmt body;
+          body = List.map (map_stmt fresh) body;
           handlers =
             List.map
               (fun (h : Py.handler) ->
-                { h with body = List.map map_stmt h.body })
+                { h with body = List.map (map_stmt fresh) h.body })
               handlers;
-          orelse = Option.map (List.map map_stmt) orelse;
-          finalbody = Option.map (List.map map_stmt) finalbody;
+          orelse = Option.map (List.map (map_stmt fresh)) orelse;
+          finalbody = Option.map (List.map (map_stmt fresh)) finalbody;
         }
   | ( Py.Assign _ | Py.Set _ | Py.AugAssign _ | Py.Expr _ | Py.Return _
     | Py.Pass | Py.Break | Py.Continue | Py.Raise _ | Py.Import _
     | Py.ImportFrom _ | Py.Global _ | Py.Nonlocal _ ) as stmt ->
       stmt
 
-let apply program = List.map map_stmt program
+let apply program =
+  (* Reuse the complete IR name traversal, reserving references as well as
+     bindings so generated helper names cannot shadow an enclosing variable. *)
+  let used = Hashtbl.create 32 in
+  let collect name = Hashtbl.replace used name (); name in
+  let collector : Py_pass_scope.helpers =
+    { builtins_name = ""; module_temp = ""; needs_builtins = false;
+      fresh = (fun _ -> "_unused") } in
+  ignore (Py_pass_scope.map_block_with collect collector program);
+  let fresh base =
+    let rec choose n =
+      if Hashtbl.mem used n then choose (n ^ "_") else n in
+    let name = choose base in Hashtbl.add used name (); name in
+  List.map (map_stmt fresh) program

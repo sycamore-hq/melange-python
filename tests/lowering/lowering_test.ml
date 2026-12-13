@@ -664,7 +664,7 @@ let () =
   let protected = [Py.Try {body=[Py.Return (Py.Call (Py.Name "f", []))];
     handlers=[{Py.type_=Some (Py.Name "Exception");name=None;body=[Py.Return Py.Unit]}];
     orelse=None;finalbody=None}] in
-  check "TCO retains protected call" (Py_pass_tco.maybe_loop "f" [] protected = protected);
+  check "TCO retains protected call" (Py_pass_tco.maybe_loop Fun.id "f" [] protected = protected);
   print_endline "Exception values, handlers, normalization, identity and TCO passed"
 
 let () =
@@ -765,12 +765,13 @@ let () =
   let protected = lower C.Return (catch (int 0) 1 []
       (call (Lam.var f) [int 1])) in
   check "TCO can reach catch handler without crossing a loop"
-    (match Py_pass_tco.maybe_loop (C.py_ident f) [C.py_ident n] protected with
-    | [Py.While _] -> true | _ -> false);
+    (match Py_pass_tco.maybe_loop Fun.id (C.py_ident f) [C.py_ident n] protected with
+    | [Py.Function _; Py.While _] -> true | _ -> false);
   let loop = [Py.While {test=Py.Bool true;
       body=[Py.Return (Py.Call (Py.Name "self",[]));Py.Break]}] in
   check "TCO never rewrites a return into the wrong loop"
-    (Py_pass_tco.maybe_loop "self" [] loop = loop);
+    (match Py_pass_tco.maybe_loop Fun.id "self" [] loop with
+     | [Py.Function _; Py.While _] -> true | _ -> false);
   print_endline "Static exit reentrancy, expression joins, condition helpers and TCO passed"
 
 let () =
@@ -882,3 +883,57 @@ let () =
      "-0.0", "assert math.copysign(1., result) == -1.";
      "0x1p-1074", "assert result == float.fromhex('0x1p-1074')"];
   print_endline "Unsafe byte bounds and float literal review regressions passed"
+
+let () =
+  let int n = Lam.const (Lam.Constant.Const_int {i=Int32.of_int n;comment=None}) in
+  let prim p args = Lam.prim ~primitive:p ~args ~loc:Location.none in
+  let self = Ident.create_local "tail" and n = Ident.create_local "n" in
+  let call arg = call (Lam.var self) [arg] in
+  let next = call (prim Psubint [Lam.var n;int 1]) in
+  let done_ = prim (Pintcomp Ceq) [Lam.var n;int 0] in
+  let run label body =
+    let fn = Lam.function_ ~arity:1 ~params:[n] ~body
+      ~attr:Lambda.default_function_attribute in
+    let context = ctx () in
+    let program = C.lower context C.Return
+      (Lam.letrec [self,fn] (call (int 10000))) in
+    let program = [Py.Function {name="run";params=[];body=program}]
+      |> Py_pass_scope.apply |> Py_pass_tco.apply in
+    run_python program "assert run() == 42\n" "";
+    print_endline label
+  in
+  (* Force calls in BOTH the static-catch body and its handler. A continue in
+     either location must never restart the catch's inner one-shot loop. *)
+  let caught = Lam.staticcatch
+    (Lam.if_ (prim (Pintcomp Ceq)
+       [prim Pmodint [Lam.var n;int 2];int 0])
+       next (Lam.staticraise 780 []))
+    (780,[]) next in
+  run "TCO through static catch body and handler" (Lam.if_ done_ (int 42) caught);
+  let local = Ident.create_local "local" in
+  let work = Lam.mutlet local (Lam.var n)
+      (Lam.seq (Lam.assign local (Lam.var n))
+        (Lam.let_ Lam_compat.Strict (Ident.create_local "effect") (int 0)
+          (Lam.stringswitch (str "next") ["next",next] (Some (int 0))))) in
+  let sw = Lam.switch (Lam.var n)
+      {sw_consts_full=false;sw_consts=[0,int 42];sw_blocks_full=true;
+       sw_blocks=[];sw_failaction=Some work;sw_names=None} in
+  run "TCO through switch, string switch, sequence, let and mutlet" sw
+
+let () =
+  let int n = Lam.const (Lam.Constant.Const_int {i=Int32.of_int n;comment=None}) in
+  let prim p args = Lam.prim ~primitive:p ~args ~loc:Location.none in
+  let f = Ident.create_local "member_f" and g = Ident.create_local "member_g" in
+  let make self =
+    let n = Ident.create_local "n" in
+    Lam.function_ ~arity:1 ~params:[n] ~attr:Lambda.default_function_attribute
+      ~body:(Lam.if_ (prim (Pintcomp Ceq) [Lam.var n;int 0]) (int 42)
+        (call (Lam.var self) [prim Psubint [Lam.var n;int 1]]))
+  in
+  let context = ctx () in
+  let program = C.lower_group context (Lam_group.Recursive [f,make f;g,make g])
+      |> Py_pass_scope.apply |> Py_pass_tco.apply in
+  run_python program
+    (Printf.sprintf "assert %s(10000) == %s(10000) == 42\nassert %s._arity == %s._arity == 1\n"
+      (C.py_ident f) (C.py_ident g) (C.py_ident f) (C.py_ident g)) "";
+  print_endline "Self-recursive members of a Recursive group preserve arity"

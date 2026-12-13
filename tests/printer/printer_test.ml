@@ -610,7 +610,7 @@ let () =
   let captured_for = Function {name = "f"; params = ["x"];
     body = [For {target = "i"; iter = List [];
       body = [Assign ("capture", Lambda {params = []; body = n "x"})]}; tail]} in
-  if Py_pass_tco.apply [captured_for] <> [captured_for] then
+  if Py_pass_tco.apply [captured_for] = [captured_for] then
     failwith "TCO missed closure inside for";
   let branch_function =
     Function
@@ -1143,3 +1143,24 @@ let () =
     "Passed %d printer fixtures and %d execution regressions with %s\n" !count
     !execution_count
     (String.concat ", " python_versions)
+
+let () =
+  let open Py in
+  let n x = Name x in
+  let call f args = Call (n f, args) in
+  let program =
+    [ Function {name="cells"; params=["x";"saved"]; body=[
+        Assign ("local", n "x");
+        Function {name="mutate";params=[];body=[
+          Nonlocal ["local"];
+          Assign ("local", Binary (Add,n "local",Int 1));
+          Return (Tuple [n "x";n "local"])]};
+        If (Compare (Eq,n "x",Int 0),
+          [Return (List [call "saved" [];call "saved" [];call "mutate" []])],
+          [Return (call "cells" [Int 0;n "mutate"])])]};
+      Assign ("result",call "cells" [Int 10000;Unit]);
+      If (Compare (NotEq,n "result",
+          List [Tuple [Int 10000;Int 10001];
+                Tuple [Int 10000;Int 10002];Tuple [Int 0;Int 1]]),
+          [Raise {exc=Some (call "AssertionError" []);cause=None}],[]) ] in
+  execution "TCO fresh cells with nonlocal writes" (Py_pass_tco.apply program)
