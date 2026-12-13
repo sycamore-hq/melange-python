@@ -19,6 +19,17 @@ open Import
 
 let runtime ~loc name args =
   let fn = match name with
+  | "caml_compare" -> "caml_compare.caml_compare"
+  | "caml_equal" -> "caml_compare.caml_equal"
+  | "caml_notequal" -> "caml_compare.caml_notequal"
+  | "caml_lessthan" -> "caml_compare.caml_lessthan"
+  | "caml_lessequal" -> "caml_compare.caml_lessequal"
+  | "caml_greaterthan" -> "caml_compare.caml_greaterthan"
+  | "caml_greaterequal" -> "caml_compare.caml_greaterequal"
+  | "caml_min" -> "caml_compare.caml_min"
+  | "caml_max" -> "caml_compare.caml_max"
+  | "caml_hash" -> "caml_hash.caml_hash"
+  | "caml_string_hash" -> "caml_hash.caml_string_hash"
   | "caml_py_exn_name" -> "caml_exceptions.python_exception_name"
   | "caml_py_exn_message" -> "caml_exceptions.python_exception_message"
   | "log" -> "print_endline"

@@ -105,3 +105,9 @@ jscomp/stdlib/camlinternalOO.cppo.ml
 
 # NAT-808: Python nativeint literals use signed 32-bit constants.
 jscomp/core/lam_constant_convert.cppo.ml
+
+jscomp/core/py_dispatch_primitive.ml
+
+jscomp/core/lam_compile_python.ml
+
+jscomp/core/py_dump.ml

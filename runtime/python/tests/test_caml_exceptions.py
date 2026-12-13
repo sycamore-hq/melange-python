@@ -325,3 +325,25 @@ def test_reused_recursion_error_keeps_foreign_identity():
             caml_ffi.call(fail)
         assert error.value.value["MEL_EXN_ID"] is exn.PY_EXN_ERROR_ID
         assert error.value.value["_1"] is saved
+
+
+def test_local_constructor_ordinals_follow_id_lifetime():
+    gc.collect()
+    baseline = dict(exn._constructor_ordinals)
+    live = exn.create("Test.LiveOrdinal")
+    ordinal = exn.constructor_id(live)
+    assert isinstance(live,str)
+    assert live == str(live)
+    assert hash(live) == hash(str(live))
+    refs = []
+    for _ in range(10000):
+        value = exn.nullary(exn.create("Test.FreshOrdinal"))
+        refs.append(weakref.ref(value["MEL_EXN_ID"]))
+        assert exn.constructor_id(value["MEL_EXN_ID"]) > ordinal
+    del value
+    gc.collect()
+    assert all(ref() is None for ref in refs)
+    assert exn._constructor_ordinals == baseline
+    assert exn.constructor_id(live) == ordinal
+    later = exn.create("Test.AfterOrdinal")
+    assert exn.constructor_id(later) >= ordinal + 10001

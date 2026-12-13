@@ -456,6 +456,14 @@ The pin uses **`MEL_EXN_ID`**, not `RE_EXN_ID`. Both spellings must not coexist
 as alternative keys. This ADR selects the pinned spelling for Python too.
 `Pcreate_extension name` calls a process-wide runtime registry that increments
 a counter for that name, starting at 1, and returns `name + "/" + str(counter)`.
+The returned dynamic ID is a private `_ExnId(str)` carrying its monotonic
+constructor ordinal. It retains ordinary string equality and hashing; no
+process-global table retains dynamic IDs. Ordinal metadata is reclaimed with
+the ID. Only predefined IDs have entries in the fixed ordinal table. Predefined IDs
+also use `_ExnId`. When either kind of ID appears directly in a module runtime
+field, comparison and hashing treat it as an Object_tag constructor slot, just
+like a nullary exception value. An ordinary OCaml string with the same spelling
+remains a plain string and retains byte-string comparison and hashing.
 Each declaration evaluates it once. Functor-local declarations allocate on each
 application. Re-export and exception aliasing reuse the exported ID, including
 across compilation units; never recreate it in an importing unit. Built-in
@@ -542,8 +550,8 @@ Structural equality `=` follows these rules:
    constructor ID then payload, with distinct generative IDs unequal.
 4. Constant polymorphic variants equal each other by logical integer hash;
    they do not equal ordinary strings. Polymorphic payload variants use the
-   logical hash field described above, then their payload. Module values traverse exported runtime fields in Lam
-   order. `CamlError` itself is not the OCaml value: unwrap it first. Opaque
+   logical hash field described above, then their payload. Module values traverse the ordered runtime field descriptor (excluding
+   erased aliases), including after signature coercion. `CamlError` unwraps to its OCaml `.value` before comparison or hashing. Opaque
    Python exception payloads have identity equality only.
 
 Do not delegate recursive equality to Python `list`, `tuple`, or `dict` equality:
@@ -576,8 +584,11 @@ the field traversal above, with these rules:
   opaque foreign exception. Tuple, array, dictionary block, and module are
   logical blocks; equal tag/count/fields compare as 0 regardless of host
   container class. This also makes their structural equality agree. Foreign
-  exception ordering uses a registry-assigned identity ordinal; no Python
-  ordering operator is called on foreign objects. Cross-type source comparisons
+  exception equality uses identity without registration. Ordering uses weakly
+  registered identity ordinals when weak references are supported; otherwise
+  it orders live identities by address without retaining objects or registry
+  entries. Addresses never enter hashes, and no Python ordering operator is
+  called on foreign objects. Cross-type source comparisons
   are not promised native OCaml results.
 
 Physical equality `==` / `!=` is a separate primitive: scalar immediates use
@@ -598,62 +609,89 @@ concurrent with traversal has no snapshot guarantee.
 
 ### Deterministic structural hashing
 
-`Hashtbl.hash` must not use Python `hash`, `repr`, dictionary key sorting,
-addresses, or process-randomized seeds. This ADR chooses the following concrete
-algorithm; exact numeric hashes need not equal native OCaml or JavaScript.
-Equal supported structural values must hash equally, including across logical
-block container classes. Hashing mutable values uses current contents; callers
-must not mutate keys in a table.
+NAT-807 adopts the OCaml 5.3 **MurmurHash3 mixing and bounded breadth-first
+traversal** contract for `caml_hash(count, limit, seed, obj)`. This supersedes
+the earlier token-stream/FNV proposal. Never use Python `hash`, `repr`,
+dictionary key sorting, object addresses, or process-randomized seeds in a hash.
+Equal supported values must hash equally, including across logical block
+container classes. Mutation of a key after insertion is unsupported.
 
-Form a canonical token stream by depth-first traversal with fields in exactly
-the order used above. Each token starts with a one-byte code:
+Initialize a 32-bit accumulator from `seed & 0xffffffff`. Start a queue with
+the root, including when `limit == 0`. Clamp negative limits and limits above
+256 to 256; otherwise retain the given limit. This is a bound on the **total
+queue entries**, not depth or a circular queue: consumed entries are not reused.
+While the queue is nonempty and `count > 0`, process the next value:
 
-| Value | Code and following bytes |
-| --- | --- |
-| `NONE` | 0 |
-| `SomeBox(d)` | 1, unsigned LEB128 `d` |
-| unit | 2 |
-| integer | 3, signed value encoded by zigzag then unsigned LEB128 |
-| float | 4, eight little-endian IEEE-754 bytes |
-| boolean | 5, one byte 0 or 1 |
-| string | 6, unsigned LEB128 byte length, encoded bytes |
-| bytearray | 7, unsigned LEB128 length, contents |
-| logical block | 8, zigzag/LEB128 logical tag, LEB128 field count, then field tokens |
-| opaque foreign exception | 9 only; all such identities may collide |
-| function | 10 only; all functions may collide |
-| traversal cutoff | 11 |
+- Integers mix their native tagged immediate `2*n + 1`, folded as
+  `d ^ (d >> 32) ^ (d >> 63)` before taking the low 32 bits. Boolean values
+  use immediate 0/1; unit and `NONE` use immediate 0. Constant polymorphic
+  variants use their signed logical integer hash, never their string name.
+- Strings and bytearrays mix their raw UTF-8/surrogateescape bytes in
+  little-endian 32-bit chunks, followed by one zero-extended final partial
+  chunk if present; finally XOR the byte length into the accumulator.
+- Floats mix the low and high binary64 words, in that order. Normalize both
+  zeros to bits 0 and all NaNs to `0x7ff0000000000001`.
+- Logical blocks mix `(field_count << 10) | tag`, without decrementing
+  `count`. Enqueue only the prefix of fields that fits the remaining total
+  queue allowance. Discovering tag and size must not fetch payload fields;
+  discarded children must not be read. Fields follow descriptor order,
+  excluding record key names and representation-only `TAG` metadata.
+- Modules are tag-0 blocks over their ordered **runtime** field descriptor
+  `_mel_runtime_fields`, excluding erased module aliases. The public
+  `__all__` export list is not a structural descriptor. Signature coercion
+  preserves or replaces the runtime descriptor along with its view.
+- Exception constructor slots mix their untagged constructor ordinal
+  (using the same 32/64 folding). Nullary exceptions are slots; payload
+  exceptions are tag-0 blocks beginning with the slot. Built-in ordinals
+  match OCaml 5.3; generative constructor ordinals increase globally.
+  `CamlError` unwraps to its `.value` before traversal.
+- Functions mix the opaque constant 247; opaque foreign exception payloads
+  mix 9. Hashing does not inspect closure code, environments or foreign
+  objects; these values may collide.
 
-Zigzag is `2*n` for `n >= 0`, otherwise `-2*n - 1`. Unsigned LEB128 emits
-successive low seven-bit chunks, least significant first, with bit 7 set on
-all but the last byte. Normalize every NaN to bits `0x7ff8000000000000` and
-both zeros to bits 0 before float encoding. For blocks do not hash key names,
-metadata, Python class names, or representation-only `TAG`; hash the logical
-tag and ordered fields. Extension ID strings are the first field. Polymorphic
-payload variants hash the recovered integer tag field then the payload.
-Constant polymorphic variants hash as integer tokens containing their signed
-OCaml variant hashes, never as string tokens. Modules hash as
-tag-0 blocks of ordered exports. `CamlError` hashes its `.value`.
+Each scalar, slot, function or opaque foreign exception above decrements
+`count` once; block headers do not. Nonpositive counts visit no values.
+Bounded total enqueuing guarantees termination on cycles, including cycles
+containing no meaningful leaf. A root block with limit 0 or 1 mixes its header
+and reads no child. Sharing itself is not hashed.
 
-For `Hashtbl.hash`, allow 10 value nodes and depth 100 from root depth 0.
-Before a node, if no node allowance remains or depth is greater than 100,
-emit cutoff code 11 and do not descend. Otherwise decrement the allowance
-and emit that node. Once allowance is exhausted at a block, emit one cutoff
-for its remaining fields collectively and stop that block's traversal. This
-bounds cyclic traversal; sharing is not encoded, so a shared child and a copied
-equal child hash alike. `hash_param meaningful total` uses
-`max(0, meaningful)` nodes and `max(0, total)` depth in the same algorithm.
-Hashing functions is allowed and emits code 10; equality and comparison of
-visited functional values can raise as specified above (comparison first checks
-identity), whereas hashing does not raise for functions. No function code or identity enters
-the hash.
+All mixing uses unsigned 32-bit arithmetic. For each word `d`, multiply it by
+`0xcc9e2d51`, rotate left 15 bits, multiply by `0x1b873593`, XOR into
+`h`, rotate `h` left 13 bits, then set `h = h * 5 + 0xe6546b64`.
+Finalization applies, in order: `h ^= h >> 16`, multiply by `0x85ebca6b`,
+`h ^= h >> 13`, multiply by `0xc2b2ae35`, and `h ^= h >> 16`.
+Return `h & 0x3fffffff`: a nonnegative 30-bit OCaml integer.
 
-Fold each byte `b` with 32-bit FNV-1a: initialize `h = 2166136261`, then
-`h = ((h ^ b) * 16777619) & 0xffffffff`. Return `h & 0x3fffffff` as a
-nonnegative OCaml integer. A seeded hash starts at
-`2166136261 ^ (seed & 0xffffffff)` instead. This fixes results across Python
-versions and process hash seeds for closed OCaml data. Generative exception
-IDs intentionally distinguish different functor instances; their allocation
-order is part of the program execution.
+`caml_string_hash(seed, s)` performs the same seeded byte-string mixing and
+finalization directly. It agrees with structural hashing of a string when the
+meaningful count permits visiting that root. `Hashtbl.hash` uses count 10,
+limit 100 and seed 0; `hash_param` passes its meaningful/total queue bounds
+to this algorithm, not as a depth allowance.
+
+ADR 0002 erases ordinary `Some` boxing, integer widths and float-array
+specialization. Hash the retained runtime shape; do not invent erased type
+information. `SomeBox(d)` retains a chain of tag-0 one-field blocks ending in
+`NONE`. Arrays retain the ordinary tag-0 block shape, including float arrays.
+Consequently selected retained shapes match native OCaml hash numbers, while
+erased representations and opaque function markers need not. Generative
+exception allocation order is part of execution. Results remain independent
+of Python version and `PYTHONHASHSEED` for the same program and values.
+
+Concrete vectors (`caml_hash(10, 100, 0, value)`):
+
+| Value | Hash |
+| --- | ---: |
+| `0` | 129913994 |
+| `1` | 883721435 |
+| `-1` | 911466517 |
+| `"hello"` | 840920576 |
+| `(1, "abc")` | 136873487 |
+| `0.0` or `-0.0` | 256347020 |
+| any NaN | 841516429 |
+| nullary `Failure` constructor slot | 142070460 |
+
+Additionally, `caml_string_hash(42, "hello") == 65176872`, and
+`caml_hash(10, 100, 0, CamlError(e)) == caml_hash(10, 100, 0, e)`.
 
 ## Consequences and validation
 

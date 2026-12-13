@@ -1023,7 +1023,7 @@ and lower_prim ctx ~loc primitive args =
   | Lam_primitive.Pccall { prim_name = "caml_m2_string_of_int" } ->
       let pre, values = lower_args ctx args in
       (pre, Py.Runtime ("caml_format.format_int", Py.Str "%d" :: values))
-  | Lam_primitive.Pccall { prim_name = ("caml_min" | "caml_max" | "caml_int_min" | "caml_int_max" | "caml_float_min" | "caml_float_max" | "caml_string_min" | "caml_string_max") as prim_name } ->
+  | Lam_primitive.Pccall { prim_name = ("caml_int_min" | "caml_int_max" | "caml_float_min" | "caml_float_max" | "caml_string_min" | "caml_string_max") as prim_name } ->
       let pre, values = lower_args ctx args in
       (Py.ImportFrom {module_ = "melange_runtime.shim";
           names = [("Stdlib", Some "_mel_stdlib")]} :: pre,
@@ -1172,6 +1172,10 @@ let render ~typing_env ~signature ~exports ~dependencies ~required_globals group
   let program = python_module_imports ctx @ module_imports ctx @ program @
     [Py.Assign ("__melange_export_names", export_name_map ~erased:(List.filter_map fields
        ~f:(fun (_, export, alias, _) -> Option.map alias ~f:(fun _ -> export))) ctx.names);
+     Py.Assign ("_mel_runtime_fields", Py.Tuple (List.map
+       (if signature = [] then exports else List.filter_map fields
+          ~f:(fun (_, export, alias, _) -> if alias = None then Some export else None))
+       ~f:(fun id -> Py.Str (binding_name ctx id))));
      Py.Assign ("__all__", Py.List (List.map exports ~f:(fun id ->
        Py.Str (binding_name ctx id))))] @ completion in
   (* A try suite retains module scope, unlike a main() function. Snapshot the
