@@ -126,16 +126,22 @@ the JavaScript default used by the unchanged test commands.
 The full unfiltered audit command from the repository root is:
 
 ```sh
-dune build --root compiler --build-dir "$PWD/_build/upstream" --force @@test/blackbox-tests/runtest
+opam exec --switch=melange-python -- scripts/test-upstream.sh --audit-all
 ```
+
+The audit mode shares the normal runner's clean build, runtime export,
+package-resolution symlink, environment exports, and JavaScript identity probe,
+then runs `@@test/blackbox-tests/runtest` without exclusions. It is expected to
+exit nonzero with exactly the eight documented failures below. Unknown flags
+are rejected before any build.
 
 The non-recursive `@@` alias selects all 140 compiler blackbox cases (including
 directory-form `.t` cases). The normal runner uses
 `python3 scripts/run-upstream-js.py --build-dir "$PWD/_build/upstream"` to
 validate `scripts/upstream-js-exclusions.txt` and execute the individual Dune
 alias for every non-excluded case. It prints the complete exact command and
-the final pass/exclusion counts. Duplicate, malformed, stale, and reason-free
-manifest entries fail the command; an empty test selection also fails. The separate js_of_ocaml playground and OCaml
+the final pass/exclusion counts. Extra-delimiter, duplicate, malformed, stale,
+and reason-free manifest entries fail the command; an empty test selection also fails. The separate js_of_ocaml playground and OCaml
 unit tests are outside this JavaScript compiler blackbox suite. The runner
 cleans only its separate build directory before each invocation and disables
 Dune's shared cache so Cram results are executed again. Temporary files use
@@ -189,7 +195,7 @@ Environment-only failures were fixed instead of excluded: `/tmp` exhaustion,
 Node symlink normalization in `sys-argv.t`, and runtime module lookup in
 `let-rec-lazy.t`. Both of those cases run and pass in the compatible gate.
 
-The project tests (19 pytest cases plus Dune hello/Cram), fast JavaScript
+The project tests (24 pytest cases plus Dune hello/Cram), fast JavaScript
 smoke, and upstream/JavaScript source guards passed. The unfiltered audit remains failing. The compatible gate passes with
 `132 passed, 8 documented OCaml-5.3/Dune-3.24 exclusions`.
 

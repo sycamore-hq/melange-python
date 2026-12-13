@@ -15,7 +15,12 @@ def load_exclusions(manifest: Path, cases: set[str]) -> dict[str, str]:
             continue
         name, sep, reason = row.partition("|")
         name, reason = name.strip(), reason.strip()
-        if not sep or not re.fullmatch(r"[A-Za-z0-9_-]+\.t", name) or not reason:
+        if (
+            row.count("|") != 1
+            or not sep
+            or not re.fullmatch(r"[A-Za-z0-9_-]+\.t", name)
+            or not reason
+        ):
             raise ValueError(f"{manifest}:{number}: expected case.t | non-empty reason")
         if name not in cases:
             raise ValueError(f"{manifest}:{number}: stale or unknown case {name}")

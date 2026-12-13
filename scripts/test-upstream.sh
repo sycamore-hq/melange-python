@@ -1,6 +1,11 @@
 #!/bin/sh
 # MIT. Run unchanged pinned blackbox cases with this checkout's compiler.
 set -eu
+case "$#:$*" in
+  0:) audit_all=false ;;
+  1:--audit-all) audit_all=true ;;
+  *) echo "usage: $0 [--audit-all]" >&2; exit 2 ;;
+esac
 cd "$(dirname "$0")/.."
 root=$(pwd -P)
 for tool in node jq tree refmt ocamlmerlin; do
@@ -53,5 +58,11 @@ printf 'let () = print_endline "hello"\n' > "$probe/hello.ml"
 grep -q 'console\.log("hello")' "$probe/hello.js"
 "$compiler" -o "$probe/default.js" "$probe/hello.ml"
 cmp "$probe/hello.js" "$probe/default.js"
-# Each Cram case has its own Dune alias, including directory-form .t cases.
-python3 scripts/run-upstream-js.py --build-dir "$build"
+if "$audit_all"; then
+  echo 'upstream: unfiltered audit of all 140 pinned blackbox cases (no exclusions)'
+  echo "upstream: dune build --root compiler --build-dir $build --force @@test/blackbox-tests/runtest"
+  dune build --root compiler --build-dir "$build" --force @@test/blackbox-tests/runtest
+else
+  # Each Cram case has its own Dune alias, including directory-form .t cases.
+  python3 scripts/run-upstream-js.py --build-dir "$build"
+fi
