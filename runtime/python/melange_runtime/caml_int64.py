@@ -7,6 +7,7 @@ import struct
 from . import caml_int32
 from .caml_exceptions import CamlError, Division_by_zero
 from .caml_format import _format_spec, _sign, _pad
+from .caml_string import invalid
 
 MIN_INT = -(1 << 63)
 MAX_INT = (1 << 63) - 1
@@ -110,6 +111,9 @@ def to_string(x):
 
 
 def format(fmt, n):
+    # OCaml reserves space in its numeric format buffer for the C suffix.
+    if len(fmt) >= 30:
+        invalid("format_int: format too long")
     # OCaml accepts integer length modifiers; the runtime entry point, rather
     # than the modifier, determines the integer width.
     fmt = re.sub(r"[lLn]([diuxXo])$", r"\1", fmt)

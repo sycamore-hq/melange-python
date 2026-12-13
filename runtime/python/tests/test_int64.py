@@ -112,3 +112,11 @@ def test_length_modified_format(fmt, value, expected):
 def test_invalid_length_modified_format(fmt):
     with pytest.raises(CamlError):
         i.format(fmt, 42)
+
+
+def test_native_format_length_limit():
+    assert i.format("%" + "0" * 27 + "d", 42) == "42"
+    for fmt in ("%" + "0" * 28 + "d", "%" + "0" * 27 + "Ld"):
+        with pytest.raises(CamlError) as exc:
+            i.format(fmt, 42)
+        assert exc.value.value["_1"] == "format_int: format too long"

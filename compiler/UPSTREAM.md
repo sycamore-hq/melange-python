@@ -624,3 +624,11 @@ NAT-808 review follow-up: `lam_analysis.ml` retains checked array reads for
 Python even when unused, because bounds failures are observable. JavaScript
 classification is unchanged. The `int64_ops` golden checks unused checked
 array reads and Int64 division/remainder by zero against native OCaml.
+
+NAT-808 second-review correction keeps the array, floatarray, Int64 and Int32
+Pccall families, plus caml_make_vect, conservatively effectful on Python.
+This closes the caml_array_make whitelist hole and retains validation failures
+in unused let bindings. Other potentially raising family calls already used
+the conservative fallback. JavaScript continues through the original whitelist;
+lowering tests verify both targets. Native-comparable goldens cover unused
+negative allocations, invalid subranges and overlong Int64 format strings.

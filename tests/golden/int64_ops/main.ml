@@ -39,7 +39,11 @@ external make : int -> 'a -> 'a array = "caml_array_make"
 external length : 'a array -> int = "%array_length"
 external get : 'a array -> int -> 'a = "%array_safe_get"
 external set : 'a array -> int -> 'a -> unit = "%array_safe_set"
-external sub : 'a array -> int -> int -> 'a array = "caml_array_sub"
+external unsafe_sub : 'a array -> int -> int -> 'a array = "caml_array_sub"
+(* Native caml_array_sub assumes the standard Array.sub range checks. *)
+let sub a ofs len =
+ if ofs < 0 || len < 0 || ofs > length a - len then invalid_arg "Array.sub"
+ else unsafe_sub a ofs len
 external append : 'a array -> 'a array -> 'a array = "caml_array_append"
 external concat : 'a array list -> 'a array = "caml_array_concat"
 external blit : 'a array -> int -> 'a array -> int -> int -> unit = "caml_array_blit"
@@ -127,11 +131,11 @@ let () =
  print_endline (Int64.format "%Lo" (-1L));
  print_endline (Int64.format "%ld" (-9223372036854775808L));
  print_endline (Int64.format "%nd" (-9223372036854775808L));
- check (try let _unused = create_float (opaque (-1)) in false
+ check (try let _unused = create_float (-1) in false
         with Invalid_argument s -> s = "Float.Array.create");
- check (try let _unused = create_floatarray (opaque (-1)) in false
+ check (try let _unused = create_floatarray (-1) in false
         with Invalid_argument s -> s = "Float.Array.create");
- check (try let _unused = make_floatarray (opaque (-1)) 0. in false
+ check (try let _unused = make_floatarray (-1) 0. in false
         with Invalid_argument s -> s = "Array.make");
  let arr = opaque [|1|] in
  check (try let _unused = arr.(99) in false
@@ -140,3 +144,13 @@ let () =
         with Division_by_zero -> true);
  check (try let _unused = Int64.rem 1L 0L in false
         with Division_by_zero -> true)
+
+let () =
+ check (try let _unused = Array.make (-1) 0 in false
+        with Invalid_argument s -> s = "Array.make");
+ check (try let _unused = Array.sub [|1|] 0 2 in false
+        with Invalid_argument s -> s = "Array.sub")
+
+let () =
+ check (try let _unused = Int64.format "%0000000000000000000000000000d" 42L in false
+        with Invalid_argument s -> s = "format_int: format too long")
