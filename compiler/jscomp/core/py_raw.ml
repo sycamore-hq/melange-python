@@ -285,11 +285,23 @@ let statements ~loc code =
         | "finally"::_ | "with"::_ | "class"::_ | "match"::_ | "case"::_
         | "async"::"with"::_ -> "", true
         | _ -> "", false in
-      let colon = ref None in
-      if header then for i = start to stop-1 do
-        if masked.[i] = ':' && depths.(i) = 0 && !colon = None then colon := Some i
-      done;
-      (match !colon with
+      (* At header depth, := belongs to an expression, and each lambda
+         consumes its own colon before the compound statement's suite colon. *)
+      let rec suite_colon i lambda_depth =
+        if i >= stop then None
+        else if depths.(i) <> 0 then suite_colon (i+1) lambda_depth
+        else if ident masked.[i] then (
+          let rec word_end j =
+            if j < stop && ident masked.[j] then word_end (j+1) else j in
+          let j = word_end i in
+          let lambda = String.sub masked i (j-i) = "lambda" in
+          suite_colon j (if lambda then lambda_depth+1 else lambda_depth))
+        else if masked.[i] = ':' && (i+1 >= stop || masked.[i+1] <> '=') then
+          if lambda_depth = 0 then Some i else suite_colon (i+1) (lambda_depth-1)
+        else suite_colon (i+1) lambda_depth
+      in
+      let colon = if header then suite_colon start 0 else None in
+      (match colon with
       | None -> check_context kinds start stop; pending := None
       | Some colon ->
           (* Defaults, annotations and decorators execute before entering the

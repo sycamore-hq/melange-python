@@ -196,4 +196,25 @@ for source in [stmt(margin_block) + '\nlet () = print_endline "ran"',
     assert result.returncode == 0, result.stderr
     subprocess.run(['python3', '-m', 'py_compile', 'Probe.py'], check=True)
     assert subprocess.check_output(['python3', 'Probe.py'], env=env) == b'ran\n'
+# Header expression colons must not be mistaken for the suite delimiter.
+header_blocks = [
+    'if value := 42:\n    assert value == 42',
+    'if lambda: 42:\n    assert True',
+    'if value := 42: assert value == 42',
+    'if lambda x: lambda y: x + y:\n    assert True',
+    'def annotated(x: int) -> int:\n    return x\nassert annotated(42) == 42',
+    'def annotated(x: int) -> lambda: int:\n    return x\nassert annotated(42) == 42',
+    'def annotated(x: int) -> (lambda: int):\n    return x\nassert annotated(42) == 42',
+]
+for block in header_blocks:
+    for source in [stmt(block) + '\nlet () = print_endline "ran"',
+                   'let run () = let module M = struct\n' + stmt(block)
+                   + '\nend in print_endline "ran"\nlet () = run ()']:
+        result = compile_source(source)
+        assert result.returncode == 0, result.stderr
+        subprocess.run(['python3', '-m', 'py_compile', 'Probe.py'], check=True)
+        assert subprocess.check_output(['python3', 'Probe.py'], env=env) == b'ran\n'
+for header in ['if value := 42:', 'if lambda: 42:', 'if lambda x: lambda y: x + y:']:
+    reject(stmt(header), 'incomplete suite')
+    reject(nested(header), 'incomplete suite')
 print('raw Python lexical, placement, indentation, and execution checks passed')
