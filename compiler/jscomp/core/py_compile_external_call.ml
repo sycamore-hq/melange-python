@@ -35,12 +35,21 @@ let imports groups =
 let lower ~loc ~imports spec params values =
   let fail () = Location.raise_errorf ~loc
     "not supported for --target python: external specification" in
+  (* Dot syntax normalizes Unicode identifiers. Runtime attribute helpers
+     preserve the exact string and cannot be shadowed by source bindings. *)
+  let ascii name = String.for_all (fun c -> Char.code c < 128) name in
+  let attr root name =
+    if ascii name then Py.Attr (root, name)
+    else Py.Runtime ("caml_ffi.get_attribute", [root; Py.Str name]) in
   let attrs root scopes name =
-    List.fold_left (fun root name -> Py.Attr (root, name)) root (scopes @ [name]) in
+    List.fold_left attr root (scopes @ [name]) in
   let target module_ scopes name = match module_ with
     | Some m -> attrs (Py.Name (List.assoc m.F.External_module_name.bundle imports)) scopes name
     | None -> (match scopes with
-      | first :: rest -> attrs (Py.Name first) rest name
+      | first :: rest ->
+          let root = if ascii first then Py.Name first else
+            Py.Runtime ("caml_ffi.global_value", [Py.Runtime ("globals", []); Py.Str first]) in
+          attrs root rest name
       | [] -> fail ()) in
   (* Receiver and setter operands share optional conversion with call
      arguments, but are never erased as unit call placeholders. *)
@@ -71,6 +80,8 @@ let lower ~loc ~imports spec params values =
   | Js_set {name; scopes}, [recv; value], [receiver; assigned] ->
       let recv = operand receiver recv in
       let value = operand assigned value in
-      let parent = List.fold_left (fun root name -> Py.Attr (root, name)) recv scopes in
-      [Py.Set (Py.TargetAttr (parent, name), value)], Py.Unit
+      let parent = List.fold_left attr recv scopes in
+      let assignment = if ascii name then Py.Set (Py.TargetAttr (parent, name), value)
+        else Py.Expr (Py.Runtime ("caml_ffi.set_attribute", [parent; Py.Str name; value])) in
+      [assignment], Py.Unit
   | _ -> fail ()

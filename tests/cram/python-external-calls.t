@@ -178,3 +178,83 @@ sys.modules supplies a portable fallback on filesystems that merge those names.
   > import Unicode_imports
   > assert Unicode_imports.result == (1, 2, 1)
   > PY
+
+Unicode members and every scope component keep exact spelling for reads,
+calls, methods and writes. Source bindings cannot shadow the lookup helpers.
+
+  $ cat > MemberSupport.py <<'PY'
+  > from types import SimpleNamespace as NS
+  > def members(k, kelvin): return NS(**{'K': k, '\u212a': kelvin})
+  > globals().update({'K': 2, '\u212a': 1})
+  > calls = members(lambda x: 200 + x, lambda x: 100 + x)
+  > scopes = members(members(20, 21), members(10, 11))
+  > scoped_calls = members(members(lambda x: 2000+x, lambda x: 2100+x),
+  >                        members(lambda x: 1000+x, lambda x: 1100+x))
+  > obj = members(2, 1)
+  > write_obj = members(2, 1)
+  > scoped_write_obj = members(members(20, 21), members(10, 11))
+  > def check():
+  >     assert globals()['K'] == 2 and globals()['\u212a'] == 1
+  >     assert vars(write_obj) == {'K': 2, '\u212a': 9}
+  >     assert vars(vars(scoped_write_obj)['K']) == {'K': 20, '\u212a': 21}
+  >     assert vars(vars(scoped_write_obj)['\u212a']) == {'K': 10, '\u212a': 99}
+  > PY
+  $ cat > members.ml <<'ML'
+  > type obj
+  > external value : int = "K" [@@py.module "MemberSupport"]
+  > external call : int -> int = "K" [@@py.module "MemberSupport"] [@@py.scope "calls"]
+  > external scope_value : int = "K" [@@py.module "MemberSupport"] [@@py.scope ("scopes", "K")]
+  > external scope_call : int -> int = "K" [@@py.module "MemberSupport"] [@@py.scope ("scoped_calls", "K")]
+  > external obj : obj = "obj" [@@py.module "MemberSupport"]
+  > external calls : obj = "calls" [@@py.module "MemberSupport"]
+  > external scopes : obj = "scopes" [@@py.module "MemberSupport"]
+  > external scoped_calls : obj = "scoped_calls" [@@py.module "MemberSupport"]
+  > external write_obj : obj = "write_obj" [@@py.module "MemberSupport"]
+  > external scoped_write_obj : obj = "scoped_write_obj" [@@py.module "MemberSupport"]
+  > external get : obj -> int = "K" [@@py.get]
+  > external send : obj -> int -> int = "K" [@@py.send]
+  > external set : obj -> int -> unit = "K" [@@py.set]
+  > external scoped_get : obj -> int = "K" [@@py.get] [@@py.scope "K"]
+  > external scoped_send : obj -> int -> int = "K" [@@py.send] [@@py.scope "K"]
+  > external scoped_set : obj -> int -> unit = "K" [@@py.set] [@@py.scope "K"]
+  > external global_value : int = "v" [@@py.scope "K"]
+  > external global_call : int -> int = "K" [@@py.scope ("K", "calls")]
+  > external check : unit -> unit = "check" [@@py.module "MemberSupport"]
+  > let getattr = 42
+  > let setattr = 43
+  > let globals = 44
+  > let caml_ffi = 45
+  > let result = set write_obj 9
+  > let scoped_result = scoped_set scoped_write_obj 99
+  > let () =
+  >   assert (value = 1); assert (call 3 = 103);
+  >   assert (scope_value = 11); assert (scope_call 3 = 1103);
+  >   assert (get obj = 1); assert (send calls 3 = 103);
+  >   assert (scoped_get scopes = 11); assert (scoped_send scoped_calls 3 = 1103);
+  >   assert (global_value = 1); assert (global_call 3 = 103);
+  >   let getattr = 4 in let setattr = 5 in
+  >   assert (send calls getattr = 104); assert (get obj + setattr = 6);
+  >   check ()
+  > ML
+  $ melpy -I . --target python -ppx melppx -o Members.py members.ml
+  $ env -u PYTHONPATH python3 -m py_compile Members.py
+  $ env -u PYTHONPATH python3 - <<'PY'
+  > import runpy
+  > from types import SimpleNamespace as NS
+  > import MemberSupport as support
+  > source = open('Members.py').read()
+  > assert '.K' not in source
+  > assert 'caml_ffi.global_value(globals(),' in source
+  > assert 'caml_ffi.set_attribute(' in source
+  > result = runpy.run_path('Members.py', init_globals={
+  >     'K': NS(v=2, calls=support.calls), '\u212a': NS(v=1, calls=support.calls)})
+  > assert result['result'] is None and result['scoped_result'] is None
+  > assert result['getattr_'] == 42 and result['setattr_'] == 43
+  > assert result['globals_'] == 44 and result['caml_ffi_'] == 45
+  > import builtins
+  > setattr(builtins, '\u212a', NS(v=1, calls=support.calls))
+  > try:
+  >     runpy.run_path('Members.py', init_globals={'K': NS(v=2, calls=support.calls)})
+  > finally:
+  >     delattr(builtins, '\u212a')
+  > PY

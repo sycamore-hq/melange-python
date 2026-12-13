@@ -501,3 +501,10 @@ without erasing operand units. Non-ASCII foreign module paths use importlib to
 preserve exact spelling instead of Python import syntax's NFKC normalization.
 Sorting and deduplication still use the original full path strings. These fixes
 modify only Python backend files added by this project.
+
+NAT-798 second review fixes extend exact Unicode spelling to foreign members
+and scope components. ASCII components retain dot syntax; non-ASCII attribute
+reads/writes use `caml_ffi` runtime helpers, and non-ASCII scope roots resolve
+module globals then builtins with NameError for absence. `py_dump.ml` imports
+this helper module only when used. These are project-owned Python backend and
+runtime files; imported source paths remain unchanged.
