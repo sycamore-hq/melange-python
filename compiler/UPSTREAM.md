@@ -287,3 +287,13 @@ list/option golden cases, and runtime/lowering/JS-rejection regression tests.
 - `jscomp/core/js_implementation.cppo.ml`: for Python only, preserve the resolved
   `Stdlib.string_of_int` typed-tree origin before Lambda erases it into the same
   `String` FFI specification as unsupported `Js.String.make` (NAT-779).
+
+- `jscomp/core/lam_compile_main.cppo.ml`: pass Lam dependency information to the
+  Python emitter for deterministic cross-unit imports, retaining initialization
+  dependencies even when their values are unused (NAT-784).
+
+NAT-784 review corrections retain `Lambda.program.required_globals` before
+Lambda simplification (`js_implementation.cppo.ml`) and pass them through the
+optional `lam_compile_main` argument (implementation and interface), only for
+Python emission. This preserves initialization for alias-only dependencies.
+The JavaScript path keeps its previous dependency analysis and output.

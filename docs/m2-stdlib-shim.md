@@ -56,3 +56,13 @@ translation: its erased String FFI specification is identical to
 including under `PYTHONIOENCODING=ascii:strict`. Option wrappers order before
 unboxed payloads; polymorphic variants compare signed hashes, with constants
 before payload blocks.
+
+NAT-784 adds the shim's `__melange_export_names` map for signature-hidden aliases.
+It maps supported OCaml fields to existing shim attributes, including `@` to
+`append` and `Exit` to the constructor ID `_exit_id`; named builtin exceptions
+also resolve to their shared constructor IDs. Renamed helpers `not_` and `concat`
+serve `not` and `^` through module lookup and carry their curry arities.
+Unsupported names, Python metadata, and private helpers are not exported by
+this map. The `string_of_int` typed rewrite also compares the declaration UID,
+so `module type of Stdlib` keeps the Stdlib origin even when it hides an alias
+path; unrelated String FFI declarations remain rejected.

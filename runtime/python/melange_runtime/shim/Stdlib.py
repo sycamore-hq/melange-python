@@ -5,7 +5,7 @@ import builtins as _builtins
 import math as _math
 import sys as _sys
 
-from .. import caml_exceptions as _exceptions, caml_format as _format, caml_io as _io
+from .. import caml_exceptions as _exceptions, caml_format as _format, caml_io as _io, caml_string as _string
 from ..caml_block import Block as _Block
 from ..caml_option import NONE as _NONE, SomeBox as _SomeBox
 from ..caml_polyvar import _PolyTag, _PolyBlock
@@ -176,3 +176,29 @@ for _name in __all__:
     _function = globals()[_name]
     if callable(_function):
         _function._arity = 2 if _name in ("min", "max", "append") else 1
+
+
+# Raw OCaml module fields differ from the shim's Python API. In particular,
+# exception fields contain constructor IDs, not the cached exception values.
+# Keep this allowlist explicit so module lookup cannot expose Python helpers.
+def not_(value):
+    return not value
+
+
+def concat(left, right):
+    return _string.add(left, right)
+
+
+not_._arity = 1
+concat._arity = 2
+__melange_export_names = {
+    name: name for name in __all__ if name not in ("append", "Exit")
+}
+__melange_export_names.update({"@": "append", "^": "concat", "not": "not_",
+                                 "Exit": "_exit_id"})
+for _name in ("Not_found", "Failure", "Invalid_argument", "Division_by_zero",
+              "End_of_file", "Match_failure", "Assert_failure", "Stack_overflow",
+              "Sys_error", "Out_of_memory", "Sys_blocked_io", "Undefined_recursive_module"):
+    _attribute = "_builtin_" + _name
+    globals()[_attribute] = _exceptions.builtin_id(_name)
+    __melange_export_names[_name] = _attribute

@@ -10,6 +10,8 @@
 (*                                                                     *)
 (***********************************************************************)
 
+module Compiler_ident = Ident
+
 open Import
 
 (* adapted by rescript from [driver/compile.ml] for convenience *)
@@ -218,14 +220,17 @@ let after_parsing_impl ppf fname (ast : Parsetree.structure) =
          package specs. *)
       let package_info = Js_packages_state.get_packages_info () in
       let js_program =
+        let required_globals = ref [] in
         let lambda =
           let program =
             Translmod.transl_implementation modulename typedtree_coercion
           in
+          if !Js_config.emit_target = Python then
+            required_globals := Compiler_ident.Set.elements program.required_globals;
           Lambda_simplif.simplify_lambda program.code
           |> print_if_pipe ppf Clflags.dump_rawlambda Printlambda.lambda
         in
-        Lam_compile_main.compile ~package_info outputprefix lambda
+        Lam_compile_main.compile ~required_globals:!required_globals ~package_info outputprefix lambda
       in
       if not !Js_config.cmj_only then
         Lam_compile_main.lambda_as_module ~package_info js_program outputprefix

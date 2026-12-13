@@ -1,0 +1,183 @@
+# SPDX-License-Identifier: MIT
+"""Exercise real separately compiled units and compare with native OCaml."""
+import ast
+import os
+import shutil
+from pathlib import Path
+import subprocess
+import sys
+
+os.environ["MELANGELIB"] = os.pathsep.join(str(Path(p).resolve()) for p in os.environ["MELANGELIB"].split(os.pathsep))
+os.environ["PYTHONPATH"] = str(Path(os.environ["PYTHONPATH"]).resolve())
+
+compiler = str(Path(sys.argv[1]).resolve())
+
+def run(*args):
+    return subprocess.check_output(args, text=True)
+
+for unit in ('b', 'a'):
+    run(compiler, '--target', 'python', '-I', '.', '-o', unit.upper() + '.py', unit + '.ml')
+source = Path('A.py').read_text()
+imports = [alias.name for node in ast.walk(ast.parse(source))
+           if isinstance(node, ast.Import) for alias in node.names]
+assert imports.count('B') == 1, source
+assert 'B.f' in source and 'B.x' in source, source
+output = subprocess.check_output([sys.executable, 'A.py'])
+assert output == Path('expected.stdout').read_bytes(), output
+# The compiler's .cmi format differs from native OCaml: isolate native artifacts.
+Path('native').mkdir(exist_ok=True)
+for unit in ('b', 'a'):
+    shutil.copyfile(unit + '.ml', 'native/' + unit + '.ml')
+os.chdir('native')
+for unit in ('b', 'a'):
+    run('ocamlc', '-c', unit + '.ml')
+run('ocamlc', '-o', 'program', 'b.cmo', 'a.cmo')
+native = subprocess.check_output(['./program'])
+assert native == output, (native, output)
+print('two_modules: Python output matches native OCaml ' + run('ocamlc', '-version').strip())
+
+os.chdir('..')
+# Reversed source references must still produce sorted, deduplicated imports.
+# Unit names can shadow Python keywords, builtins, or source constructors.
+for name in ('C', 'D', 'None', 'True', 'False', 'Exception'):
+    Path(name.lower() + '.ml').write_text('let x = Sys.opaque_identity 3\n')
+    run(compiler, '--target', 'python', '-o', name + '.py', name.lower() + '.ml')
+Path('edge.ml').write_text("""exception B
+let () =
+  print_int (D.x + C.x + B.x + None.x + True.x + False.x + Exception.x);
+  print_newline ();
+  try raise B with B -> print_endline "caught"
+""")
+run(compiler, '--target', 'python', '-I', '.', '-o', 'Edge.py', 'edge.ml')
+source = Path('Edge.py').read_text()
+imports = [alias.name for node in ast.walk(ast.parse(source))
+           if isinstance(node, ast.Import) for alias in node.names]
+# Keyword paths become __import__ calls in the scope pass.
+assert imports == ['builtins', 'B', 'C', 'D', 'Exception'], source
+assert 'import B as _mel_unit_B' in source, source
+assert 'import Exception as _mel_unit_Exception' in source, source
+assert run(sys.executable, 'Edge.py') == 'B initialized\n58\ncaught\n'
+print('unit keyword, builtin, constructor collisions and sorted imports passed')
+
+
+def regression(name, sources, expected, interfaces=None):
+    """Build Python and native in separate directories, compare stdout bytes."""
+    Path(name).mkdir()
+    os.chdir(name)
+    for filename, source in (interfaces or {}).items():
+        Path(filename + '.mli').write_text(source)
+        run(compiler, '--target', 'python', '-I', '.', '-c',
+            '-o', filename.capitalize() + '.cmi', filename + '.mli')
+    for filename, source in sources.items():
+        Path(filename + '.ml').write_text(source)
+        run(compiler, '--target', 'python', '-I', '.', '-o',
+            filename.capitalize() + '.py', filename + '.ml')
+        ast.parse(Path(filename.capitalize() + '.py').read_text())
+    output = subprocess.check_output([sys.executable, 'A.py'])
+    assert output == expected, (name, output)
+    Path('native').mkdir()
+    for filename in sources:
+        shutil.copyfile(filename + '.ml', 'native/' + filename + '.ml')
+    for filename in (interfaces or {}):
+        shutil.copyfile(filename + '.mli', 'native/' + filename + '.mli')
+    os.chdir('native')
+    for filename in (interfaces or {}):
+        run('ocamlc', '-c', filename + '.mli')
+    for filename in sources:
+        run('ocamlc', '-c', filename + '.ml')
+    run('ocamlc', '-o', 'program', *(f + '.cmo' for f in sources))
+    native = subprocess.check_output(['./program'])
+    assert native == output, (name, native, output)
+    os.chdir('..')
+    source = Path('A.py').read_text()
+    os.chdir('..')
+    print(name + ': Python stdout matches native OCaml 5.3.0 byte-for-byte')
+    return source
+
+
+source = regression('apostrophe', {
+    "b'": 'let x = 24\n',
+    "b''": 'let x = 2\n',
+    'b_prime': 'let x = 1\n',
+    'a': "let _mel_import_module = 99\nlet () = print_int B'.x; ignore B_prime.x; ignore B''.x\n",
+}, b'24')
+assert source.count('from importlib import import_module as _mel_import_module') == 1
+assert source.count('_mel_import_module("B\'")') == 1
+assert 'import B_prime' in source
+
+source = regression('alias_initialization', {
+    'b': 'let () = print_endline "B"\n',
+    'a': 'module M = B\nlet () = print_endline "A"\n',
+}, b'B\nA\n')
+assert source.count('import B\n') == 1, source
+
+regression('nested_alias', {
+    'b': 'let x = 42\n',
+    'c': 'module M : sig val x : int end = B\n',
+    'a': 'let () = print_int C.M.x\n',
+}, b'42')
+
+# Restricted and reordered signatures exercise both direct module objects and
+# materialized module blocks; raw-name lookup must use the actual exporter map.
+regression('nested_collision', {
+    'b': "let x' = 1\nlet x_prime = 42\nlet y = 24\n",
+    'c': 'module M : sig val x_prime : int end = B\n'
+         'module Reordered : sig val y : int val x_prime : int end = B\n',
+    'a': 'module Saved = C.M\n'
+         'let () = let module N = C.M in print_int N.x_prime; print_newline (); '
+         'print_int C.Reordered.y; print_newline (); print_int C.Reordered.x_prime\n',
+}, b'42\n24\n42')
+
+# Data-model descriptors must never intercept exported OCaml bindings, on
+# either compilation-unit objects or materialized SimpleNamespace modules.
+regression('dunder_exports', {
+    'b': 'let __dict__ = 42\nlet __class__ = 43\nlet __name__ = "x"\n'
+         'let __getattr__ = 44\nlet __all__ = 45\nlet __dict___ = 46\n'
+         'let source__dict__ = 47\n',
+    'c': 'module M = struct let __dict__ = 48 let __class__ = 49 '
+         'let __name__ = "nested" let __repr__ = 50 end\n',
+    'a': 'let () = print_int B.__dict__; print_newline (); '
+         'print_int B.__class__; print_newline (); print_endline B.__name__; '
+         'print_int B.__getattr__; print_newline (); '
+         'print_int B.__all__; print_newline (); '
+         'print_int B.__dict___; print_newline (); '
+         'print_int B.source__dict__; print_newline (); '
+         'print_int C.M.__dict__; print_newline (); '
+         'print_int C.M.__class__; print_newline (); '
+         'print_endline C.M.__name__; print_int C.M.__repr__\n',
+}, b'42\n43\nx\n44\n45\n46\n47\n48\n49\nnested\n50')
+
+# Defining an OCaml __name__ must preserve Python's entry-point identity, both
+# when run as __main__ and imported; also exercise the uncaught-error handler.
+Path('main_dunder').mkdir()
+os.chdir('main_dunder')
+Path('entry.ml').write_text('let __name__ = "x"\nlet () = failwith "dunder entry"\n')
+run(compiler, '--target', 'python', '-I', '.', '-o', 'Entry.py', 'entry.ml')
+source = Path('Entry.py').read_text()
+assert 'source__name__ = "x"' in source, source
+probe = ('import runpy\ntry:\n'
+         '    runpy.run_path("Entry.py", run_name="__main__")\n'
+         'except SystemExit as ex:\n    assert ex.code == 2\n'
+         'else:\n    raise AssertionError("entry-point handler did not run")\n')
+result = subprocess.run([sys.executable, '-c', probe], capture_output=True)
+assert result.returncode == 0, result.stderr
+assert b'Fatal error: exception Failure("dunder entry")' in result.stderr, result.stderr
+probe = ('from melange_runtime.caml_exceptions import CamlError\n'
+         'try:\n    import Entry\nexcept CamlError:\n    pass\n'
+         'else:\n    raise AssertionError("import did not propagate CamlError")\n')
+run(sys.executable, '-c', probe)
+os.chdir('..')
+print('OCaml __name__ preserves Python entry-point and imported-module exception behavior')
+
+
+regression('stdlib_interface_alias', {
+    'b': 'module M = Stdlib\n',
+    'a': 'let () = B.M.print_int 42; B.M.print_newline (); '
+         'B.M.print_endline (B.M.(^) "alias:" (B.M.string_of_int 24)); '
+         'B.M.print_endline (B.M.string_of_bool (B.M.not false)); '
+         '(match B.M.(@) [1] [2] with [a; b] -> B.M.print_int (a + b) | _ -> assert false); '
+         'B.M.print_newline (); '
+         '(try raise B.M.Exit with B.M.Exit -> B.M.print_endline "exit"); '
+         '(try B.M.failwith "message" with B.M.Failure s -> B.M.print_endline s)\n',
+}, b'42\nalias:24\ntrue\n3\nexit\nmessage\n',
+    interfaces={'b': 'module M : module type of Stdlib\n'})
