@@ -45,6 +45,9 @@ external concat : 'a array list -> 'a array = "caml_array_concat"
 external blit : 'a array -> int -> 'a array -> int -> int -> unit = "caml_array_blit"
 external fill : 'a array -> int -> int -> 'a -> unit = "caml_array_fill"
 end
+external create_float : int -> float array = "caml_array_create_float"
+external create_floatarray : int -> floatarray = "caml_floatarray_create"
+external make_floatarray : int -> float -> floatarray = "caml_floatarray_make"
 let check b = if b then print_endline "ok" else print_endline "FAIL"
 let () =
  let hi = opaque 9223372036854775807L in
@@ -114,3 +117,26 @@ let () =
  Array.fill a 1 2 7;
  check (Array.get a 1 = 7 && Array.get a 2 = 7);
  check (Array.length [|1.; 2.|] = 2)
+
+let () =
+ print_endline (Int64.format "%Ld" (-9223372036854775808L));
+ print_endline (Int64.format "%Li" (-42L));
+ print_endline (Int64.format "%Lu" (-1L));
+ print_endline (Int64.format "%Lx" (-1L));
+ print_endline (Int64.format "%016LX" 42L);
+ print_endline (Int64.format "%Lo" (-1L));
+ print_endline (Int64.format "%ld" (-9223372036854775808L));
+ print_endline (Int64.format "%nd" (-9223372036854775808L));
+ check (try let _unused = create_float (opaque (-1)) in false
+        with Invalid_argument s -> s = "Float.Array.create");
+ check (try let _unused = create_floatarray (opaque (-1)) in false
+        with Invalid_argument s -> s = "Float.Array.create");
+ check (try let _unused = make_floatarray (opaque (-1)) 0. in false
+        with Invalid_argument s -> s = "Array.make");
+ let arr = opaque [|1|] in
+ check (try let _unused = arr.(99) in false
+        with Invalid_argument s -> s = "index out of bounds");
+ check (try let _unused = Int64.div 1L 0L in false
+        with Division_by_zero -> true);
+ check (try let _unused = Int64.rem 1L 0L in false
+        with Division_by_zero -> true)

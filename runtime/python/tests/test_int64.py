@@ -93,3 +93,22 @@ def test_float32_overflow_and_specials():
     assert j.bits_of_float(-0.) == -(1 << 31)
     assert i.of_float(float(-(1 << 63))) == -(1 << 63)
     assert i.of_float(math.nextafter(float(1 << 63), 0.)) == (1 << 63) - 1024
+
+
+@pytest.mark.parametrize("fmt,value,expected", [
+    ("%Ld", -(1 << 63), "-9223372036854775808"),
+    ("%Li", -42, "-42"), ("%Lu", -1, "18446744073709551615"),
+    ("%Lx", -1, "ffffffffffffffff"), ("%016LX", 42, "000000000000002A"),
+    ("%Lo", -1, "1777777777777777777777"),
+    ("%ld", -(1 << 63), "-9223372036854775808"),
+    ("%nd", -(1 << 63), "-9223372036854775808"),
+    ("%+#025.20Ld", -42, "    -00000000000000000042"),
+])
+def test_length_modified_format(fmt, value, expected):
+    assert i.format(fmt, value) == expected
+
+
+@pytest.mark.parametrize("fmt", ["%LLd", "%lLd", "%Ln", "%L", "Ld"])
+def test_invalid_length_modified_format(fmt):
+    with pytest.raises(CamlError):
+        i.format(fmt, 42)

@@ -78,6 +78,8 @@ let rec no_side_effects (lam : Lam.t) : bool =
              only when we guarantee this exception is caught...
           *)
           | _, _ -> false)
+      (* Checked reads can raise even when their result is unused. *)
+      | Parrayrefs when !Js_config.emit_target = Python -> false
       | Pmodint | Pdivint | Pdivint64 | Pmodint64 -> (
           match args with
           | [ _; Lconst cst ] -> not_zero_constant cst

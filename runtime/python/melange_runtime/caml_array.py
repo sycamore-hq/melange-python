@@ -15,7 +15,9 @@ def caml_array_make(n, value):
 
 
 def caml_array_create_float(n):
-    return caml_array_make(n, 0.0)
+    if n < 0:
+        invalid("Float.Array.create")
+    return [0.0] * n
 
 
 caml_floatarray_create = caml_array_create_float

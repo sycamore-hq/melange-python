@@ -619,3 +619,8 @@ out-of-range conversions use native x86-64's minimum integer result.
 
 The upstream file `jscomp/core/lam_constant_convert.cppo.ml` converts nativeint
 literals to signed 32-bit values only for Python, preserving JavaScript behavior.
+
+NAT-808 review follow-up: `lam_analysis.ml` retains checked array reads for
+Python even when unused, because bounds failures are observable. JavaScript
+classification is unchanged. The `int64_ops` golden checks unused checked
+array reads and Int64 division/remainder by zero against native OCaml.

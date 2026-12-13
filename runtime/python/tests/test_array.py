@@ -68,3 +68,11 @@ def test_negative_make(fn):
     with pytest.raises(CamlError) as exc:
         fn(-1, 0)
     assert exc.value.value["_1"] == "Array.make"
+
+
+@pytest.mark.parametrize("fn", [a.caml_array_create_float, a.caml_floatarray_create])
+def test_negative_float_create(fn):
+    with pytest.raises(CamlError) as exc:
+        fn(-1)
+    assert exc.value.value["MEL_EXN_ID"] == "Invalid_argument"
+    assert exc.value.value["_1"] == "Float.Array.create"

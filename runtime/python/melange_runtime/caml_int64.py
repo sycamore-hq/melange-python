@@ -2,6 +2,7 @@
 """Signed 64-bit two's-complement operations."""
 import builtins
 import math
+import re
 import struct
 from . import caml_int32
 from .caml_exceptions import CamlError, Division_by_zero
@@ -109,6 +110,9 @@ def to_string(x):
 
 
 def format(fmt, n):
+    # OCaml accepts integer length modifiers; the runtime entry point, rather
+    # than the modifier, determines the integer width.
+    fmt = re.sub(r"[lLn]([diuxXo])$", r"\1", fmt)
     flags, width, precision, conversion = _format_spec(fmt, "diuxXo", "format_int")
     signed = conversion in "di"
     n = wrap(n) if signed else n & _MASK
