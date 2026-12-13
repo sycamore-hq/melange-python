@@ -330,3 +330,9 @@
     %{targets}
     --mode
     record-fold))))
+
+(rule
+ (targets py_ffi_type_check.ml)
+ (deps py_ffi_type_check.cppo.ml)
+ (action
+  (run cppo -V OCAML:%{ocaml_version} %{env:CPPO_FLAGS=} %{deps} -o %{targets})))

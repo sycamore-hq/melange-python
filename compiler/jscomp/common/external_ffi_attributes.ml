@@ -27,6 +27,6 @@ open Import
 let has_mel_attributes attrs =
   List.exists
     ~f:(fun txt ->
-      String.starts_with txt ~prefix:"mel."
+      (String.starts_with txt ~prefix:"mel." || String.starts_with txt ~prefix:"py.")
       && not (String.starts_with txt ~prefix:"mel.internal"))
     attrs

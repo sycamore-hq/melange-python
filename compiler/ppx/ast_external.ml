@@ -34,6 +34,7 @@ let single_string_payload_error ~loc =
 let handleExternalInSig (self : Ast_traverse.map) (prim : value_description)
     (sigi : signature_item) : signature_item =
   let loc = prim.pval_loc in
+  Py_attributes.check#value_description prim;
   let pval_type = self#core_type prim.pval_type in
   let pval_attributes = self#attributes prim.pval_attributes in
   match prim.pval_prim with
@@ -67,6 +68,7 @@ let handleExternalInSig (self : Ast_traverse.map) (prim : value_description)
 let handleExternalInStru (self : Ast_traverse.map) (prim : value_description)
     (str : structure_item) : structure_item =
   let loc = prim.pval_loc in
+  Py_attributes.check#value_description prim;
   let pval_type = self#core_type prim.pval_type in
   let pval_attributes = self#attributes prim.pval_attributes in
   match prim.pval_prim with

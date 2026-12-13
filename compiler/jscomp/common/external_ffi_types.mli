@@ -81,6 +81,9 @@ module External_spec : sig
     | Js_get of { name : string; scopes : string list }
     | Js_get_index of { scopes : string list }
     | Js_set_index of { scopes : string list }
+    | Python of string list * t
+        (** Python target provenance and original py.* / shared alias spellings.
+            Appended to preserve legacy JavaScript Marshal constructor tags. *)
 
   val equal : t -> t -> bool
 end

@@ -18,44 +18,28 @@
 
 open Import
 
-module Ffi = Melange_ffi.External_ffi_types.External_spec
-
-let is_console_log = function
-  | Ffi.Js_call { name = "log"; scopes; _ }
-  | Ffi.Js_send { name = "log"; scopes; _ } ->
-      List.exists scopes ~f:(fun scope -> scope = "console")
-  | _ -> false
-
-(* The pinned Stdlib exports NaN through Number.NaN. Recognize only this
-   scalar constant, until M5 supplies the Python Stdlib. *)
-let is_float_nan = function
-  | Ffi.Js_var { name = "NaN"; external_module_name = None;
-                 scopes = ["Number"] } -> true
-  | _ -> false
-
-(* String FFI specs erase the source type: Stdlib.string_of_int and
-   Js.String.make have identical grouped Lam specs. Preserve the resolved
-   Stdlib origin before Lambda translation instead of recognizing String. *)
-let preserve_stdlib_string_of_int structure =
+(* UIDs survive module aliases and module-type reexports. Authenticate before
+   Lambda erases the declaration identity; operation shape is never authority. *)
+let preserve_stdlib_primitives structure =
   let expr mapper expression =
     let expression = Tast_mapper.default.expr mapper expression in
     match expression.Typedtree.exp_desc with
-    | Texp_ident (path, lid, ({Types.val_kind = Val_prim primitive; _} as desc))
-        when primitive.prim_name = "String" ->
-        let path = Env.normalize_value_path None expression.exp_env path in
-        (* A separate interface can hide the module alias path, while
-           [module type of Stdlib] retains the original value declaration UID.
-           Compare that declaration identity rather than accepting String FFI
-           specs (which are shared with unsupported Js.String.make). *)
-        let stdlib_path = Path.Pdot
-            (Path.Pident (Ident.create_persistent "Stdlib"), "string_of_int") in
-        let stdlib_desc = Env.find_value stdlib_path Env.empty in
-        if Types.Uid.equal desc.val_uid stdlib_desc.val_uid then
-          let primitive = Primitive.simple ~name:"caml_m2_string_of_int"
-              ~arity:1 ~alloc:true in
-          {expression with exp_desc = Texp_ident
-              (path, lid, {desc with val_kind = Val_prim primitive})}
-        else expression
+    | Texp_ident (path, lid, ({Types.val_kind = Val_prim _; _} as desc)) ->
+        let replacements =
+          [ "string_of_int", "caml_m2_string_of_int", 1;
+            "print_endline", "caml_m2_print_endline", 1;
+            "nan", "caml_m2_float_nan", 0 ] in
+        let replacement = List.find_opt replacements ~f:(fun (name, _, _) ->
+          let stdlib_path = Path.Pdot
+            (Path.Pident (Ident.create_persistent "Stdlib"), name) in
+          let stdlib_desc = Env.find_value stdlib_path Env.empty in
+          Types.Uid.equal desc.val_uid stdlib_desc.val_uid) in
+        (match replacement with
+        | Some (_, name, arity) ->
+            let primitive = Primitive.simple ~name ~arity ~alloc:true in
+            {expression with exp_desc = Texp_ident
+                (path, lid, {desc with val_kind = Val_prim primitive})}
+        | None -> expression)
     | _ -> expression
   in
   let mapper = {Tast_mapper.default with expr} in

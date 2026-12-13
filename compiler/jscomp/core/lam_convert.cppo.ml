@@ -650,6 +650,8 @@ let convert (exports : Ident.Set.t) (lam : Lambda.lambda) :
     | Ffi_obj_create labels ->
         let args = convert_args args in
         Lam.prim ~primitive:(Pjs_object_create labels) ~args ~loc
+    | Ffi_mel (_, _, Python _) when !Js_config.emit_target = Javascript ->
+        Location.raise_errorf ~loc "Python FFI is not supported for --target js"
     | Ffi_mel (arg_types, result_type, ffi) ->
         let arg_types =
           match arg_types with

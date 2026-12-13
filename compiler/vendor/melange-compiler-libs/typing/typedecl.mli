@@ -32,6 +32,12 @@ val transl_type_extension:
     bool -> Env.t -> Location.t -> Parsetree.type_extension ->
     Typedtree.type_extension * Env.t * Shape.t list
 
+(** Identity by default. Backends may finalize external attributes and arity
+    from the resolved type before environment insertion and CMI publication. *)
+val finalize_external :
+  (Env.t -> Parsetree.value_description -> Types.type_expr ->
+   Parsetree.value_description) ref
+
 val transl_value_decl:
     Env.t -> Location.t ->
     Parsetree.value_description -> Typedtree.value_description * Env.t

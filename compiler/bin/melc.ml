@@ -126,7 +126,8 @@ let apply_lazy ~source ~target =
       output_string oc
         Ppxlib_ast.Compiler_version.Ast.Config.ast_intf_magic_number;
       output_value oc !Location.input_name;
-      output_value oc ast
+      output_value oc ast;
+      close_out oc
   | Impl ast ->
       let ast: Ppxlib_ast__.Versions.OCaml_current.Ast.Parsetree.structure =
         let ast = apply ~kind:Ml_binary.Ml ast in

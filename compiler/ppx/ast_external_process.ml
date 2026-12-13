@@ -896,6 +896,7 @@ module From_attributes = struct
       | Js_send _ | Js_set _ | Js_get _ ->
           (* see https://github.com/rescript-lang/rescript-compiler/issues/2583 *)
           ()
+      | Python _ -> assert false
       | Js_get_index _ (* TODO: check scopes *) | Js_set_index _ -> ()
       | Js_module_as_var external_module_name
       | Js_module_as_fn { external_module_name; variadic = _ }
@@ -1147,7 +1148,13 @@ let handle_attributes_as_string ~loc (typ : core_type) (attrs : attribute list)
     dont_inline_cross_module;
   } =
     let is_uncurried = Option.is_some wrapper in
-    From_attributes.parse ~loc ~is_uncurried typ attrs ~pval_name ~prim_name
+    if Py_attributes.has_ffi attrs then
+      let ffi = Py_attributes.parse ~loc typ attrs ~pval_name ~prim_name in
+      { From_attributes.pval_type = typ; ffi;
+        pval_attributes = List.filter ~f:(fun a ->
+          not (Py_attributes.is_ffi a.attr_name.txt)) attrs;
+        dont_inline_cross_module = false }
+    else From_attributes.parse ~loc ~is_uncurried typ attrs ~pval_name ~prim_name
   in
   {
     pval_type =
