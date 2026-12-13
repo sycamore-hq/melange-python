@@ -14,9 +14,7 @@
  * License along with this program. If not, see
  * <https://www.gnu.org/licenses/>. *)
 
-(* Lower grouped Lam to Python.
-   M1 knows constants, lets, sequences, module blocks, and the
-   `console.log` external that Melange's Stdlib uses for [print_endline]. *)
+(* Lower grouped Lam to Python with explicit result continuations. *)
 
 open Import
 
@@ -118,10 +116,34 @@ let py_ident id =
   | s when s.[0] >= '0' && s.[0] <= '9' -> "_" ^ s
   | s -> s
 
-let effect_of expr =
-  match expr with
-  | Py.Call _ | Py.Runtime _ -> [ Py.Expr expr ]
-  | _ -> []
+(* Only expressions known to have no effects may be discarded or put in an
+   IfExp. Keep the default conservative as new IR expressions are added. *)
+let rec pure = function
+  | Py.Unit | Py.Bool _ | Py.Int _ | Py.Num _ | Py.Str _ | Py.Name _ -> true
+  | Py.IfExp { test; body; orelse } -> pure test && pure body && pure orelse
+  | _ -> false
+
+let effect_of expr = if pure expr then [] else [ Py.Expr expr ]
+
+type continuation = Return | Assign of string | Declare of string | Discard
+
+type context = { mutable next_temp : int }
+
+let create_context () = { next_temp = 0 }
+
+(* [py_ident] always ends in a decimal identifier stamp. A trailing underscore
+   keeps generated temporaries disjoint from every source identifier, including
+   user names such as [_mel_tmp], without relying on a reserved-name scan. *)
+let fresh_temp ctx =
+  let name = "_mel_tmp_" ^ string_of_int ctx.next_temp ^ "_" in
+  ctx.next_temp <- ctx.next_temp + 1;
+  name
+
+let continue k expr =
+  match k with
+  | Return -> [ Py.Return expr ]
+  | Assign name | Declare name -> [ Py.Assign (name, expr) ]
+  | Discard -> effect_of expr
 
 let const = function
   | Lam.Constant.Const_string { s; _ } | Lam.Constant.Const_pointer s -> Py.Str s
@@ -139,61 +161,102 @@ let const = function
   | Lam.Constant.Const_some _ ->
       Py.Unit
 
-let rec lower_expr lam =
+(* Statement continuations flow through bindings, sequences and branches.
+   Value position is separate: only it needs to join effectful branches in a
+   temporary. Ident stamps preserve shadowing without alias substitution. *)
+let rec lower ctx k lam =
+  match lam with
+  | Lam.Llet (_, id, rhs, body) | Lam.Lmutlet (id, rhs, body) ->
+      let binding =
+        if Lam_hit.hit_variable id body then Declare (py_ident id) else Discard
+      in
+      let pre = lower ctx binding rhs in
+      pre @ lower ctx k body
+  | Lam.Lsequence (first, second) ->
+      let pre = lower ctx Discard first in
+      pre @ lower ctx k second
+  | Lam.Lifthenelse (cond, then_, else_) ->
+      let pre, test = lower_expr ctx cond in
+      let body = lower ctx k then_ in
+      let orelse = lower ctx k else_ in
+      pre @ [ Py.If (test, body, orelse) ]
+  | Lam.Lifused (_, body) -> lower ctx k body
+  | _ ->
+      let stmts, expr = lower_expr ctx lam in
+      stmts @ continue k expr
+
+and lower_expr ctx lam =
   match lam with
   | Lam.Lvar id | Lam.Lmutvar id -> ([], Py.Name (py_ident id))
   | Lam.Lglobal_module _ -> ([], Py.Unit)
   | Lam.Lconst constant -> ([], const constant)
-  | Lam.Llet (_, id, rhs, body) -> bind id rhs body
-  | Lam.Lmutlet (id, rhs, body) -> bind id rhs body
+  | Lam.Llet (_, id, rhs, body) | Lam.Lmutlet (id, rhs, body) ->
+      let binding =
+        if Lam_hit.hit_variable id body then Declare (py_ident id) else Discard
+      in
+      let pre = lower ctx binding rhs in
+      let post, expr = lower_expr ctx body in
+      (pre @ post, expr)
   | Lam.Lsequence (first, second) ->
-      let pre, first_expr = lower_expr first in
-      let post, second_expr = lower_expr second in
-      (pre @ effect_of first_expr @ post, second_expr)
-  | Lam.Lifused (_, body) -> lower_expr body
-  | Lam.Lprim { primitive; args; loc } -> lower_prim ~loc primitive args
+      let pre = lower ctx Discard first in
+      let post, expr = lower_expr ctx second in
+      (pre @ post, expr)
+  | Lam.Lifthenelse (cond, then_, else_) ->
+      let pre, test = lower_expr ctx cond in
+      let then_stmts, body = lower_expr ctx then_ in
+      let else_stmts, orelse = lower_expr ctx else_ in
+      if then_stmts = [] && else_stmts = [] && pure body && pure orelse then
+        (pre, Py.IfExp { test; body; orelse })
+      else
+        let tmp = fresh_temp ctx in
+        ( pre @ [ Py.If (test,
+                    then_stmts @ continue (Assign tmp) body,
+                    else_stmts @ continue (Assign tmp) orelse) ],
+          Py.Name tmp )
+  | Lam.Lassign (id, rhs) -> (lower ctx (Assign (py_ident id)) rhs, Py.Unit)
+  | Lam.Lifused (_, body) -> lower_expr ctx body
+  | Lam.Lprim { primitive; args; loc } -> lower_prim ctx ~loc primitive args
   | Lam.Lapply _ | Lam.Lfunction _ | Lam.Lletrec _ | Lam.Lswitch _
   | Lam.Lstringswitch _ | Lam.Lstaticraise _ | Lam.Lstaticcatch _
-  | Lam.Ltrywith _ | Lam.Lifthenelse _ | Lam.Lwhile _ | Lam.Lfor _
-  | Lam.Lassign _ | Lam.Lsend _ ->
-      unsupported lam
+  | Lam.Ltrywith _ | Lam.Lwhile _ | Lam.Lfor _ | Lam.Lsend _ -> unsupported lam
 
-and bind id rhs body =
-  let pre, rhs_expr = lower_expr rhs in
-  let post, body_expr = lower_expr body in
-  if Lam_hit.hit_variable id body then
-    (pre @ [ Py.Assign (py_ident id, rhs_expr) ] @ post, body_expr)
-  else (pre @ effect_of rhs_expr @ post, body_expr)
-
-and lower_args args =
+and lower_args ctx args =
   match args with
   | [] -> ([], [])
   | arg :: rest ->
-      let stmts, expr = lower_expr arg in
-      let rest_stmts, rest_exprs = lower_args rest in
-      (stmts @ rest_stmts, expr :: rest_exprs)
+      let stmts, expr = lower_expr ctx arg in
+      let rest_stmts, rest_exprs = lower_args ctx rest in
+      (* Later setup must not run before this read or call. Literals alone
+         are safe to defer; even a pure Name may read a mutable binding. *)
+      let spill =
+        match expr with
+        | Py.Unit | Py.Bool _ | Py.Int _ | Py.Num _ | Py.Str _ -> false
+        | _ -> rest_stmts <> []
+      in
+      if spill then
+        let tmp = fresh_temp ctx in
+        (stmts @ [ Py.Assign (tmp, expr) ] @ rest_stmts,
+         Py.Name tmp :: rest_exprs)
+      else (stmts @ rest_stmts, expr :: rest_exprs)
 
-and lower_prim ~loc primitive args =
+and lower_prim ctx ~loc primitive args =
   match primitive with
+  | Lam_primitive.Popaque -> (
+      match args with
+      | [ arg ] -> lower_expr ctx arg
+      | _ -> unsupported_prim ~loc primitive)
   | Lam_primitive.Pjs_call { ffi; _ } when Py_js_ffi_shim.is_console_log ffi ->
-      let stmts, exprs = lower_args args in
+      let stmts, exprs = lower_args ctx args in
       (stmts, Py.Runtime ("print_endline", exprs))
   | Lam_primitive.Pccall { prim_name = "log" } ->
-      let stmts, exprs = lower_args args in
+      let stmts, exprs = lower_args ctx args in
       (stmts, Py.Runtime ("print_endline", exprs))
   | _ -> unsupported_prim ~loc primitive
 
-let lower_stmts lam =
-  let stmts, expr = lower_expr lam in
-  stmts @ effect_of expr
-
-let lower_group = function
-  | Lam_group.Nop lam -> lower_stmts lam
-  | Lam_group.Single (_, id, rhs) ->
-      let stmts, expr = lower_expr rhs in
-      stmts @ [ Py.Assign (py_ident id, expr) ]
-  | Lam_group.Recursive _ ->
-      unsupported_at Location.none "Lletrec"
+let lower_group ctx = function
+  | Lam_group.Nop lam -> lower ctx Discard lam
+  | Lam_group.Single (_, id, rhs) -> lower ctx (Declare (py_ident id)) rhs
+  | Lam_group.Recursive _ -> unsupported_at Location.none "Lletrec"
 
 let dump_groups groups =
   match Sys.getenv_opt "MELPY_DUMP_LAM" with
@@ -204,7 +267,8 @@ let dump_groups groups =
 
 let emit ~output_prefix groups =
   dump_groups groups;
-  let program = List.concat (List.map groups ~f:lower_group) in
+  let ctx = create_context () in
+  let program = List.concat (List.map groups ~f:(lower_group ctx)) in
   let program = Py_pass_scope.apply program in
   let program = Py_pass_tco.apply program in
   if not !Clflags.dont_write_files then

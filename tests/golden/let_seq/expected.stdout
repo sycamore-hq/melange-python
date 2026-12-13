@@ -1,0 +1,10 @@
+start
+unused
+outer rhs
+shadow rhs
+nested rhs
+outer
+shadow
+seq 1
+seq 2
+end
