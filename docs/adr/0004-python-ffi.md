@@ -59,6 +59,32 @@ can erase an unused operation. Validate again at the target dispatch boundary
 so imported or synthesized primitives cannot bypass the check. Python metadata
 must remain separate from JS metadata as in [ADR 0003](0003-cmj-for-python.md).
 
+Target checks must start **before PPX expansion**, not only in Lambda or the
+backend. In M4, `melc` must pass its resolved `--target` selection from
+`Js_config.emit_target` to every Melange PPX invocation in the serialized PPX
+context. Extend the existing context transport in
+[cmd_ppx_apply.ml](../../compiler/jscomp/core/cmd_ppx_apply.ml); a subprocess
+cannot read the driver's OCaml reference. Both implementation and interface
+preprocessing, including `melc --as-ppx`, must receive the same target.
+The PPX reads this context before any context-free extension handler or
+external-attribute processor runs. A target-aware pre-expansion check rejects
+wrong-target syntax before Flow parsing, JS attribute validation, or removal
+diagnostics such as the one for `mel.send.pipe` can consume it. Handlers must
+also check any syntax introduced by another rewriter before processing it.
+
+For standalone preprocessing, add an explicit `--target python` / `--target js`
+PPX option. Without an option or compiler context, retain the JS default and
+its existing diagnostics; Python preprocessing must select Python explicitly.
+If an explicit PPX option conflicts with compiler context, fail with a located
+target-mismatch error rather than silently overriding either selection. Record
+syntax provenance and locations in the preprocessed output independently of
+the selected target. When a separately preprocessed AST or compiled interface
+is later consumed by another target, validate its tagged external/raw nodes
+again before lowering. Reject untagged legacy JS raw/FFI operations on Python;
+never reinterpret them as Python. An error already produced by standalone JS
+preprocessing cannot be replaced later: preprocessing must use the intended
+target to obtain that target's early diagnostic.
+
 The JS target rejects every Python-only `py.*` declaration and `[%py.raw]` /
 `[%%py.raw]` with a source location. The Python target rejects JS-only syntax
 with a source location and the diagnostic body:
@@ -74,6 +100,14 @@ primitive when only the primitive identity is available. Use source syntax as
 existing M2 diagnostics use older wording. Normal malformed Python declarations
 also receive located validation errors (arity, payload, conflicting attributes).
 Keep all existing JavaScript `mel.*` behavior and diagnostics on the JS target.
+
+In particular, Python compilation of `[%mel.raw "1 if ready else 0"]` must
+report `not supported for --target python: mel.raw` with the extension's source
+location, even though its payload is invalid JavaScript. The same diagnostic
+is required for `[%%mel.raw]`, with any payload, before the JS parser runs.
+On JS, both `mel.raw` forms retain their current Flow parsing and diagnostics.
+Both `py.raw` forms bypass Flow on **both** targets: Python handles their
+Python payloads, while JS rejects their syntax without parsing the payload.
 
 The Python alias allowlist is **exactly `mel.module` and `mel.send`**, for the
 subset specified below. Apply Python validation to the complete specification,
@@ -327,6 +361,8 @@ location. Do not interpret the payload with Flow or any JavaScript parser.
 Add target-tagged raw expression and raw statement representations; do not
 reuse an untagged `#raw_expr` / `Praw_js_code` path that loses provenance.
 The JS target rejects these nodes even when received from a compiled interface.
+The early PPX target check specified above must run before either raw handler;
+backend rejection alone cannot protect a payload from the JS parser.
 
 ```ocaml
 let answer : int = [%py.raw "40 + 2"]
@@ -360,8 +396,31 @@ def twice(x):
 result = (twice(21))
 ```
 
-`[%%py.raw]` is a structure item, never a value. Remove blank edge lines,
-dedent the common leading whitespace of nonblank lines, preserve relative
+For v0.1.0, reject **all triple-quoted Python string literal tokens** in both
+raw forms, including single-line triple-quoted strings, docstrings, and
+prefixed triple-quoted strings (`r`, `b`, `f`, and valid prefix combinations).
+This deliberately chooses fail-closed rejection instead of token-aware
+relocation of multiline string contents. Before trimming, dedenting, adding
+parentheses, or indenting, scan the decoded payload with Python lexical rules
+and issue a located compile diagnostic:
+
+```text
+py.raw: triple-quoted string literals are not supported in v0.1.0
+```
+
+Recognize tokens rather than searching for quote substrings: triple quotes in
+comments or inside an ordinary quoted string are data, not a triple-quoted
+token. Also reject backslash-newline continuations inside ordinary string
+tokens with a located error, so no supported string token crosses a physical
+line that the printer will re-indent. Users can represent newlines with `\n`
+escapes in ordinary single-line string tokens or concatenate such tokens in a
+parenthesized expression. The compiler must never silently alter bytes or
+characters inside string literals in either raw form. Expression wrapping and
+block indentation may change only whitespace outside supported string tokens.
+
+`[%%py.raw]` is a structure item, never a value. After this lexical validation,
+remove blank edge lines, dedent the common leading whitespace of nonblank
+lines, preserve relative
 suite indentation, and add the generated statement block's indentation to
 every nonblank line. Reject inconsistent indentation and tab-based indentation;
 never allow dedenting out of the generated block. At top level it defines
@@ -374,8 +433,9 @@ Reject context-escaping `return`, `yield`, `break`, `continue`, `global`, and
 `nonlocal` at the payload's outer level; valid control flow inside a complete
 nested function/loop remains Python's responsibility.
 
-The compiler checks literal payload, placement, balanced expression delimiters,
-and indentation/context containment. It need not embed a full Python parser.
+The compiler checks literal payload, placement, Python string-token boundaries,
+balanced expression delimiters, and indentation/context containment. It need
+not embed a full Python parser.
 Tests run `python3 -m py_compile` on generated modules for complete Python syntax
 validation, including multiline and nested-suite cases. Invalid syntax must
 never be checked by the JS parser. Raw text is an explicit escape hatch, not
@@ -496,6 +556,14 @@ options. Compare labelled call-site reordering with declaration order.
 Test raw expression precedence, quoted/raw delimiters, multiline expressions,
 structure blocks at module and local-structure execution points, indentation,
 and invalid placements. Compile complete outputs with `python3 -m py_compile`.
+NAT-797 must include a raw structure block at a nested execution point with a
+triple-quoted payload whose intended value is `a` followed by newline and `b`.
+Assert the located triple-quoted-string rejection above, rather than accepting
+an output whose enclosing indentation changes that value. Test the same token
+at top level and in `[%py.raw]`, prefixed and single-line triple-quoted tokens,
+and backslash-newline string continuations. Positive cases must preserve the
+exact `a\nb` value using an ordinary escaped string in both raw forms, including
+a nested block; also accept quote-like text inside ordinary strings/comments.
 Test exception name/message, canonical constructor matching across units,
 callback `CamlError` preservation, foreign `RecursionError`, process-control
 propagation, and the exit-2 stderr entry-point behavior.
@@ -503,8 +571,12 @@ propagation, and the exit-2 stderr entry-point behavior.
 For every rejection row, assert a source location and the diagnostic body;
 include unused declarations, parameter/result modifiers on otherwise accepted
 aliases, and separate interfaces. Compile Python-only inputs under JS and
-JS-only inputs under Python, including both raw forms. Run pinned upstream JS
-checks to establish that accepted JS `mel.*` behavior remains unchanged. Keep
+JS-only inputs under Python, including both raw forms. Add regressions for
+invalid-JS `mel.raw` payloads on Python (expression and structure),
+early `mel.send.pipe` rejection, and Python raw rejection on JS without Flow.
+Exercise standalone PPX target selection and conflicting context, and consume
+tagged separately preprocessed inputs under the opposite target. Run pinned
+upstream JS checks to establish that accepted JS `mel.*` behavior remains unchanged. Keep
 [unsupported.md](../unsupported.md), semantics, and [modules.md](../modules.md)
 aligned as implementation lands. For this documentation change, verify relative
 links and symbol paths, MIT SPDX, `git diff --check`, and `make check-no-js`.
