@@ -1,3 +1,5 @@
+SPDX-License-Identifier: MIT
+
 Python defaults to the OCaml unit name in the input directory.
 
   $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
@@ -6,7 +8,7 @@ Python defaults to the OCaml unit name in the input directory.
   > let () = print_endline "named"
   > ML
   $ melpy --target python foo_bar.ml
-  $ test -f Foo_bar.py && test ! -f foo_bar.py
+  $ python3 -c 'import os; assert "Foo_bar.py" in os.listdir("."); assert "foo_bar.py" not in os.listdir(".")'
   $ python3 Foo_bar.py
   named
   $ mkdir sub
@@ -14,7 +16,7 @@ Python defaults to the OCaml unit name in the input directory.
   $ melpy --target python sub/foo_bar.ml
   $ python3 sub/Foo_bar.py
   named
-  $ test ! -f sub/foo_bar.py
+  $ python3 -c 'import os; assert "Foo_bar.py" in os.listdir("sub"); assert "foo_bar.py" not in os.listdir("sub")'
 
 Explicit output paths are preserved exactly and do not create the default.
 

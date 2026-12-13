@@ -306,6 +306,7 @@ emitter uses explicit `-o` paths verbatim, including their extension. The
 OCaml units or Python files. `-c` and `-impl` retain the same naming rule.
 `scripts/init-python-package.py DIRECTORY` creates a deterministic package
 marker, creates missing directories, and preserves existing initializers.
-Cross-unit imports still use top-level unit names, so put the package output
-directory on `PYTHONPATH` when importing a multi-unit package. Runtime install
-and Python metadata remain separate milestone tasks.
+Compilation-unit imports resolve siblings relative to `__package__` inside a
+package and retain top-level imports for standalone scripts. Keyword and
+non-identifier unit names use `importlib.import_module` with the same rule.
+Runtime installation and Python metadata remain separate milestone tasks.

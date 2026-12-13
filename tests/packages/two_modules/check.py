@@ -24,16 +24,26 @@ assert imports.count('B') == 1, source
 assert 'B.f' in source and 'B.x' in source, source
 output = subprocess.check_output([sys.executable, 'A.py'])
 assert output == Path('expected.stdout').read_bytes(), output
-# Cross-unit imports currently require the output directory on the search path.
-run(sys.executable, '../../../scripts/init-python-package.py', 'pkg')
+# Run from a clean parent with only the parent and runtime on PYTHONPATH.
+Path('package_parent').mkdir()
+run(sys.executable, '../../../scripts/init-python-package.py', 'package_parent/pkg')
 for unit in ('b', 'a'):
-    shutil.copyfile(unit + '.ml', 'pkg/' + unit + '.ml')
-    run(compiler, '--target', 'python', '-I', 'pkg', 'pkg/' + unit + '.ml')
-assert Path('pkg/__init__.py').is_file()
-assert Path('pkg/A.py').is_file() and Path('pkg/B.py').is_file()
+    shutil.copyfile(unit + '.ml', 'package_parent/pkg/' + unit + '.ml')
+    run(compiler, '--target', 'python', '-I', 'package_parent/pkg',
+        'package_parent/pkg/' + unit + '.ml')
+package_parent = Path('package_parent').resolve()
+assert (package_parent / 'pkg/__init__.py').is_file()
+assert (package_parent / 'pkg/A.py').is_file() and (package_parent / 'pkg/B.py').is_file()
 package_env = dict(os.environ, PYTHONPATH=os.pathsep.join(
-    [str(Path('pkg').resolve()), os.environ['PYTHONPATH']]))
-assert subprocess.check_output([sys.executable, '-c', 'import pkg.A'], env=package_env) == output
+    [str(package_parent), os.environ['PYTHONPATH']]))
+probe = ('import sys; import pkg.A, pkg.B; '
+         'assert pkg.A.B is pkg.B; assert "B" not in sys.modules')
+assert subprocess.check_output([sys.executable, '-c', probe],
+                               cwd=package_parent, env=package_env) == output
+assert subprocess.check_output([sys.executable, '-m', 'pkg.A'],
+                               cwd=package_parent, env=package_env) == output
+# Flat script and module execution continue to resolve top-level siblings.
+assert subprocess.check_output([sys.executable, '-m', 'A']) == output
 
 # The compiler's .cmi format differs from native OCaml: isolate native artifacts.
 Path('native').mkdir(exist_ok=True)
@@ -63,11 +73,21 @@ run(compiler, '--target', 'python', '-I', '.', '-o', 'Edge.py', 'edge.ml')
 source = Path('Edge.py').read_text()
 imports = [alias.name for node in ast.walk(ast.parse(source))
            if isinstance(node, ast.Import) for alias in node.names]
-# Keyword paths become __import__ calls in the scope pass.
-assert imports == ['builtins', 'B', 'C', 'D', 'Exception'], source
+# Keyword paths use importlib rather than syntactically invalid imports.
+assert imports == ['B', 'C', 'D', 'Exception'], source
 assert 'import B as _mel_unit_B' in source, source
 assert 'import Exception as _mel_unit_Exception' in source, source
 assert run(sys.executable, 'Edge.py') == 'B initialized\n58\ncaught\n'
+# Reserved/builtin unit aliases and keyword modules also resolve within packages.
+for name in ('Edge', 'B', 'C', 'D', 'None', 'True', 'False', 'Exception'):
+    shutil.copyfile(name + '.py', package_parent / ('pkg/' + name + '.py'))
+probe = ('import importlib, sys; import pkg.Edge, pkg.B; '
+         'assert pkg.Edge._mel_unit_B is pkg.B; '
+         'assert pkg.Edge._mel_unit_Exception is importlib.import_module("pkg.Exception"); '
+         'assert "B" not in sys.modules')
+assert subprocess.check_output([sys.executable, '-c', probe],
+    cwd=package_parent, env=package_env) == b'B initialized\n58\ncaught\n'
+
 print('unit keyword, builtin, constructor collisions and sorted imports passed')
 
 
@@ -115,12 +135,20 @@ source = regression('apostrophe', {
 assert source.count('from importlib import import_module as _mel_import_module') == 1
 assert source.count('_mel_import_module("B\'")') == 1
 assert 'import B_prime' in source
+for name in ("B'", "B''", 'B_prime', 'A'):
+    shutil.copyfile('apostrophe/' + name + '.py', package_parent / ('pkg/' + name + '.py'))
+probe = ('import importlib; import pkg.A; '
+         'assert pkg.A._mel_unit_encoded_4227 is importlib.import_module(' + repr("pkg.B'") + ')')
+assert subprocess.check_output([sys.executable, '-c', probe],
+    cwd=package_parent, env=package_env) == b'24'
+
 
 source = regression('alias_initialization', {
     'b': 'let () = print_endline "B"\n',
     'a': 'module M = B\nlet () = print_endline "A"\n',
 }, b'B\nA\n')
-assert source.count('import B\n') == 1, source
+assert sum(alias.name == 'B' for node in ast.walk(ast.parse(source))
+           if isinstance(node, ast.Import) for alias in node.names) == 1, source
 
 regression('nested_alias', {
     'b': 'let x = 42\n',
