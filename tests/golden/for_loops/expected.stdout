@@ -1,0 +1,27 @@
+source range
+up 1
+up 2
+up 3
+down 3
+down 2
+down 1
+single up
+single down
+up start
+up stop
+up body
+up body
+down start
+down stop
+down body
+down body
+empty up start
+empty up stop
+empty down start
+empty down stop
+nested
+nested
+nested
+nested
+unit body
+unit result

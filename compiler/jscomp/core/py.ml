@@ -85,6 +85,7 @@ type stmt =
   | Function of { name : string; params : string list; body : stmt list }
   | If of expr * stmt list * stmt list
   | While of { test : expr; body : stmt list }
+  | For of { target : string; iter : expr; body : stmt list }
   | Pass
   | Break
   | Continue

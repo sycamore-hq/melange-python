@@ -64,6 +64,22 @@ let expression name e expected = fixture name [ Expr e ] (expected ^ "\n")
 let () =
   if not (List.mem "python3" python_versions) then
     failwith "python3 is required";
+  fixture "for nonempty"
+    [For {target = "i"; iter = Call (n "range", [Int 2]);
+          body = [Expr (Call (n "print", [n "i"]))]}]
+    "for i in range(2):\n    print(i)\n";
+  fixture "for empty"
+    [For {target = "i"; iter = List []; body = []}]
+    "for i in []:\n    pass\n";
+  execution "for scope and builtin shadowing"
+    (Py_pass_scope.apply
+       [Assign ("range", Int 99); Assign ("sum", Int 0);
+        For {target = "class"; iter = Runtime ("range", [Int 3]);
+             body = [AugAssign (TargetName "sum", Add, n "class")]};
+        If (Compare (NotEq, n "sum", Int 3),
+            [Raise {exc = Some (n "AssertionError"); cause = None}], []);
+        If (Compare (NotEq, n "range", Int 99),
+            [Raise {exc = Some (n "AssertionError"); cause = None}], [])]);
   fixture "empty module" [] "pass\n";
   fixture "blocks"
     [
@@ -586,6 +602,16 @@ let () =
   (match Py_pass_tco.apply [ nested ] with
   | [ Try { body = [ Function { body = [ While _ ]; _ } ]; _ } ] -> ()
   | _ -> failwith "TCO missed nested function inside try");
+  let nested_for = For {target = "i"; iter = List [];
+    body = [Function {name = "f"; params = ["x"]; body = [tail]}]} in
+  (match Py_pass_tco.apply [nested_for] with
+   | [For {body = [Function {body = [While _]; _}]; _}] -> ()
+   | _ -> failwith "TCO missed function inside for");
+  let captured_for = Function {name = "f"; params = ["x"];
+    body = [For {target = "i"; iter = List [];
+      body = [Assign ("capture", Lambda {params = []; body = n "x"})]}; tail]} in
+  if Py_pass_tco.apply [captured_for] <> [captured_for] then
+    failwith "TCO missed closure inside for";
   let branch_function =
     Function
       {
@@ -606,6 +632,39 @@ let () =
         [ Raise { exc = Some (Call (n "AssertionError", [])); cause = None } ],
         [] )
   in
+  let rebound_program =
+    [ Function {name = "g"; params = ["x"]; body = [Return (Int 42)]};
+      Function {name = "f"; params = ["x"];
+        body = [For {target = "f"; iter = List [n "g"]; body = []};
+                Return (Call (n "f", [n "x"]))]};
+      assert_equal (Call (n "f", [Int 0])) (Int 42) ]
+  in
+  execution "for rebinds self before TCO" rebound_program;
+  execution "for rebinds self after TCO" (Py_pass_tco.apply rebound_program);
+  (* Exercise every binding form, including nested blocks and imports. These
+     examples need not be executable; each must preserve its original call. *)
+  List.iter (fun binding ->
+    let fn = Function {name = "f"; params = ["x"]; body = [binding; tail]} in
+    if Py_pass_tco.apply [fn] <> [fn] then
+      failwith "TCO rewrote a call through a rebound function name")
+    [ Assign ("f", Int 0);
+      Set (TargetTuple [TargetName "other"; TargetName "f"], Tuple [Int 0; Int 1]);
+      AugAssign (TargetName "f", Add, Int 1);
+      Function {name = "f"; params = []; body = [Return (Int 42)]};
+      For {target = "f"; iter = List []; body = []};
+      While {test = Bool false; body = [Assign ("f", Int 0)]};
+      If (Bool false, [], [Assign ("f", Int 0)]);
+      Try {body = []; handlers = [{type_ = Some (n "Exception");
+        name = Some "f"; body = []}]; orelse = None; finalbody = None};
+      Try {body = []; handlers = []; orelse = None;
+        finalbody = Some [Assign ("f", Int 0)]};
+      Import [("f.child", None)]; Import [("module", Some "f")];
+      ImportFrom {module_ = "module"; names = [("f", None)]};
+      ImportFrom {module_ = "module"; names = [("other", Some "f")]} ];
+  let parameter_self = Function {name = "f"; params = ["f"]; body =
+    [Return (Call (n "f", [Int 0]))]} in
+  if Py_pass_tco.apply [parameter_self] <> [parameter_self] then
+    failwith "TCO rewrote a call through a parameter named self";
   let captured closure =
     [
       Function
