@@ -1,0 +1,44 @@
+prints:42 1.
+-42
+1.
+-0.
+nan
+inf
+-inf
+1.5
+1e+20
+true
+false
+255
+boom
+bad
+34
+5
+37
+a
+z
+1.
+nan
+1.
+nan
+true
+true
+true
+true
+true
+true
+123
+1.5
+true
+9
+12
+89
+higher:!72.
+done
+higher failure
+higher invalid
+false
+2
+1.
+2
+empty

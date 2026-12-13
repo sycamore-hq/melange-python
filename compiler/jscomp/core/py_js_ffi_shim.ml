@@ -32,3 +32,8 @@ let is_float_nan = function
   | Ffi.Js_var { name = "NaN"; external_module_name = None;
                  scopes = ["Number"] } -> true
   | _ -> false
+
+(* Pinned Stdlib.string_of_int is a String FFI call after inlining. *)
+let is_string_of_int = function
+  | Ffi.Js_call { name = "String"; scopes = []; external_module_name = None; _ } -> true
+  | _ -> false

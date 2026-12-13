@@ -661,6 +661,20 @@ and lower_prim ctx ~loc primitive args =
         (match args with [Lam.Lglobal_module m] ->
           Ident.name m.id = "Stdlib" | _ -> false) ->
       ([], Py.Runtime ("caml_exceptions.builtin_id", [Py.Str name]))
+  | Lam_primitive.Pfield (_, Fld_module {name})
+      when (match args with [Lam.Lglobal_module m] ->
+        Ident.name m.id = "Stdlib" | _ -> false) ->
+      let member = match name with
+        | "@" -> "append"
+        | "print_endline" | "print_string" | "print_int" | "print_float"
+        | "print_newline" | "print_char" | "string_of_int" | "string_of_float"
+        | "string_of_bool" | "int_of_string" | "failwith" | "invalid_arg"
+        | "fst" | "snd" | "abs" | "min" | "max" | "max_int" | "min_int" | "ignore" -> name
+        | "Exit" -> "_exit_id"
+        | _ -> unsupported_at loc ("Stdlib." ^ name ^ " (not in the M2 shim)") in
+      ([Py.ImportFrom {module_ = "melange_runtime.shim";
+          names = [("Stdlib", Some "_mel_stdlib")]}],
+       Py.Attr (Py.Name "_mel_stdlib", member))
   | Lam_primitive.Pfield (i, info) ->
       (match args with
       | [arg] ->
@@ -790,6 +804,15 @@ and lower_prim ctx ~loc primitive args =
   | Lam_primitive.Pjs_call { ffi; _ } when Py_js_ffi_shim.is_console_log ffi ->
       let stmts, exprs = lower_args ctx args in
       (stmts, Py.Runtime ("print_endline", exprs))
+  | Lam_primitive.Pjs_call { ffi; _ } when Py_js_ffi_shim.is_string_of_int ffi ->
+      let pre, values = lower_args ctx args in
+      (pre, Py.Runtime ("caml_format.format_int", Py.Str "%d" :: values))
+  | Lam_primitive.Pccall { prim_name = ("caml_min" | "caml_max" | "caml_int_min" | "caml_int_max" | "caml_float_min" | "caml_float_max" | "caml_string_min" | "caml_string_max") as prim_name } ->
+      let pre, values = lower_args ctx args in
+      (Py.ImportFrom {module_ = "melange_runtime.shim";
+          names = [("Stdlib", Some "_mel_stdlib")]} :: pre,
+       Py.Call (Py.Attr (Py.Name "_mel_stdlib",
+          if List.mem prim_name ~set:["caml_min"; "caml_int_min"; "caml_float_min"; "caml_string_min"] then "min" else "max"), values))
   | Lam_primitive.Pccall { prim_name } ->
       let pre, values = lower_args ctx args in
       (pre, Py_dispatch_primitive.translate ~loc prim_name values)
