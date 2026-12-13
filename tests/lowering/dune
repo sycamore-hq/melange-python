@@ -5,3 +5,10 @@
  (action
   (setenv PYTHONPATH %{workspace_root}/runtime/python
    (run %{exe:../../compiler/python-tests/lowering_test.exe}))))
+
+(rule
+ (alias runtest)
+ (deps (source_tree ../../runtime/python))
+ (action
+  (setenv PYTHONPATH %{workspace_root}/runtime/python
+   (run %{exe:../../compiler/python-tests/static_exits_test.exe}))))

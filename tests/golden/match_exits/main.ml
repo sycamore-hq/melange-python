@@ -49,3 +49,25 @@ let () =
          | (A (a,b) | B (b,a)) when opaque (a = x) -> opaque (b = y)
          | _ -> false) -> "nested"
     | _ -> "FAIL")
+
+(* Source early-exit behavior. Pinned Melange retains a dynamic exception here;
+   tests/lowering/static_exits_test.ml forces the static cross-while shape. *)
+let escape_while () =
+  let exception Found of int in
+  let i = ref 0 in
+  let visits = ref 0 in
+  let result =
+    try
+      while !i < 5 do
+        i := !i + 1;
+        if !i = 3 then raise_notrace (Found (!i * 10));
+        visits := !visits + 1
+      done;
+      print_endline "unreachable";
+      -1
+    with Found value -> value
+  in
+  print_endline (if result = 30 then "escaped while" else "FAIL");
+  print_endline (if !i = 3 then "stopped at three" else "FAIL");
+  print_endline (if !visits = 2 then "skipped remaining work" else "FAIL")
+let () = escape_while ()
