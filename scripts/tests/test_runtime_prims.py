@@ -63,7 +63,19 @@ def test_non_emitting_units_and_synthesized_calls():
     assert rows['caml_format_float'][0] == 'implemented'
     for primitive in ('Pmakearray', 'Pbswap16', 'Paddbint'):
         assert re.search(r'\| `' + primitive + r'(?: \(.*?\))?` \| missing \|', text)
-    assert len(rows) == 102
+    for name, status, callers in [
+        ('caml_int_compare', 'implemented', ['Bool', 'Int', 'Uchar']),
+        ('caml_float_compare', 'implemented', ['Float']),
+        ('caml_int32_compare', 'missing', ['Int32']),
+        ('caml_int64_compare', 'missing', ['Int64']),
+    ]:
+        assert rows[name] == (status, callers)
+    assert rows['caml_string_equal'][0] == 'implemented'
+    # Exception-pattern conversion rewrites #extension_slot_eq to a real
+    # caml_string_equal dispatch, beyond String's explicit external calls.
+    assert set(rows['#extension_slot_eq'][1]) <= set(rows['caml_string_equal'][1])
+    assert {'Array', 'Printexc', 'String'} <= set(rows['caml_string_equal'][1])
+    assert len(rows) == 106
 
 
 def test_committed_report_check():
@@ -99,3 +111,29 @@ def test_internal_hook_is_python_only(tmp_path):
                     '-nopervasives', '-o', str(output), str(source)],
                    cwd=tmp_path, env=environment, check=True)
     assert output.exists()
+
+
+def test_distinct_names_with_mixed_arity_outcomes(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / 'scripts'))
+    from runtime_prims import render
+    rows = {
+        ('Pccall', 'caml_eq_float', 'implemented', '0 == 0'): {'Binary'},
+        ('Pccall', 'caml_eq_float', 'missing', '-'): {'Unary'},
+    }
+    report = render(rows, ['Binary', 'Unary'])
+    assert '1 unique Lambda Pccall names: 0 implemented, 1 missing.' in report
+    assert '| `caml_eq_float` | implemented | `0 == 0` | Binary |' in report
+    assert '| `caml_eq_float` | missing |' in report
+    assert '| Unary |' in report
+
+
+def test_runtime_module_ownership(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / 'scripts'))
+    from runtime_prims import planned
+    assert planned('caml_ml_debug_info_status') == ('caml_exceptions', 'NAT-812')
+    for name in ('caml_ml_runtime_warnings_enabled', 'caml_ml_enable_runtime_warnings'):
+        assert planned(name) == ('caml_sys', 'NAT-809')
+    assert planned('caml_ml_output') == ('caml_io', 'NAT-809')
+    text = (ROOT / 'docs/runtime-prims.md').read_text()
+    exceptions = text.split('## caml_exceptions — NAT-812', 1)[1].split('## ', 1)[0]
+    assert '| `caml_ml_debug_info_status` | missing |' in exceptions

@@ -22,11 +22,12 @@ module Printlambda = Import.Printlambda
 module Location = Import.Location
 module Rows = Set.Make (String)
 
-let describe primitive arity loc =
+let describe ~on_converted primitive arity loc =
   let args = List.init arity (fun _ -> Lambda.Lconst (Lambda.const_int 0)) in
   try
     let lam, _ = Lam_convert.convert Import.Ident.Set.empty
       (Lambda.Lprim (primitive, args, loc)) in
+    on_converted lam;
     let _, expression =
       Lam_compile_python.lower_expr (Lam_compile_python.create_context ()) lam in
     "implemented", Py_dump.expr expression
@@ -34,6 +35,27 @@ let describe primitive arity loc =
 
 let write path code =
   let rows = ref Rows.empty in
+  let add kind name status target =
+    rows := Rows.add (String.concat "\t" [kind; name; status; target]) !rows in
+  let rec converted_calls lam =
+    (match lam with
+    | Lam.Lprim { primitive = (Lam_primitive.Pccall { prim_name } as primitive);
+                  args; loc } ->
+        (* Probe each dispatch independently of its operands or enclosing
+           unsupported expression. Conversion may introduce these calls from
+           non-Pccall Lambda primitives or rewrite a raw Pccall's name. *)
+        let operands = List.map (fun _ -> Lam.const (Const_int { i = 0l; comment = None })) args in
+        let status, target =
+          try
+            let _, expression = Lam_compile_python.lower_prim
+              (Lam_compile_python.create_context ()) ~loc primitive operands in
+            "implemented", Py_dump.expr expression
+          with Location.Error _ -> "missing", "-" in
+        add "Pccall" prim_name status target
+    | _ -> ());
+    ignore (Lam.inner_map lam (fun child -> converted_calls child; child))
+  in
+  let probe = describe ~on_converted:converted_calls in
   let rec visit lambda =
     (match lambda with
     | Lambda.Lprim (primitive, args, loc) ->
@@ -56,11 +78,20 @@ let write path code =
            separately without confusing them with Pccall names. *)
         let status, target =
           match primitive with
-          | Lambda.Pccall _ -> describe primitive (List.length args) loc
+          | Lambda.Pccall _ -> probe primitive (List.length args) loc
           | Lambda.Pgetglobal _ | Lambda.Psetglobal _ -> "compiler-managed", "-"
-          | Lambda.Pmakeblock _ -> "shape-dependent", "-"
-          | _ -> describe primitive (List.length args) loc in
-        rows := Rows.add (String.concat "\t" [kind; name; status; target]) !rows
+          | Lambda.Pmakeblock _ ->
+              (* Extension slots require their literal name, not an integer
+                 placeholder. Inspect conversion without lowering the block. *)
+              let operands = List.map (function
+                | Lambda.Lconst _ as literal -> literal
+                | _ -> Lambda.Lconst (Lambda.const_int 0)) args in
+              let lam, _ = Lam_convert.convert Import.Ident.Set.empty
+                (Lambda.Lprim (primitive, operands, loc)) in
+              converted_calls lam;
+              "shape-dependent", "-"
+          | _ -> probe primitive (List.length args) loc in
+        add kind name status target
     | _ -> ());
     Lambda.iter_head_constructor visit lambda
   in

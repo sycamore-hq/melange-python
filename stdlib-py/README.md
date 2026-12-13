@@ -92,3 +92,7 @@ translated to Lambda before Python emission is attempted. The internal
 stops before simplification/codegen, only for the Python target. Status and
 targets come from probing the real Lambda converter and Python lowerer, including
 special dispatch and inline cases; no duplicate support list is maintained.
+The census retains both raw Lambda names and runtime Pccall dispatch names
+introduced by Lam_convert (including specialized comparisons and exception
+slot equality). Summary counts deduplicate names across arities; mixed support
+outcomes count as missing while keeping each outcome and its callers visible.
