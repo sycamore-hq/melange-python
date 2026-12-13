@@ -1,0 +1,15 @@
+; SPDX-License-Identifier: MIT
+(rule
+ (alias runtest)
+ (deps
+  external_arg.ml functor_unit.ml lib.ml main.ml expected.stdout check.py
+  (alias ../../../compiler/project-libs)
+  (glob_files ../../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
+  (glob_files ../../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
+  (glob_files ../../../compiler/jscomp/runtime/.js.objs/melange/*.cmi)
+  (glob_files ../../../compiler/jscomp/runtime/.js.objs/melange/*.cmj)
+  (source_tree ../../../runtime/python/melange_runtime))
+ (action
+  (setenv MELANGELIB "../../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../../compiler/jscomp/runtime/.js.objs/melange"
+   (setenv PYTHONPATH ../../../runtime/python
+    (run python3 check.py %{bin:melpy})))) )
