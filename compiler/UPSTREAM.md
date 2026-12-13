@@ -324,3 +324,7 @@ bytes. `js_cmj_format.ml` stages both files before atomically renaming each,
 and rejects metadata whose Python output is missing or has changed. The Python
 lowerer renders before the upstream compile entry publishes canonical output;
 renamed output does not publish metadata for its source unit.
+Python lookup stops at the first Python artifact across the output directory
+and visible load paths, so sibling outputs without metadata shadow later arity
+files. Staged publication applies ordinary creation permissions under the
+current umask to both output files before renaming them.

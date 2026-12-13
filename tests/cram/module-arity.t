@@ -3,7 +3,7 @@ SPDX-License-Identifier: MIT
 Python metadata preserves arity without importing JavaScript optimization IR.
 
   $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
-  $ export PYTHONPATH=../../runtime/python:.
+  $ unset PYTHONPATH
   $ cat > b.ml <<'ML'
   > let add x y = x + y
   > let make_adder x = if x = 0 then (fun y -> y) else (fun y -> x + y)
@@ -89,12 +89,14 @@ Partial applications and staged [1; 1] arities retain the Curry adapter.
 Lookup searches Python metadata below -I directories, and never uses JS fallback.
 
   $ mkdir first second out
-  $ cp b.cmi B.py second/
+  $ cp b.cmi second/
+  $ mv B.py second/
   $ mv .melange-python-cmj second/
   $ melpy -I . --target python -I first -I second -o out/A.py a.ml
   $ grep 'B.add(1, 2)' out/A.py
       result = B.add(1, 2)
   $ rm -r second/.melange-python-cmj
+  $ cp second/B.py B.py
   $ melpy -I . --target python a.ml
   $ grep 'curry._2(B.add, 1, 2)' A.py
       result = curry._2(B.add, 1, 2)
@@ -214,3 +216,28 @@ An unwritable metadata directory fails before replacing the surviving pair.
   $ python3 -B -c 'import Consumer; print(Consumer.value)'
   4
   $ python3 -c 'from pathlib import Path; assert not list(Path(".").rglob("*.tmp"))'
+
+The first Python artifact shadows metadata from later -I directories.
+
+  $ mkdir lib
+  $ cat > lib/b.ml <<'ML'
+  > let f x y = x + y
+  > ML
+  $ melpy -I . --target python lib/b.ml
+  $ melpy -I . --target python -o out/B.py other.ml
+  $ rm out/.melange-python-cmj/b.cmj
+  $ cat > a.ml <<'ML'
+  > let v = B.f 1 2
+  > ML
+  $ melpy --target python -I lib -o out/A.py a.ml
+  $ grep 'curry._2(B.f, 1, 2)' out/A.py
+      v = curry._2(B.f, 1, 2)
+  $ python3 -B -c 'import sys; sys.path.insert(0, "out"); import A; print(A.v)'
+  4
+
+Canonical publication honors ordinary creation permissions under the umask.
+
+  $ (umask 0022 && melpy -I . --target python lib/b.ml)
+  $ python3 -c 'import stat; from pathlib import Path; assert all(stat.S_IMODE(Path(p).stat().st_mode) == 0o644 for p in ("lib/B.py", "lib/.melange-python-cmj/b.cmj"))'
+  $ (umask 0077 && melpy -I . --target python lib/b.ml)
+  $ python3 -c 'import stat; from pathlib import Path; assert all(stat.S_IMODE(Path(p).stat().st_mode) == 0o600 for p in ("lib/B.py", "lib/.melange-python-cmj/b.cmj"))'

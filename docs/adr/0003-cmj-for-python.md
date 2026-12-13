@@ -27,7 +27,9 @@ publication. For canonical output, create unique temporary files in the
 metadata and Python output directories. Write metadata first, then the rendered
 Python bytes. Only after both writes succeed, atomically rename the Python
 temporary file over `<Unit>.py`, then the metadata temporary file over its
-`.cmj`. Clean temporary files on both success and failure. An unwritable
+`.cmj`. Before renaming, set both staged files to ordinary creation permissions
+(`0666` masked by the process umask); for example, umask `0022` yields `0644`.
+Clean temporary files on both success and failure. An unwritable
 metadata directory therefore fails before replacing the surviving Python file;
 a read-only `.cmj` can be replaced by rename in a writable directory. The two
 renames are not one transaction: digest validation makes a surviving mismatched
@@ -51,19 +53,21 @@ skips collecting closed lambdas for export. Cross-module body inlining and
 call-summary substitution are therefore disabled even with
 `--mel-cross-module-opt`. Local optimizations remain available.
 
-Lookup first checks the current Python output directory's metadata subdirectory.
-It then uses the frontend's visible load path order (current/source directory
-where included by the driver, followed by visible `-I`/library paths), appending
-`.melange-python-cmj/<uncapitalized-unit-name>.cmj` to each directory. Use `-I .`
-when compiling a consumer from the working directory and `-I path` for other
-compiled dependencies. The first matching Python file wins; invalid version
-headers produce an error. There is no fallback to an ordinary JS `.cmj`.
-For a candidate `<dir>/.melange-python-cmj/<unit>.cmj`, verify that
-`<dir>/<Unit>.py` exists and its `Digest.file` equals `py_digest`. Missing,
-unreadable or changed Python output invalidates all metadata from that file,
-including purity. This yields unknown arity and conservative effects; calls
-use Curry as needed, without searching for a later candidate. The same fallback
-handles missing Python metadata. Stdlib shim primitives can carry known lowering arities.
+Lookup searches the current Python output directory first, then the frontend's
+visible load paths in order (current/source directory where included by the
+driver, followed by visible `-I`/library paths). **The first artifact wins**:
+stop at the first directory containing `<Unit>.py`. In that directory alone,
+read `.melange-python-cmj/<uncapitalized-unit-name>.cmj` and verify the Python
+file's `Digest.file` against `py_digest`. If metadata is missing, unreadable,
+incompatible, or the Python digest does not match, return unknown arity and
+conservative purity; calls use Curry as needed. Never continue into later
+shadowed directories for metadata. If no Python artifact exists, use the same
+fallback. There is no fallback to an ordinary JS `.cmj`.
+
+Use `-I .` when compiling a consumer from the working directory and `-I path`
+for other compiled dependencies. A sibling `out/B.py` without metadata therefore
+shadows `lib/B.py` and its metadata when compiling `-I lib -o out/A.py`.
+Stdlib shim primitives can carry known lowering arities.
 
 Only the first arity stage determines a direct Python call. A full two-argument
 call to an arity `[2]` function emits `B.add(1, 2)`. Partial calls use Curry.
@@ -87,3 +91,8 @@ Digest regressions cover another unit overwriting `B.py`, manual edits, and
 missing Python output. Permission regressions check atomic replacement of a
 read-only metadata file and preservation of the previous pair when the metadata
 directory is unwritable. Fresh consumers still execute safely in each case.
+
+Shadowing regressions check that a sibling Python artifact without metadata
+blocks metadata from later `-I` directories. Permission assertions verify both
+published files have mode `0644` with umask `0022` and `0600` with umask `0077`.
+Cram executes with `PYTHONPATH` unset, using the installed runtime.

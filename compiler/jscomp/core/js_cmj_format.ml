@@ -219,22 +219,32 @@ let to_python_file ~contents prefix (cmj : t) =
           ".python-" ".tmp" in
       staged := py_tmp :: !staged;
       Io.write_file py_tmp contents;
+      let mask = Unix.umask 0o022 in
+      ignore (Unix.umask mask);
+      let permissions = 0o666 land lnot mask in
+      Unix.chmod cmj_tmp permissions;
+      Unix.chmod py_tmp permissions;
       Sys.rename py_tmp py_file;
       Sys.rename cmj_tmp file)
 
 let load_python_unit unit_name =
-  let relative = Filename.concat python_directory
+  (* Metadata must describe the first Python artifact in lookup order.
+     A sibling without metadata shadows every later directory just as it does
+     at import time; never borrow arities from a shadowed Python program. *)
+  let py_name = String.capitalize_ascii unit_name ^ ".py" in
+  let directories = !python_output_dir :: (Load_path.get_paths ()).visible in
+  let dir = List.find directories ~f:(fun dir ->
+    Sys.file_exists (Filename.concat dir py_name)) in
+  let py_file = Filename.concat dir py_name in
+  let file = Filename.concat (Filename.concat dir python_directory)
       (String.uncapitalize_ascii unit_name ^ ".cmj") in
-  let output = Filename.concat !python_output_dir relative in
-  let file = if Sys.file_exists output then output
-    else Initialization.find_in_path_exn relative in
-  let contents = Io.read_file file in
-  let size = String.length python_magic in
-  if not (String.starts_with ~prefix:python_magic contents) then
-    failwith ("Invalid Python cmj metadata: " ^ file);
-  let metadata : python_metadata = Marshal.from_string contents size in
-  let py_file = Filename.concat (Filename.dirname (Filename.dirname file))
-      (String.capitalize_ascii unit_name ^ ".py") in
+  let metadata : python_metadata =
+    try
+      let contents = Io.read_file file in
+      let size = String.length python_magic in
+      if not (String.starts_with ~prefix:python_magic contents) then raise Not_found;
+      Marshal.from_string contents size
+    with Sys_error _ | Unix.Unix_error _ | Failure _ | Invalid_argument _ -> raise Not_found in
   let matches =
     try Digest.file py_file = metadata.py_digest with Sys_error _ -> false in
   if not matches then raise Not_found;
