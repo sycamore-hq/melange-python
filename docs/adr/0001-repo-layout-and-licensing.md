@@ -42,6 +42,6 @@ Issue writeups that use a different path apply to this tree as follows:
 
 A binary that links the compiler with the MIT runtime is a combined work. The compiler portion stays under the LGPL. The runtime and tooling stay MIT when distributed on their own.
 
-`make test`, `make test-upstream`, and `make check-no-js` are the local checks. `test-upstream` compiles `print_endline` with the JavaScript target. Melange's blackbox and runtime suites are vendored but excluded from project tests until NAT-845. Melange 7.0.1-53 requires OCaml 5.3, so `scripts/setup-dev.sh` and CI use that compiler rather than OCaml 5.6.
+`make test`, `make test-upstream`, and `make check-no-js` are the local checks. `test-upstream` runs the pinned upstream JavaScript blackbox suite (132 compatible cases and 8 documented exclusions; see [`compiler/UPSTREAM.md`](../../compiler/UPSTREAM.md#upstream-javascript-blackbox-runner-nat-845)). `make test-upstream-smoke` runs the fast `console.log` check. The vendored suites remain separate from `make test`. Melange 7.0.1-53 requires OCaml 5.3, so `scripts/setup-dev.sh` and CI use that compiler rather than OCaml 5.6.
 
 `compiler/COPYING` and `compiler/COPYING.LESSER` remain because vendored headers refer to LGPL version 3 or later, which the "or later" option of LGPL-2.1 permits.
