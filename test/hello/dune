@@ -1,24 +1,22 @@
-(rule
- (alias default)
- (targets (dir dist))
- (deps
-  (alias ../../compiler/project-libs)
-  hello.ml
-  ../../scripts/install-python-runtime.py
-  (source_tree ../../runtime/python/melange_runtime))
- (action
-  (bash
-    "set -eu
-     python3 %{dep:../../scripts/install-python-runtime.py} ../../runtime/python/melange_runtime dist
-     export MELANGELIB=\"%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange\"
-     tmp=$(mktemp -d)
-     trap 'rm -rf \"$tmp\"' EXIT
-     cp %{dep:hello.ml} \"$tmp/hello.ml\"
-     %{bin:melpy} --target python -o \"$tmp/hello.py\" \"$tmp/hello.ml\"
-     cp \"$tmp/hello.py\" dist/hello.py")))
+; SPDX-License-Identifier: MIT
+(include dune.inc)
+
+; Preserve the documented lowercase executable script alongside Hello.py.
+(subdir dist
+ (rule
+  (target hello.py)
+  (action (copy %{dep:Hello.py} hello.py))))
+
+(alias
+ (name py)
+ (deps dist/hello.py))
+
+(alias
+ (name default)
+ (deps (alias py) dist/hello.py))
 
 (rule
  (alias runtest)
- (deps dist)
+ (deps (alias py) dist/hello.py dist/melange_runtime)
  (action
   (bash "set -eu; out=$(python3 dist/hello.py); test \"$out\" = hello")))

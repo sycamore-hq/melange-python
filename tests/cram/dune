@@ -9,7 +9,8 @@
   (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
   (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmi)
   (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmj)
-  ../../test/hello/dist
+  ../../test/hello/dist/hello.py
+  ../../test/hello/dist/melange_runtime
   ../../scripts/install-python-runtime.py
   melange_runtime))
 
