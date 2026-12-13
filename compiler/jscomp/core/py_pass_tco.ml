@@ -108,8 +108,50 @@ let rec closure_stmt nested = function
   | Py.Global _ ->
       false
 
+(* A syntactic call to self need not call this function if its name is
+   rebound. Check every binding form, conservatively including nested scopes
+   (which can also write global/nonlocal bindings), before rewriting calls. *)
+let rec binds_target name = function
+  | Py.TargetName target -> target = name
+  | Py.TargetTuple targets -> List.exists (binds_target name) targets
+  | Py.TargetAttr _ | Py.TargetSubscript _ -> false
+
+let binds_alias name (path, alias) =
+  match alias with
+  | Some bound -> bound = name
+  | None -> List.hd (String.split_on_char '.' path) = name
+
+let rec binds_stmt name = function
+  | Py.Assign (target, _) -> target = name
+  | Py.Set (target, _) | Py.AugAssign (target, _, _) -> binds_target name target
+  | Py.Function { name = target; params; body } ->
+      target = name || List.mem name params || List.exists (binds_stmt name) body
+  | Py.For { target; body; _ } ->
+      target = name || List.exists (binds_stmt name) body
+  | Py.While { body; _ } -> List.exists (binds_stmt name) body
+  | Py.If (_, body, orelse) ->
+      List.exists (binds_stmt name) body || List.exists (binds_stmt name) orelse
+  | Py.Try { body; handlers; orelse; finalbody } ->
+      List.exists (binds_stmt name) body
+      || List.exists
+           (fun (h : Py.handler) ->
+             h.name = Some name || List.exists (binds_stmt name) h.body)
+           handlers
+      || List.exists
+           (Option.fold ~none:false ~some:(List.exists (binds_stmt name)))
+           [ orelse; finalbody ]
+  | Py.Import aliases -> List.exists (binds_alias name) aliases
+  | Py.ImportFrom { names; _ } ->
+      List.exists
+        (fun (external_name, alias) ->
+          external_name = "*" || Option.value ~default:external_name alias = name)
+        names
+  | Py.Global names | Py.Nonlocal names -> List.mem name names
+  | Py.Expr _ | Py.Return _ | Py.Pass | Py.Break | Py.Continue | Py.Raise _ -> false
+
 let maybe_loop name params body =
-  if List.exists (closure_stmt false) body then body
+  if List.mem name params || List.exists (binds_stmt name) body
+     || List.exists (closure_stmt false) body then body
   else
     match rewrite_tail ~self:name ~params body with
     | body, true -> [ Py.While { test = Py.Bool true; body } ]

@@ -632,6 +632,39 @@ let () =
         [ Raise { exc = Some (Call (n "AssertionError", [])); cause = None } ],
         [] )
   in
+  let rebound_program =
+    [ Function {name = "g"; params = ["x"]; body = [Return (Int 42)]};
+      Function {name = "f"; params = ["x"];
+        body = [For {target = "f"; iter = List [n "g"]; body = []};
+                Return (Call (n "f", [n "x"]))]};
+      assert_equal (Call (n "f", [Int 0])) (Int 42) ]
+  in
+  execution "for rebinds self before TCO" rebound_program;
+  execution "for rebinds self after TCO" (Py_pass_tco.apply rebound_program);
+  (* Exercise every binding form, including nested blocks and imports. These
+     examples need not be executable; each must preserve its original call. *)
+  List.iter (fun binding ->
+    let fn = Function {name = "f"; params = ["x"]; body = [binding; tail]} in
+    if Py_pass_tco.apply [fn] <> [fn] then
+      failwith "TCO rewrote a call through a rebound function name")
+    [ Assign ("f", Int 0);
+      Set (TargetTuple [TargetName "other"; TargetName "f"], Tuple [Int 0; Int 1]);
+      AugAssign (TargetName "f", Add, Int 1);
+      Function {name = "f"; params = []; body = [Return (Int 42)]};
+      For {target = "f"; iter = List []; body = []};
+      While {test = Bool false; body = [Assign ("f", Int 0)]};
+      If (Bool false, [], [Assign ("f", Int 0)]);
+      Try {body = []; handlers = [{type_ = Some (n "Exception");
+        name = Some "f"; body = []}]; orelse = None; finalbody = None};
+      Try {body = []; handlers = []; orelse = None;
+        finalbody = Some [Assign ("f", Int 0)]};
+      Import [("f.child", None)]; Import [("module", Some "f")];
+      ImportFrom {module_ = "module"; names = [("f", None)]};
+      ImportFrom {module_ = "module"; names = [("other", Some "f")]} ];
+  let parameter_self = Function {name = "f"; params = ["f"]; body =
+    [Return (Call (n "f", [Int 0]))]} in
+  if Py_pass_tco.apply [parameter_self] <> [parameter_self] then
+    failwith "TCO rewrote a call through a parameter named self";
   let captured closure =
     [
       Function
