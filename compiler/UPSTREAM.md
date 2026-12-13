@@ -318,3 +318,9 @@ version header and store export names/arities and purity, without JavaScript IR.
 `lam_compile_main.cppo.ml` and its interface write the Python metadata;
 `js_implementation.cppo.ml` supplies the unit name independently of `-o`.
 JavaScript serialization, search paths, and inlining remain unchanged.
+
+Python metadata format v2 binds arities/purity to a digest of the emitted Python
+bytes. `js_cmj_format.ml` stages both files before atomically renaming each,
+and rejects metadata whose Python output is missing or has changed. The Python
+lowerer renders before the upstream compile entry publishes canonical output;
+renamed output does not publish metadata for its source unit.

@@ -18,19 +18,28 @@ Python file only when that file has the canonical importable basename
 `<Unit>.py`, where `Unit` is the capitalized OCaml source unit name. Both default
 output and explicit `-o out/B.py b.ml` publish `out/.melange-python-cmj/b.cmj`.
 Renamed outputs such as `-o custom.py`, `-o out/custom.py`, or `-o -` do not
-create or overwrite metadata: they do not replace the `B.py` artifact that
-consumers import. Existing metadata remains bound to the canonical artifact.
+create or overwrite metadata for the source unit. A renamed output can replace
+another unit's canonical file (for example, `other.ml -o B.py`); the digest
+check below then rejects that unit's old metadata.
 
-Publish metadata after Python lowering, scope and tail-call passes, printing,
-and output emission have succeeded. A failed lowering or output emission leaves
-existing metadata unchanged, so a fresh consumer can still use the surviving
-canonical Python program. The compiler creates the metadata subdirectory;
-the output parent directory must exist. The compiler honors
-`Clflags.dont_write_files`.
+Complete Python lowering, scope and tail-call passes, and rendering before
+publication. For canonical output, create unique temporary files in the
+metadata and Python output directories. Write metadata first, then the rendered
+Python bytes. Only after both writes succeed, atomically rename the Python
+temporary file over `<Unit>.py`, then the metadata temporary file over its
+`.cmj`. Clean temporary files on both success and failure. An unwritable
+metadata directory therefore fails before replacing the surviving Python file;
+a read-only `.cmj` can be replaced by rename in a writable directory. The two
+renames are not one transaction: digest validation makes a surviving mismatched
+pair safe if the process stops or metadata rename fails between them.
+The compiler creates the metadata subdirectory; the output parent directory
+must exist. The compiler honors `Clflags.dont_write_files`.
 
-The file starts with `MelangePythonCMJ1` and a newline, followed by OCaml Marshal
-of `{ exports : (string * Js_cmj_format.arity) array; pure : bool }`. Export
-names are original OCaml names, sorted by name. Arity retains `Single` and
+The file starts with `MelangePythonCMJ2` and a newline, followed by OCaml Marshal
+of `{ exports : (string * Js_cmj_format.arity) array; pure : bool;
+py_digest : Digest.t }`. `py_digest` is `Digest.string` of the exact rendered
+Python bytes (equivalent to `Digest.file` of the emitted file). Export names
+are original OCaml names, sorted by name. Arity retains `Single` and
 `Submodule`, including the complete `Lam_arity` stage list. This is an internal
 format tied to the compiler/toolchain version, not a portable interchange format.
 A format change requires a new magic/version and a rebuild of dependencies.
@@ -49,8 +58,12 @@ where included by the driver, followed by visible `-I`/library paths), appending
 when compiling a consumer from the working directory and `-I path` for other
 compiled dependencies. The first matching Python file wins; invalid version
 headers produce an error. There is no fallback to an ordinary JS `.cmj`.
-Missing Python metadata yields unknown arity and conservative effects; calls
-use Curry as needed. Stdlib shim primitives can carry known lowering arities.
+For a candidate `<dir>/.melange-python-cmj/<unit>.cmj`, verify that
+`<dir>/<Unit>.py` exists and its `Digest.file` equals `py_digest`. Missing,
+unreadable or changed Python output invalidates all metadata from that file,
+including purity. This yields unknown arity and conservative effects; calls
+use Curry as needed, without searching for a later candidate. The same fallback
+handles missing Python metadata. Stdlib shim primitives can carry known lowering arities.
 
 Only the first arity stage determines a direct Python call. A full two-argument
 call to an arity `[2]` function emits `B.add(1, 2)`. Partial calls use Curry.
@@ -69,3 +82,8 @@ and staged applications, sanitized exports, `-I` lookup, missing metadata, and
 byte-for-byte preservation of existing JS metadata with inlining enabled.
 Failed and renamed rebuilds preserve the canonical artifact's metadata; fresh
 consumers still execute against the surviving staged-arity program.
+
+Digest regressions cover another unit overwriting `B.py`, manual edits, and
+missing Python output. Permission regressions check atomic replacement of a
+read-only metadata file and preservation of the previous pair when the metadata
+directory is unwritable. Fresh consumers still execute safely in each case.

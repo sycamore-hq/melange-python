@@ -182,24 +182,45 @@ type cmj_load_info = {
 
 (* Python metadata has its own version and contains no executable IR. *)
 let python_directory = ".melange-python-cmj"
-let python_magic = "MelangePythonCMJ1\n"
+let python_magic = "MelangePythonCMJ2\n"
 let python_output_dir = ref "."
 
-type python_metadata = { exports : (string * arity) array; pure : bool }
+type python_metadata = {
+  exports : (string * arity) array;
+  pure : bool;
+  py_digest : Digest.t;
+}
 
 let python_path prefix =
   Filename.concat (Filename.concat (Filename.dirname prefix) python_directory)
     (String.uncapitalize_ascii (Filename.basename prefix) ^ ".cmj")
 
-let to_python_file prefix (cmj : t) =
+let to_python_file ~contents prefix (cmj : t) =
   let file = python_path prefix in
   let dir = Filename.dirname file in
   (try Unix.mkdir dir 0o755 with Unix.Unix_error (Unix.EEXIST, _, _) -> ());
   let metadata = {
     exports = Array.map cmj.values ~f:(fun v -> v.name, v.arity);
     pure = cmj.pure;
+    py_digest = Digest.string contents;
   } in
-  Io.write_filev file [python_magic; Marshal.to_string metadata []]
+  (* Stage metadata first: an unwritable metadata directory must not replace
+     the previous Python artifact. Each rename is atomic; digest validation
+     makes the interval between the two renames safe for metadata readers. *)
+  let staged = ref [] in
+  Fun.protect
+    ~finally:(fun () -> List.iter !staged ~f:Misc.remove_file)
+    (fun () ->
+      let cmj_tmp = Filename.temp_file ~temp_dir:dir ".cmj-" ".tmp" in
+      staged := cmj_tmp :: !staged;
+      Io.write_filev cmj_tmp [python_magic; Marshal.to_string metadata []];
+      let py_file = prefix ^ ".py" in
+      let py_tmp = Filename.temp_file ~temp_dir:(Filename.dirname py_file)
+          ".python-" ".tmp" in
+      staged := py_tmp :: !staged;
+      Io.write_file py_tmp contents;
+      Sys.rename py_tmp py_file;
+      Sys.rename cmj_tmp file)
 
 let load_python_unit unit_name =
   let relative = Filename.concat python_directory
@@ -212,6 +233,11 @@ let load_python_unit unit_name =
   if not (String.starts_with ~prefix:python_magic contents) then
     failwith ("Invalid Python cmj metadata: " ^ file);
   let metadata : python_metadata = Marshal.from_string contents size in
+  let py_file = Filename.concat (Filename.dirname (Filename.dirname file))
+      (String.capitalize_ascii unit_name ^ ".py") in
+  let matches =
+    try Digest.file py_file = metadata.py_digest with Sys_error _ -> false in
+  if not matches then raise Not_found;
   let values = Array.map metadata.exports ~f:(fun (name, arity) ->
     {name; arity; persistent_closed_lambda = None;
      call_summary = Lam_call_summary.Unknown}) in

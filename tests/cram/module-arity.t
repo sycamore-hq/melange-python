@@ -25,18 +25,19 @@ Python metadata preserves arity without importing JavaScript optimization IR.
   $ cmp b.cmj saved.cmj
   $ test -f .melange-python-cmj/b.cmj
 
-The versioned payload consists only of name/arity pairs and purity.
+The versioned payload contains arities, purity and the emitted Python digest.
 
   $ cat > inspect.ml <<'ML'
   > type lam_arity = Arity_info of int list * bool | Arity_na
   > type arity = Single of lam_arity | Submodule of lam_arity array
-  > type metadata = { exports : (string * arity) array; pure : bool }
+  > type metadata = { exports : (string * arity) array; pure : bool; py_digest : Digest.t }
   > let () =
   >   let ch = open_in_bin ".melange-python-cmj/b.cmj" in
-  >   assert (input_line ch = "MelangePythonCMJ1");
+  >   assert (input_line ch = "MelangePythonCMJ2");
   >   let m : metadata = Marshal.from_channel ch in
   >   assert (pos_in ch = in_channel_length ch);
-  >   assert (Obj.size (Obj.repr m) = 2);
+  >   assert (Obj.size (Obj.repr m) = 3);
+  >   assert (m.py_digest = Digest.file "B.py");
   >   Array.iter (fun pair -> assert (Obj.size (Obj.repr pair) = 2)) m.exports;
   >   assert (Array.to_list m.exports |> List.assoc "add" = Single (Arity_info ([2], false)));
   >   assert (Array.to_list m.exports |> List.assoc "make_adder" = Single (Arity_info ([1; 1], false)));
@@ -88,7 +89,7 @@ Partial applications and staged [1; 1] arities retain the Curry adapter.
 Lookup searches Python metadata below -I directories, and never uses JS fallback.
 
   $ mkdir first second out
-  $ cp b.cmi second/
+  $ cp b.cmi B.py second/
   $ mv .melange-python-cmj second/
   $ melpy -I . --target python -I first -I second -o out/A.py a.ml
   $ grep 'B.add(1, 2)' out/A.py
@@ -158,3 +159,58 @@ A successful canonical rebuild publishes the new arity with the new program.
       value = B.f(1, 2)
   $ python3 -B -c 'import Consumer; print(Consumer.value)'
   4
+
+Overwriting another unit's canonical file invalidates its old metadata.
+
+  $ cat > other.ml <<'ML'
+  > let f x = let y = x + 1 in fun z -> y + z
+  > ML
+  $ cp .melange-python-cmj/b.cmj flat.cmj
+  $ melpy -I . --target python -o B.py other.ml
+  $ cmp .melange-python-cmj/b.cmj flat.cmj
+  $ melpy -I . --target python consumer.ml
+  $ grep 'curry._2(B.f, 1, 2)' Consumer.py
+      value = curry._2(B.f, 1, 2)
+  $ python3 -B -c 'import Consumer; print(Consumer.value)'
+  4
+
+Missing Python output and manual edits also disable metadata use.
+
+  $ mv B.py missing.py
+  $ melpy -I . --target python consumer.ml
+  $ grep 'curry._2(B.f, 1, 2)' Consumer.py
+      value = curry._2(B.f, 1, 2)
+  $ mv missing.py B.py
+  $ melpy -I . --target python b.ml
+  $ printf '%s\n' '# edited' >> B.py
+  $ melpy -I . --target python consumer.ml
+  $ grep 'curry._2(B.f, 1, 2)' Consumer.py
+      value = curry._2(B.f, 1, 2)
+  $ python3 -B -c 'import Consumer; print(Consumer.value)'
+  4
+
+Atomic rename replaces a read-only metadata file in a writable directory.
+
+  $ melpy -I . --target python b.ml
+  $ chmod 444 .melange-python-cmj/b.cmj
+  $ cp other.ml b.ml
+  $ melpy -I . --target python b.ml
+  $ melpy -I . --target python consumer.ml
+  $ python3 -B -c 'import Consumer; print(Consumer.value)'
+  4
+
+An unwritable metadata directory fails before replacing the surviving pair.
+
+  $ cp B.py saved.py
+  $ cp .melange-python-cmj/b.cmj staged.cmj
+  $ cat > b.ml <<'ML'
+  > let f x z = x + 1 + z
+  > ML
+  $ chmod 555 .melange-python-cmj
+  $ melpy -I . --target python b.ml > failed.out 2> failed.err; status=$?; chmod 755 .melange-python-cmj; test "$status" -ne 0
+  $ cmp B.py saved.py
+  $ cmp .melange-python-cmj/b.cmj staged.cmj
+  $ melpy -I . --target python consumer.ml
+  $ python3 -B -c 'import Consumer; print(Consumer.value)'
+  4
+  $ python3 -c 'from pathlib import Path; assert not list(Path(".").rglob("*.tmp"))'
