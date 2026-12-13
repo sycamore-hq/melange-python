@@ -84,3 +84,97 @@ Module paths are deduplicated and sorted before allocating reserved aliases.
       import urllib.parse as _mel_py_2
   $ env -u PYTHONPATH python3 -m py_compile Imports.py
   $ env -u PYTHONPATH python3 -c 'import Imports; assert Imports.run("a/b c")[0] == "b%20c"; assert Imports.source_mel_py_0 == 42; assert Imports.math == 7'
+
+Receiver and setter operands convert optional labels, preserving required
+option representations and unit setter values. Snapshot each expression once.
+
+  $ cat > operands.ml <<'ML'
+  > type obj
+  > external make : unit -> obj = "SimpleNamespace" [@@py.module "types"]
+  > external assign : obj -> ?x:int option -> unit = "value" [@@py.set]
+  > external required : obj -> int option -> unit = "value" [@@py.set]
+  > external assign_unit : obj -> unit -> unit = "value" [@@py.set]
+  > external cls : ?self:string -> 'a = "__class__" [@@py.get]
+  > external repr : ?self:string -> string = "__repr__" [@@py.send]
+  > let absent = make ()
+  > let present_none = make ()
+  > let present_some = make ()
+  > let required_none = make ()
+  > let required_some = make ()
+  > let unit_value = make ()
+  > let () = assign absent ?x:None
+  > let () = assign present_none ~x:None
+  > let () = assign present_some ~x:(Some 5)
+  > let () = required required_none None
+  > let () = required required_some (Some 5)
+  > let () = assign_unit unit_value ()
+  > let absent_cls = cls ?self:None
+  > let present_cls = cls ~self:"hi"
+  > let absent_repr = repr ?self:None
+  > let present_repr = repr ~self:"hi"
+  > let evaluations = ref 0
+  > let receiver () = incr evaluations; Some "hi"
+  > let effect_cls = cls ?self:(receiver ())
+  > let effect_repr = repr ?self:(receiver ())
+  > let absent_receiver () = incr evaluations; None
+  > let effect_absent_cls = cls ?self:(absent_receiver ())
+  > let effect_absent_repr = repr ?self:(absent_receiver ())
+  > let () = assert (!evaluations = 4)
+  > let setter_evaluations = ref 0
+  > let setter_receiver () = assert (!setter_evaluations = 0); incr setter_evaluations; absent
+  > let setter_value () = assert (!setter_evaluations = 1); incr setter_evaluations; None
+  > let () = assign (setter_receiver ()) ?x:(setter_value ())
+  > let () = assert (!setter_evaluations = 2)
+  > ML
+  $ melpy -I . --target python -ppx melppx -o Operands.py operands.ml
+  $ env -u PYTHONPATH python3 -m py_compile Operands.py
+  $ env -u PYTHONPATH python3 - <<'PY'
+  > import Operands as o
+  > from melange_runtime import caml_option
+  > assert o.absent.value is None
+  > assert o.present_none.value is caml_option.NONE
+  > assert o.present_some.value == caml_option.some(5)
+  > assert o.required_none.value is caml_option.NONE
+  > assert o.required_some.value == caml_option.some(5)
+  > assert o.unit_value.value is None
+  > assert o.absent_cls is type(None)
+  > assert o.present_cls is str
+  > assert o.absent_repr == 'None'
+  > assert o.present_repr == "'hi'"
+  > assert o.effect_cls is str and o.effect_repr == "'hi'"
+  > assert o.effect_absent_cls is type(None) and o.effect_absent_repr == "None"
+  > PY
+
+Unicode module paths must preserve exact spelling instead of the NFKC spelling
+used by Python import syntax. The Unicode filename is created at execution time;
+sys.modules supplies a portable fallback on filesystems that merge those names.
+
+  $ cat > unicode_imports.ml <<'ML'
+  > external kelvin : int = "v" [@@py.module "Kelvin"]
+  > external ascii : int = "v" [@@py.module "Kelvin"]
+  > external again : int = "v" [@@py.module "Kelvin"]
+  > let result = kelvin, ascii, again
+  > ML
+  $ melpy -I . --target python -ppx melppx -o Unicode_imports.py unicode_imports.ml
+  $ env -u PYTHONPATH python3 -m py_compile Unicode_imports.py
+  $ env -u PYTHONPATH python3 - <<'PY'
+  > from pathlib import Path
+  > import importlib, sys, types
+  > source = Path('Unicode_imports.py').read_text()
+  > assert source.count('import Kelvin as _mel_py_0') == 1
+  > assert source.count('_mel_py_import_module(') == 1
+  > assert 'from importlib import import_module as _mel_py_import_module' in source
+  > assert '_mel_py_1 = _mel_py_import_module(' in source
+  > ascii_path = Path('Kelvin.py')
+  > unicode_path = Path('\u212aelvin.py')
+  > ascii_path.write_text('v = 2\n')
+  > unicode_path.write_text('v = 1\n')
+  > if ascii_path.read_text() == 'v = 2\n':
+  >     assert importlib.import_module('Kelvin').v == 2
+  >     assert importlib.import_module('\u212aelvin').v == 1
+  > else:
+  >     sys.modules['Kelvin'] = types.SimpleNamespace(v=2)
+  >     sys.modules['\u212aelvin'] = types.SimpleNamespace(v=1)
+  > import Unicode_imports
+  > assert Unicode_imports.result == (1, 2, 1)
+  > PY

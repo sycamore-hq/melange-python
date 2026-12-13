@@ -495,3 +495,9 @@ sorted, deduplicated aliases in the existing reserved `_mel_` namespace.
 these imports beside unit imports. Shared Lam already replaces unit returns;
 optional parameters map absence to Python None and unwrap one present layer.
 No imported upstream source paths change in this issue.
+
+NAT-798 review fixes apply optional conversion to receiver and setter operands
+without erasing operand units. Non-ASCII foreign module paths use importlib to
+preserve exact spelling instead of Python import syntax's NFKC normalization.
+Sorting and deduplication still use the original full path strings. These fixes
+modify only Python backend files added by this project.

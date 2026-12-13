@@ -134,8 +134,8 @@ right, before foreign member resolution. Labels select positional parameters in
 declaration order. Unlabelled unit call arguments execute for effects and are
 erased; labelled unit arguments pass Python `None`. Every absent optional
 parameter passes `None`, including middle and trailing positions. Present
-optional parameters unwrap exactly one OCaml option layer; required option
-parameters retain their representation. Unit results execute the operation
+optional parameters unwrap exactly one OCaml option layer, including receivers
+and setter values; required option parameters retain their representation. Unit results execute the operation
 once and discard its result. Partial and higher-order applications retain the
 OCaml external arity, including erased unit parameters. A resolved function
 result contributes parameters to the external declaration; a polymorphic result

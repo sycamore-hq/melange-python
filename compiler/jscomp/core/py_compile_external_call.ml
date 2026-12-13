@@ -42,27 +42,35 @@ let lower ~loc ~imports spec params values =
     | None -> (match scopes with
       | first :: rest -> attrs (Py.Name first) rest name
       | [] -> fail ()) in
+  (* Receiver and setter operands share optional conversion with call
+     arguments, but are never erased as unit call placeholders. *)
+  let operand p value =
+    match p.A.Param.arg_type, p.arg_label with
+    | (A.Nothing | A.Extern_unit), A.Arg_label.Arg_optional ->
+        Py.IfExp {
+          test = Py.Compare (Py.Is, value, Py.Runtime ("caml_option.none", []));
+          body = Py.Unit;
+          orelse = Py.Runtime ("caml_option.val_from_option", [value])}
+    | (A.Nothing | A.Extern_unit), _ -> value
+    | _ -> fail () in
   let convert params values =
     List.map2 (fun p value ->
       match p.A.Param.arg_type, p.arg_label with
       | A.Extern_unit, A.Arg_label.Arg_empty -> None
-      | (A.Nothing | A.Extern_unit), A.Arg_label.Arg_optional ->
-          Some (Py.IfExp {
-            test = Py.Compare (Py.Is, value, Py.Runtime ("caml_option.none", []));
-            body = Py.Unit;
-            orelse = Py.Runtime ("caml_option.val_from_option", [value])})
-      | (A.Nothing | A.Extern_unit), _ -> Some value
-      | _ -> fail ()) params values
+      | _ -> Some (operand p value)) params values
     |> List.filter_map Fun.id in
   match spec, values, params with
   | F.External_spec.Js_call {name; external_module_name; scopes; variadic = false}, _, _ ->
       [], Py.Call (target external_module_name scopes name, convert params values)
   | Js_var {name; external_module_name; scopes}, [], [] ->
       [], target external_module_name scopes name
-  | Js_send {name; scopes; self_idx = 0; variadic = false; new_ = false}, recv :: args, _ :: params ->
-      [], Py.Call (attrs recv scopes name, convert params args)
-  | Js_get {name; scopes}, [recv], [_] -> [], attrs recv scopes name
-  | Js_set {name; scopes}, [recv; value], [_; _] ->
+  | Js_send {name; scopes; self_idx = 0; variadic = false; new_ = false}, recv :: args, receiver :: params ->
+      [], Py.Call (attrs (operand receiver recv) scopes name, convert params args)
+  | Js_get {name; scopes}, [recv], [receiver] ->
+      [], attrs (operand receiver recv) scopes name
+  | Js_set {name; scopes}, [recv; value], [receiver; assigned] ->
+      let recv = operand receiver recv in
+      let value = operand assigned value in
       let parent = List.fold_left (fun root name -> Py.Attr (root, name)) recv scopes in
       [Py.Set (Py.TargetAttr (parent, name), value)], Py.Unit
   | _ -> fail ()

@@ -223,6 +223,19 @@ let module_imports ctx =
     names = [("import_module", Some "_mel_import_module")]} :: imports
   else imports
 
+(* Python import syntax NFKC-normalizes identifiers. Non-ASCII paths must
+   pass through importlib so the exact validated module string is preserved. *)
+let python_module_imports ctx =
+  let ascii path = String.for_all path ~f:(fun c -> Char.code c < 128) in
+  let needs_importlib = List.exists ctx.python_imports ~f:(fun (path, _) ->
+    not (ascii path)) in
+  let prefix = if needs_importlib then
+    [Py.ImportFrom {module_ = "importlib";
+       names = [("import_module", Some "_mel_py_import_module")]}] else [] in
+  prefix @ List.map ctx.python_imports ~f:(fun (path, alias) ->
+    if ascii path then Py.Import [(path, Some alias)]
+    else Py.Assign (alias, Py.Call (Py.Name "_mel_py_import_module", [Py.Str path])))
+
 let export_name_map ?(erased = []) names =
   (* Runtime field lookup must retain the constructor namespace if an erased
      module alias shares its spelling. Aliases have their own Python attributes
@@ -1081,8 +1094,7 @@ let render ~typing_env ~signature ~exports ~dependencies ~required_globals group
      aliases and reordered .mli fields. Allocate only those identifiers: hidden
      or shadowed bindings must neither affect public collisions nor enter the
      runtime lookup map. Preserve signature order in Python's star-import API. *)
-  let program = List.map ctx.python_imports ~f:(fun (path, alias) ->
-      Py.Import [(path, Some alias)]) @ module_imports ctx @ program @
+  let program = python_module_imports ctx @ module_imports ctx @ program @
     [Py.Assign ("__melange_export_names", export_name_map ~erased:(List.filter_map fields
        ~f:(fun (_, export, alias, _) -> Option.map alias ~f:(fun _ -> export))) ctx.names);
      Py.Assign ("__all__", Py.List (List.map exports ~f:(fun id ->

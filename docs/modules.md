@@ -113,7 +113,9 @@ regenerates its rules, and checks that compiling `main.ml` reports
 
 With `melppx`, `py.module` (or `mel.module`) imports the full dotted Python
 module path. Used paths are sorted lexicographically, deduplicated and assigned
-reserved aliases `_mel_py_0`, `_mel_py_1`, and so on. These aliases are separate
+reserved aliases `_mel_py_0`, `_mel_py_1`, and so on. ASCII paths use ordinary
+Python imports; non-ASCII paths use `importlib.import_module` to preserve the
+exact spelling without Python identifier normalization. These aliases are separate
 from OCaml unit imports and source bindings. `py.scope` traverses attributes;
 without a module or receiver its first component must exist in the embedding
 Python globals. See [ADR 0004](adr/0004-python-ffi.md) for the FFI contract.
