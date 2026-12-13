@@ -175,3 +175,9 @@ Signature completion traverses alias-free destination signatures too: hiding the
 last alias still requires a view, including within nested modules. The package
 regressions run with `PYTHONPATH` unset and use the Dune-installed runtime copied
 into each output root by `scripts/install-python-runtime.py`.
+
+One export-completion pass memoizes views by raw module identity and normalized
+public signature, including alias target paths and nested signatures. The memo
+retains each raw object until completion finishes, so its identity cannot be
+reused during the pass. Same-unit pass-through exports share one completed view;
+a different constraint still gets an isolated view without modifying the source.

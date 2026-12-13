@@ -373,3 +373,26 @@ assert Origin.Sub.M.x == Origin.Outer.S.M.x == 42
 assert Origin.Sub.__all__ == ['M', 'x', 'y']
 assert Thin.Same is Thin.Passed is Origin.Sub
 """)
+
+case('same_unit_identity', {
+    'b': 'let x = 42\n',
+    'local': 'module Orig = struct module M = B let x = 1 end\nmodule Id (X : module type of Orig) = X\nmodule R = Id (Orig)\nmodule Same = Orig\nmodule Narrow : sig val x : int end = Orig\n',
+    'consumer': 'module type S = module type of Local.Orig\nlet same = (module Local.Orig : S) == (module Local.R : S)\nlet () = print_endline (string_of_bool same)\n',
+    'a': 'let () = assert Consumer.same\n',
+}, """import Local
+assert Local.R is Local.Orig is Local.Same
+assert Local.Orig.M.x == 42
+assert Local.Narrow is not Local.Orig
+assert Local.Narrow.__all__ == ['x'] and Local.Narrow.x == 1
+assert not hasattr(Local.Narrow, 'M')
+""")
+
+case('same_unit_nested_identity', {
+    'b': 'let x = 42\n',
+    'local': 'module Orig = struct module Own = struct let x = 42 end module M = B let x = 1 end\nmodule Id (X : module type of Orig) = X\nmodule R = Id (Orig)\nmodule Same = Orig\n',
+    'consumer': 'module type S = module type of Local.Orig\nlet same = (module Local.Orig : S) == (module Local.R : S)\nlet () = print_endline (string_of_bool same)\n',
+    'a': 'let () = assert Consumer.same\n',
+}, """import Local
+assert Local.R is Local.Orig is Local.Same
+assert Local.R.Own.x == Local.R.M.x == 42
+""")

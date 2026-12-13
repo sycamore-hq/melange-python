@@ -51,7 +51,7 @@ def _resolve(namespace, name):
     aliases = namespace.get('_mel_aliases', {})
     if name not in aliases:
         raise AttributeError(name)
-    resolve, _ = aliases[name]
+    resolve, _, _ = aliases[name]
     value = resolve()
     namespace[name] = value
     return value
@@ -59,7 +59,7 @@ def _resolve(namespace, name):
 
 def _install(namespace, aliases, pending):
     namespace['_mel_aliases'] = aliases
-    for name, (_, eager) in aliases.items():
+    for name, (_, eager, _) in aliases.items():
         if eager:
             pending.append((namespace, name))
 
@@ -73,18 +73,33 @@ def _same_signature(module, spec):
                     for name, child in children.items()))
 
 
-def _complete(module, spec, pending):
+def _spec_key(module, spec):
+    # Resolver closures differ between exports even when their public signatures
+    # agree. Compare their normalized module paths without resolving any alias.
+    names, exports, fields, aliases, children = spec(module)
+    return (tuple(sorted(names.items())), tuple(exports), tuple(sorted(fields.items())),
+            tuple(sorted((name, eager, path) for name, (_, eager, path) in aliases.items())),
+            tuple(sorted((name, _spec_key(module, child)) for name, child in children.items())))
+
+
+def _complete(module, spec, pending, memo):
     # The temporary prelude implements a supported subset of the real Stdlib
     # signature. Keep that deliberate lookup boundary until M5 replaces it.
     if isinstance(module, ModuleType) and module.__name__ == 'melange_runtime.shim.Stdlib':
         return module
+    key = (id(module), _spec_key(module, spec))
+    if key in memo:
+        return memo[key][1]
     # An already published exact-signature module needs no completion. This
     # preserves canonical identity through pass-through module expressions.
     if _same_signature(module, spec):
+        memo[key] = (module, module)
         return module
     # A constrained signature is a view, never permission to modify the source
     # module. Bind resolver closures to the new view before completing children.
     view = _Module()
+    # Keep the raw object alive with its view for this pass, preventing id reuse.
+    memo[key] = (module, view)
     names, exports, runtime_fields, aliases, children = spec(view)
     old_names = module.__melange_export_names
     view.__dict__.update({name: getattr(module, old_names[raw])
@@ -93,16 +108,17 @@ def _complete(module, spec, pending):
     view.__all__ = exports
     _install(view.__dict__, aliases, pending)
     for name, child in children.items():
-        setattr(view, name, _complete(getattr(view, name), child, pending))
+        setattr(view, name, _complete(getattr(view, name), child, pending, memo))
     return view
 
 
 def complete_unit(namespace, aliases, children):
     pending = []
+    memo = {}
     namespace['__getattr__'] = lambda name: _resolve(namespace, name)
     _install(namespace, aliases, pending)
     for name, child in children.items():
-        namespace[name] = _complete(namespace[name], child, pending)
+        namespace[name] = _complete(namespace[name], child, pending, memo)
     for target, name in pending:
         if name not in target:
             _resolve(target, name)

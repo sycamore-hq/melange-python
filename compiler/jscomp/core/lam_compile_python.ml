@@ -1008,10 +1008,15 @@ let render ~typing_env ~signature ~exports ~dependencies ~required_globals group
     | Path.Pident id -> List.exists required_globals ~f:(Ident.same id)
     | Path.Pdot (parent, _) -> required parent
     | _ -> false in
+  let rec path_key = function
+    | Path.Pident id -> Py.Tuple [Py.Str (if Ident.global id then "unit" else "local");
+        Py.Str (Ident.name id)]
+    | Path.Pdot (parent, name) -> Py.Tuple [Py.Str "field"; path_key parent; Py.Str name]
+    | Path.Papply _ | Path.Pextra_ty _ -> unsupported_at Location.none "module alias key" in
   let alias_entry env scope name path =
     let path = Env.normalize_module_path None env path in
     (Py.Str name, Py.Tuple [Py.Lambda {params = []; body = path_expr scope path};
-      Py.Bool (required path)]) in
+      Py.Bool (required path); path_key path]) in
   (* An alias-free destination can still hide aliases on its source object.
      Complete every concrete public signature; runtime reuses exact matches. *)
   let rec nested_spec env scope sg =
