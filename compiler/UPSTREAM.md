@@ -604,3 +604,15 @@ potentially raising checked string/bytes reads and byte allocation in Python
 effect analysis, including unused let bindings. The original JavaScript purity
 table is unchanged; bytes_ops regressions compare all checked read widths and
 negative allocation with native OCaml 5.3.
+
+### NAT-808: array and signed Int64 lowering
+
+The Python-only lowerer `jscomp/core/lam_compile_python.ml` emits array
+lists (including constant float arrays), checked array helpers, signed Int64
+operations and boxed byte swaps. `jscomp/core/py_dispatch_primitive.ml`
+dispatches array and Int32/Int64 calls; `jscomp/core/py_dump.ml` imports
+the new runtime modules. Int64 constants retain exact decimal integer spelling.
+Invalid unsafe array indices raise the same error as checked access, avoiding
+Python negative-index wraparound; valid unsafe accesses preserve OCaml behavior.
+Float-to-Int64 conversion truncates finite in-range input; unspecified
+out-of-range conversions use native x86-64's minimum integer result.
