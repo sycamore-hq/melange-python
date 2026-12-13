@@ -930,15 +930,21 @@ let emit ~output_prefix ~exports ~dependencies ~required_globals groups =
     then ignore (module_name ctx dep.id));
   List.iter required_globals ~f:(fun id ->
     if Ident.name id <> "Stdlib" then ignore (module_name ctx id));
+  let has_initialization = program <> [] || ctx.modules <> [] in
+  (* Coercion's final export identifiers follow the public signature, including
+     aliases and reordered .mli fields. Allocate only those identifiers: hidden
+     or shadowed bindings must neither affect public collisions nor enter the
+     runtime lookup map. Preserve signature order in Python's star-import API. *)
   let program = module_imports ctx @ program @
-    (if ctx.names = [] then [] else
-      [Py.Assign ("__melange_export_names", export_name_map ctx.names)]) in
+    [Py.Assign ("__melange_export_names", export_name_map ctx.names);
+     Py.Assign ("__all__", Py.List (List.map exports ~f:(fun id ->
+       Py.Str (binding_name ctx id))))] in
   (* A try suite retains module scope, unlike a main() function. Snapshot the
      entry-point flag before any OCaml binding runs; imports re-raise unchanged.
      Keep future directives outside the suite (and before generated imports). *)
   let futures, body = List.partition program ~f:(function
     | Py.ImportFrom {module_ = "__future__"; _} -> true | _ -> false) in
-  let program = if body = [] then program else
+  let program = if not has_initialization then program else
     futures @ [
       Py.Assign ("__melange_is_main", Py.Compare (Py.Eq,
         Py.Name "__name__", Py.Str "__main__"));
