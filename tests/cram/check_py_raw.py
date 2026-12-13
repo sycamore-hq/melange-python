@@ -241,4 +241,31 @@ for block in review_blocks:
         assert result.returncode == 0, result.stderr
         subprocess.run(['python3', '-m', 'py_compile', 'Probe.py'], check=True)
         assert subprocess.check_output(['python3', 'Probe.py'], env=env) == b'ran\n'
+# Every classifier must see past leading explicit joins, including @.
+for prefix in [chr(92) + '\n', '  ' + chr(92) + '\n',
+               (chr(92) + '\n') * 2]:
+    for block, diagnostic in [('@lambda fn: lambda x: 0', 'incomplete decorator sequence'),
+                              ('if True:', 'incomplete suite')]:
+        reject(stmt(prefix + block), diagnostic)
+        reject(nested(prefix + block), diagnostic)
+    reject(stmt(prefix + '@lambda fn: lambda x: 0') + '\nlet add_one x = x + 1',
+           'incomplete decorator sequence')
+    for keyword in ['return 1', 'yield 1', 'break', 'continue', 'global x', 'nonlocal x']:
+        reject(stmt(prefix + keyword), 'context-escaping statement')
+        reject(nested(prefix + keyword), 'context-escaping statement')
+joined_blocks = [
+    'def dec(fn): return fn\n' + chr(92) + '\n@dec\ndef f(): return 42\nassert f() == 42',
+    chr(92) + '\ndef f():\n    return 42\nassert f() == 42',
+    chr(92) + '\nif value := 42:\n    assert value == 42',
+    chr(92) + '\nclass C: value = 42\nassert C.value == 42',
+    chr(92) + '\nasync def f(): return 42',
+]
+for block in joined_blocks:
+    for source in [stmt(block) + '\nlet () = print_endline "ran"',
+                   'let run () = let module M = struct\n' + stmt(block)
+                   + '\nend in print_endline "ran"\nlet () = run ()']:
+        result = compile_source(source)
+        assert result.returncode == 0, result.stderr
+        subprocess.run(['python3', '-m', 'py_compile', 'Probe.py'], check=True)
+        assert subprocess.check_output(['python3', 'Probe.py'], env=env) == b'ran\n'
 print('raw Python lexical, placement, indentation, and execution checks passed')

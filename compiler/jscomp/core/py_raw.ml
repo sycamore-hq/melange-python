@@ -246,6 +246,13 @@ let statements ~loc code =
      not establish a suite's indentation or the block's common margin. *)
   List.iter (fun line -> ignore (leading line)) lines;
   let logical = logical_lines masked depths in
+  (* Use one joined view for all logical-line checks, including decorators,
+     definitions, headers and context keywords. Keep byte offsets unchanged for
+     delimiter depths and replacement-field tokens; emission uses [code]. *)
+  let masked = String.mapi (fun i c ->
+    if (c = '\\' && i+1 < String.length masked && masked.[i+1] = '\n')
+      || (c = '\n' && i > 0 && masked.[i-1] = '\\')
+    then ' ' else c) masked in
   let common = List.fold_left (fun acc (start, stop) ->
     if String.trim (String.sub masked start (stop-start)) = "" then acc
     else min acc (leading (String.sub code start (stop-start)))) max_int logical in
@@ -321,12 +328,7 @@ let statements ~loc code =
              suite. Only tokens after the header colon see the new context. *)
           check_context kinds start colon;
           check_context (kind :: kinds) (colon+1) stop;
-          let suffix = String.sub masked (colon+1) (stop-colon-1) in
-          (* Comments are already masked. A physical line join is whitespace,
-             not an inline suite token, even when followed by a comment. *)
-          let body = String.mapi (fun i c ->
-            if c = '\\' && i+1 < String.length suffix && suffix.[i+1] = '\n'
-            then ' ' else c) suffix |> String.trim in
+          let body = String.sub masked (colon+1) (stop-colon-1) |> String.trim in
           pending := if body = "" then Some kind else None)))
     logical;
   if !pending <> None then fail loc "incomplete suite";
