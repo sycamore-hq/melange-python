@@ -255,3 +255,29 @@ preprocessor. Both forms still reject wrong-target raw before Flow parsing.
                             ^^^^^^^
   Error: not supported for --target python: mel.raw
   [2]
+
+Compiler rewriters preserve the outgoing context for the next rewriter in the
+stack, for both implementations and interfaces. The unflagged compiler runs
+first; the following compiler must still see the original JS target.
+
+  $ cat > solo.ml <<'ML'
+  > let x = 1
+  > ML
+  $ melc --target js -ppx 'melc --as-ppx --target python' -ppx 'melc --as-ppx' --mel-cmi-only solo.ml
+  File "solo.ml", line 1, characters 0-9:
+  1 | let x = 1
+      ^^^^^^^^^
+  Error: PPX target mismatch: --target python conflicts with compiler target js
+  [2]
+  $ melc --target js -ppx 'melc --as-ppx --target python' -ppx 'melc --as-ppx' --mel-cmi-only plain.mli
+  File "plain.mli", line 1, characters 0-11:
+  1 | val x : int
+      ^^^^^^^^^^^
+  Error: PPX target mismatch: --target python conflicts with compiler target js
+  [2]
+
+A downstream driver can generate Python raw after the compiler rewriter. It
+inherits Python without an explicit target flag and never routes text to Flow.
+
+  $ melc --target python -ppx '../ppx_raw_driver/combined.exe --generate-python-raw' -ppx 'melc --as-ppx' --mel-cmi-only solo.ml
+  $ melc --target python -ppx '../ppx_raw_driver/combined.exe --generate-python-raw' -ppx 'melc --as-ppx' --mel-cmi-only plain.mli

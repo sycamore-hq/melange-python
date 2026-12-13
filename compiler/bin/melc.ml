@@ -84,7 +84,7 @@ module As_ppx = struct
 
   let apply (type a) ~(kind : a Ml_binary.kind) (ast : a) : a =
     Clflags.all_ppx := [ "melppx" ];
-    try
+    let ast = try
       Cmd_ppx_apply.apply_rewriters ?target:!explicit_target ~tool_name:"melppx" kind ast
     with Location.Error error ->
       (* Rewriters transport located errors in the output AST. Exiting here
@@ -93,6 +93,13 @@ module As_ppx = struct
       match kind with
       | Ml_binary.Ml -> [Ast_helper.Str.extension extension]
       | Ml_binary.Mli -> [Ast_helper.Sig.extension extension]
+    in
+    (* The internal invocation restores its returned cookies, but strips the
+       transport attribute. Reattach it for the next rewriter in the caller's
+       pipeline, including when this AST carries a located error. *)
+    match kind with
+    | Ml_binary.Ml -> Ast_mapper.add_ppx_context_str ~tool_name:"melc" ast
+    | Ml_binary.Mli -> Ast_mapper.add_ppx_context_sig ~tool_name:"melc" ast
 
 
 module Melange_ast_version = Melangelib.Ast_io.Melange_ast_version

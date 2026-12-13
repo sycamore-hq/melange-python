@@ -390,3 +390,9 @@ normalizes decoded Python literals to an ordinary string delimiter while
 retaining their source location, preventing JS interpolation of `{j|...|j}` and
 `{js|...|js}` payloads. Combined-driver and nested-compiler regressions are in
 `tests/cram/ppx-py-raw.t`.
+
+NAT-796 chained-rewriter correction: `bin/melc.ml` reattaches the restored PPX
+context before serializing `melc --as-ppx` output for both AST kinds, including
+error ASTs. Downstream rewriters therefore retain `melange.target` and the other
+PPX context cookies. Cram covers two-compiler target conflicts on `.ml`/`.mli`
+and downstream generation of Python raw after an unflagged compiler rewriter.
