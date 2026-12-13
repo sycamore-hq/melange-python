@@ -33,19 +33,34 @@ def prepare(stem, ext, target):
         return
     text = (UPSTREAM / name).read_text()
     if stem == 'stdlib':
-        # Keep upstream escaping/alias preprocessing, then cut aliases for the
-        # unwrapped bootstrap. Public module aliases return with the prelude port.
+        # Retain the upstream alias expansion before selecting unwrapped units.
         text = subprocess.run(['awk', '-f', str(UPSTREAM / 'expand_module_aliases.awk'),
                                str(UPSTREAM / name)], check=True, text=True,
                               capture_output=True).stdout
-    text = subprocess.run(['cppo', *FLAGS], input=text, text=True,
-                          check=True, capture_output=True).stdout
+    # A real input path preserves diagnostics; AWK already emits a directive
+    # pointing back to the original Stdlib source.
+    if stem == 'stdlib':
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.' + ext) as expanded:
+            expanded.write(text)
+            expanded.flush()
+            text = subprocess.run(['cppo', *FLAGS, expanded.name], text=True,
+                                  check=True, capture_output=True).stdout
+    else:
+        text = subprocess.run(['cppo', *FLAGS, str(UPSTREAM / name)], text=True,
+                              check=True, capture_output=True).stdout
     if stem == 'stdlib':
         text = text.replace('_\\_', '__')
-        text = text.split('(** @canonical Stdlib.')[0]
+        selected_names = {s[0].upper() + s[1:] for s in selected()}
+        def alias(match):
+            unit = match[1]
+            return f'module {unit} = {unit}' if unit in selected_names else ''
+        text = re.sub(r'module (\w+) = Stdlib__\w+', alias, text)
     if ext == 'mli':
         # FFI metadata has no role in this interface-only bootstrap.
         text = re.sub(r'external ([^=]*?)=\s*"[^"]*"\s*\[@@mel\.scope\s+"[^"]*"\]', r'val \1', text)
+        if stem == 'stdlib':
+            text = text.replace('external string_of_int : int -> string = "String"',
+                                'val string_of_int : int -> string')
         if stem == 'domain':
             text = re.sub(r'^val (spawn|join) :[^\n]*\n', '', text, flags=re.M)
         elif stem == 'lazy':
@@ -65,17 +80,24 @@ def generate(package):
                 deps = f'../compiler/jscomp/stdlib/{name}' if name else ''
                 rules.append(f'''(rule
  (target {stem}.{ext})
- (deps ../scripts/stdlib_py.py {deps} ../compiler/jscomp/stdlib/expand_module_aliases.awk)
+ (deps ../scripts/stdlib_py.py ../docs/STDLIB_STATUS.md {deps} ../compiler/jscomp/stdlib/expand_module_aliases.awk)
  (action (run python3 %{{dep:../scripts/stdlib_py.py}} {stem} {ext} %{{target}})))
 ''')
         result = subprocess.run(['ocamldep', '-modules', *[f'{s}.{ext}' for s in stems for ext in ('ml', 'mli')]],
                                 cwd=temp, check=True, capture_output=True, text=True)
+        # Stdlib aliases are lazy under -no-alias-deps. Omit only their
+        # delayed edges; real prelude dependencies remain in the graph.
+        lazy = subprocess.run(['ocamldep', '-as-map', '-modules', 'stdlib.ml', 'stdlib.mli'],
+                              cwd=temp, check=True, capture_output=True, text=True)
+        lines = [line for line in result.stdout.splitlines() if not line.startswith('stdlib.')]
+        lines += lazy.stdout.splitlines()
         names = {s[0].upper() + s[1:]: s for s in stems}
-        deps = {}
-        for line in result.stdout.splitlines():
+        deps, implementations = {}, {}
+        for line in lines:
             filename, modules = line.split(':', 1)
             stem = Path(filename).stem
             if filename.endswith('.ml'):
+                implementations[stem] = {names[m] for m in modules.split() if m in names and names[m] != stem}
                 rules.append(f'; {filename} dependencies after preprocessing: {modules.strip() or "none"}\n')
                 continue
             unknown = set(modules.split()) - names.keys()
@@ -107,11 +129,25 @@ def generate(package):
 (subdir dist
  (rule (target {stem}.cmi) (action (copy %{{dep:../_cmi_{stem}/{stem}.cmi}} %{{target}}))))
 ''')
+            implementation_deps = set()
+            pending = list(implementations[stem])
+            while pending:
+                dep = pending.pop()
+                if dep != stem and dep not in implementation_deps:
+                    implementation_deps.add(dep)
+                    pending.extend(implementations[dep])
+            cmi_deps = {stem} | implementation_deps | closure(stem)
+            for dep in implementation_deps:
+                cmi_deps.update(closure(dep))
+            artifacts = [f'dist/{d}.cmi' for d in sorted(cmi_deps)]
+            for dep in sorted(implementation_deps):
+                artifacts += [f'dist/{dep[0].upper() + dep[1:]}.py',
+                              f'dist/.melange-python-cmj/{dep}.cmj']
             # Python implementations deliberately remain a separate opt-in alias:
             # runtime/JS source ports are subsequent M5 issues.
             rules.append(f'''(rule
  (targets (dir _py_{stem}))
- (deps {stem}.ml {stem}.mli {' '.join(f'dist/{s}.cmi' for s in stems)})
+ (deps {stem}.ml {stem}.mli {' '.join(artifacts)} dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_{stem})
   (run cp {stem}.ml {stem}.mli _py_{stem}/)
@@ -124,6 +160,13 @@ def generate(package):
  (rule (target {unit}.py) (action (copy %{{dep:../_py_{stem}/{unit}.py}} %{{target}}))))
 (subdir dist/.melange-python-cmj
  (rule (target {stem}.cmj) (action (copy %{{dep:../../_py_{stem}/.melange-python-cmj/{stem}.cmj}} %{{target}}))))
+''')
+    rules.append('''(subdir dist
+ (rule
+  (targets (dir melange_runtime))
+  (deps (source_tree ../../runtime/python/melange_runtime))
+  (action (run python3 %{dep:../../scripts/install-python-runtime.py}
+               ../../runtime/python/melange_runtime .))))
 ''')
     rules.append('(subdir dist (dirs :standard .melange-python-cmj) (alias (name default) (deps ' + ' '.join(f'{s}.cmi' for s in stems) + ')))\n')
     rules.append('(subdir dist/.melange-python-cmj (alias (name default)))\n')

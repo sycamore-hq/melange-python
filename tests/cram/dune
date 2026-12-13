@@ -1,6 +1,9 @@
 (cram
  (deps
   (alias ../../stdlib-py/cmi)
+  ../../stdlib-py/dist/Atomic.py
+  ../../stdlib-py/dist/CamlinternalAtomic.py
+  ../../stdlib-py/dist/melange_runtime
   (glob_files ../../stdlib-py/dist/*.cmi)
   ../../lib/py/Py.cmi
   ../../lib/py/Py.py
