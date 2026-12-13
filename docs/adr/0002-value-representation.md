@@ -283,7 +283,7 @@ xs = Block({"hd": 1, "tl": Block({"hd": 2, "tl": 0},
            tag=0, fields=("hd", "tl"))
 ```
 
-`Fld_variant i` addresses `"_i"`; `Fld_record_inline {name}` addresses `name`.
+`Pfield (i, Fld_variant)` addresses `"_i"`; `Fld_record_inline {name}` addresses `name`.
 A cons is the special `Blk_constructor` named `::` with one nonconstant
 constructor: omit `TAG`, use `hd` and `tl`, and use `Fld_cons` positions 0 and 1.
 It is logically a tag-0 two-field block. It is not a Python `list`.
@@ -307,29 +307,101 @@ integer, and the backend must not pretend the discarded integer is still
 an argument. `js_dump_lit.ml` defines the exact keys `"NAME"` and `"VAL"`.
 The unrelated `HASH` record in `caml_option.ml` is not the printer contract.
 
+Keep those Lam names in a lightweight `_PolyTag(str)` for constant variants,
+and in `NAME` for payload variants. Tag metadata supplies native OCaml ordering
+without changing the Lam name or confusing a constant variant with an ordinary
+OCaml string. `_PolyBlock` is a private subclass of the dictionary `Block`
+above. Its descriptor kind `poly_variant` distinguishes the logical hash field
+from an ordinary record with fields named `NAME` and `VAL`. These helpers are
+required runtime interfaces; the following concrete example also gives an
+executable comparison model for variants with integer/tuple payloads.
+
 ```python
-red = "Red"  # constant polymorphic variant `Red
-rgb = Block({"NAME": "Rgb", "VAL": (255, 0, 0)},
-            tag=0, fields=("NAME", "VAL"), kind="poly_variant")  # `Rgb (255, 0, 0)
+def hash_variant(name):
+    h = 0
+    for byte in name.encode("utf-8", "surrogateescape"):
+        h = (223 * h + byte) & 0x7fffffff
+    return h - 0x80000000 if h > 0x3fffffff else h
+
+
+class _PolyTag(str):
+    __slots__ = ("_ocaml_hash",)
+
+    def __new__(cls, name):
+        value = super().__new__(cls, name)
+        value._ocaml_hash = hash_variant(name)
+        return value
+
+
+class _PolyBlock(Block):
+    __slots__ = ()
+
+    def __init__(self, name, value):
+        super().__init__({"NAME": str(name), "VAL": value},
+                         tag=0, fields=("NAME", "VAL"), kind="poly_variant")
+
+
+poly_tag = _PolyTag
+poly_block = _PolyBlock
+
+
+def compare(a, b):
+    # Executable model for this example's subset; full runtime rules below.
+    if a is b:
+        return 0
+    if type(a) is _PolyTag and type(b) is _PolyTag:
+        return (a._ocaml_hash > b._ocaml_hash) - (a._ocaml_hash < b._ocaml_hash)
+    if type(a) is _PolyTag and type(b) is _PolyBlock:
+        return -1
+    if type(a) is _PolyBlock and type(b) is _PolyTag:
+        return 1
+    if type(a) is _PolyBlock and type(b) is _PolyBlock:
+        tags = compare(hash_variant(a["NAME"]), hash_variant(b["NAME"]))
+        return tags if tags else compare(a["VAL"], b["VAL"])
+    if type(a) is int and type(b) is int:
+        return (a > b) - (a < b)
+    if type(a) is tuple and type(b) is tuple:
+        sizes = compare(len(a), len(b))
+        if sizes:
+            return sizes
+        for x, y in zip(a, b):
+            result = compare(x, y)
+            if result:
+                return result
+        return 0
+    raise TypeError("outside example comparison subset")
+
+
+red = poly_tag("Red")  # constant polymorphic variant `Red
+rgb = poly_block("Rgb", (255, 0, 0))  # `Rgb (255, 0, 0)
+assert isinstance(red, str) and red == "Red"
+assert hash_variant("B") == 66
+assert hash_variant("AA") == 14560
+assert compare(poly_tag("B"), poly_tag("AA")) == -1
+assert compare(poly_tag("A"), poly_block("B", 0)) == -1
+assert compare(poly_block("B", 0), poly_block("AA", 0)) == -1
+assert compare(poly_block("B", 0), poly_block("B", 1)) == -1
 ```
 
-The descriptor kind `poly_variant` distinguishes this logical hash field from
-an ordinary record with fields named `NAME` and `VAL`. All other dictionary
-examples use kind `fields`. Structural traversal substitutes the recovered
-integer hash for `NAME` only for kind `poly_variant`; field access still returns
-the represented name.
-
+The cached `_ocaml_hash` is immutable runtime metadata after construction.
 `Fld_poly_var_tag` reads `NAME`; `Fld_poly_var_content` reads `VAL`.
-String switches compare the exact tag names, including source case. For OCaml
-structural ordering of payload variants, interpret the first logical field as
-the OCaml variant hash, then visit `VAL`. Recover that hash from the name:
-start `h = 0`, for each UTF-8 name byte set `h = (223*h + byte) & 0x7fffffff`,
-then subtract `0x80000000` if `h > 0x3fffffff`. This is the signed 31-bit OCaml
-variant hash, not Python `hash`. Constant variant tags remain strings at the
-representation level; their runtime string ordering is a deliberate consequence
-of this pinned Melange encoding, rather than native OCaml integer-tag ordering.
-A generic string value and a constant polymorphic variant are indistinguishable
-without a static type; do not claim otherwise.
+String switches still compare exact Lam names, including source case. Generic
+OCaml structural operations dispatch `_PolyTag` before ordinary `str`, rather
+than inheriting Python's string equality/ordering/hash. Two constant variants
+compare their signed 31-bit `Btype.hash_variant` integers; constant variants
+are logical immediates and always precede payload variant blocks. Two payload
+variants have logical tag 0 and fields `(hash_variant(NAME), VAL)`, compared
+in that order. Names with the same OCaml hash have the same logical tag;
+frontend collision checks remain in force.
+
+Both equality and hashing use these logical integer tags too: a constant
+variant emits the integer hash token, while a payload variant emits a tag-0
+two-field block with the integer hash and payload tokens. Ordinary strings
+retain string tokens and byte ordering. `_PolyTag` remains a name string for
+Python interoperability (`isinstance(v, str)` and `v == "B"` work naturally),
+but these host operations are not OCaml structural operations. This preserves
+native OCaml variant order, including `compare (`B) (`AA) = -1` and
+`compare (`A) (`B 0) = -1`, while retaining the pinned grouped Lam names.
 
 ### Modules and functions
 
@@ -432,11 +504,26 @@ No comparison or hash may invent such type information.
 
 Dispatch on exact scalar types: test `type(x) is bool` separately from
 `type(x) is int`. Never let `True == 1` or `False == 0` establish OCaml equality
-between representation categories. A function encountered at a visited field
-raises OCaml `Invalid_argument "equal: functional value"` or
-`Invalid_argument "compare: functional value"`, including comparison with
-itself. This choice disallows a function identity shortcut. Fields after an
-already decisive difference need not be visited.
+between representation categories. Dispatch `_PolyTag` before ordinary strings
+and `_PolyBlock` before generic dictionary traversal.
+
+`caml_compare` first tests `a is b` **at every recursively visited pair** and
+returns 0 on identity, including closures and containers. Only after that
+shortcut does a visited functional value raise OCaml
+`Invalid_argument "compare: functional value"`. Thus both `compare f f` and
+`compare (f, 1) (f, 1)` return 0: even distinct tuples reach the same closure
+and take the recursive identity shortcut. Distinct closures at an otherwise
+visited comparison raise. Fields after a decisive difference need not be
+visited.
+
+`caml_equal` (OCaml `=`) has **no identity shortcut** for functions or
+containers. A visited closure raises
+`Invalid_argument "compare: functional value"`, including `f = f` and
+`(f, 1) = (f, 1)`. These four results and the exact exception message were
+verified in the pinned OCaml 5.3.0 switch. Native OCaml's equality and Melange's
+JavaScript equality differ here: the pin's `caml_obj.ml` starts both functions
+with a JavaScript identity shortcut. The Python contract retains native OCaml
+functional equality and the shared native/Melange total-comparison shortcut.
 
 Structural equality `=` follows these rules:
 
@@ -453,8 +540,9 @@ Structural equality `=` follows these rules:
    OCaml values to compare. Tuple and array fields are visited by index. Lists
    visit head then tail; references visit contents. Extension values visit
    constructor ID then payload, with distinct generative IDs unequal.
-4. Polymorphic payload variants use the logical hash field described above,
-   then their payload. Module values traverse exported runtime fields in Lam
+4. Constant polymorphic variants equal each other by logical integer hash;
+   they do not equal ordinary strings. Polymorphic payload variants use the
+   logical hash field described above, then their payload. Module values traverse exported runtime fields in Lam
    order. `CamlError` itself is not the OCaml value: unwrap it first. Opaque
    Python exception payloads have identity equality only.
 
@@ -463,7 +551,8 @@ Python may treat identical NaN elements as equal and use a different field
 order. Do not shortcut identical containers before visiting their fields.
 Thus a container containing NaN is unequal to itself under structural equality.
 
-`compare` returns -1, 0, or 1. It uses the same traversal, with these rules:
+`compare` returns -1, 0, or 1. After its recursive identity shortcut, it uses
+the field traversal above, with these rules:
 
 - Integers use signed mathematical order; booleans use `False < True`.
   Float NaNs all compare as 0 to each other and less than every other float;
@@ -478,9 +567,12 @@ Thus a container containing NaN is unequal to itself under structural equality.
   elements. Modules use tag 0 and their ordered exported fields. A cons uses
   tag 0 and fields `(hd, tl)`; the immediate empty list precedes a cons.
   Ordinary variants compare constants before blocks, and tags within each
-  constructor class. Record field key spelling does not set the order.
+  constructor class. Polymorphic variants also compare constant immediates
+  before payload blocks; within either class use signed OCaml variant hashes,
+  then payload fields for blocks. Record field key spelling does not set the order.
 - For remaining distinct representation categories use the fixed order:
-  `NONE`, option box, unit, integer, float, block, boolean, string, bytearray,
+  `NONE`, option box, unit, integer, constant polymorphic variant, float, block,
+  boolean, string, bytearray,
   opaque foreign exception. Tuple, array, dictionary block, and module are
   logical blocks; equal tag/count/fields compare as 0 regardless of host
   container class. This also makes their structural equality agree. Foreign
@@ -489,7 +581,8 @@ Thus a container containing NaN is unequal to itself under structural equality.
   are not promised native OCaml results.
 
 Physical equality `==` / `!=` is a separate primitive: scalar immediates use
-category-aware value equality (with IEEE float equality); allocated mutable
+category-aware value equality (with IEEE float equality and integer-hash
+equality for constant polymorphic variants); allocated mutable
 blocks, option boxes, arrays, modules, closures, and opaque foreign objects use
 Python `is`. Tuple and string physical identity is allowed to depend on
 allocation/sharing, as for immutable OCaml values; never promise that equal
@@ -537,7 +630,8 @@ both zeros to bits 0 before float encoding. For blocks do not hash key names,
 metadata, Python class names, or representation-only `TAG`; hash the logical
 tag and ordered fields. Extension ID strings are the first field. Polymorphic
 payload variants hash the recovered integer tag field then the payload.
-Constant polymorphic variants hash their represented strings. Modules hash as
+Constant polymorphic variants hash as integer tokens containing their signed
+OCaml variant hashes, never as string tokens. Modules hash as
 tag-0 blocks of ordered exports. `CamlError` hashes its `.value`.
 
 For `Hashtbl.hash`, allow 10 value nodes and depth 100 from root depth 0.
@@ -548,8 +642,9 @@ for its remaining fields collectively and stop that block's traversal. This
 bounds cyclic traversal; sharing is not encoded, so a shared child and a copied
 equal child hash alike. `hash_param meaningful total` uses
 `max(0, meaningful)` nodes and `max(0, total)` depth in the same algorithm.
-Hashing functions is allowed and emits code 10; **equality and comparison**,
-not hashing, raise for functional values. No function code or identity enters
+Hashing functions is allowed and emits code 10; equality and comparison of
+visited functional values can raise as specified above (comparison first checks
+identity), whereas hashing does not raise for functions. No function code or identity enters
 the hash.
 
 Fold each byte `b` with 32-bit FNV-1a: initialize `h = 2166136261`, then
