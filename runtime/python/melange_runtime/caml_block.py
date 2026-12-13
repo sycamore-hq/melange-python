@@ -3,7 +3,7 @@
 
 
 class Block(dict):
-    __slots__ = ("ocaml_tag", "ocaml_fields", "ocaml_kind")
+    __slots__ = ("ocaml_tag", "ocaml_fields", "ocaml_kind", "__weakref__")
 
     def __init__(self, values, *, tag, fields, kind="fields"):
         super().__init__(values)

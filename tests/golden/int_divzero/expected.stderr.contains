@@ -1,1 +1,1 @@
-CamlDivisionByZero: integer division by zero
+CamlError: Division_by_zero

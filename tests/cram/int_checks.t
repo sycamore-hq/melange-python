@@ -9,10 +9,10 @@ Integer division honors the real command-line check flag. The default is checked
   > ML
   $ melpy --target python -o checked.py ints.ml
   $ python3 - <<'PY'
-  > from melange_runtime.caml_int32 import CamlDivisionByZero
+  > from melange_runtime.caml_int32 import CamlError
   > try:
   >     import checked
-  > except CamlDivisionByZero:
+  > except CamlError:
   >     print('checked Division_by_zero')
   > else:
   >     raise AssertionError('missing check')

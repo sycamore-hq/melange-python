@@ -29,9 +29,8 @@ Bitwise and, or, xor, and complement also return signed 32-bit values.
 
 `melange_runtime.caml_int32` provides these operations, `to_int32`, and the
 constants `MIN_INT` and `MAX_INT`. Division and remainder by a divisor that
-normalizes to zero raise `CamlDivisionByZero`, a subclass of `ZeroDivisionError`.
-This is one temporary placeholder until NAT-777 installs the OCaml
-`Division_by_zero` exception through the exceptions runtime.
+normalizes to zero raise `CamlError` carrying the shared OCaml exception value
+`melange_runtime.caml_exceptions.Division_by_zero`.
 
 `int64` will use signed 64-bit wraparound, with range `[-2^63, 2^63 - 1]`.
 Its implementation is planned for M5.
@@ -42,6 +41,6 @@ The Python target honors `-mel-no-check-div-by-zero`, as the JavaScript target
 does. Nonzero integer division and remainder still truncate toward zero and
 use signed 32-bit results. With checks disabled, a zero divisor produces `0`
 for division and float NaN for remainder, matching upstream JavaScript coercion
-and remainder. The default checked helpers raise `CamlDivisionByZero` (the
-runtime placeholder until exception lowering is implemented). See
+and remainder. The default checked helpers raise `CamlError` carrying
+`caml_exceptions.Division_by_zero`. See
 [`INT_WIDTH_DIFFS.md`](../tests/golden/INT_WIDTH_DIFFS.md) for regression cases.

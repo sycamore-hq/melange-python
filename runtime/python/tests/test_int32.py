@@ -75,9 +75,9 @@ def test_division_and_remainder(a, b, quotient, remainder):
 @pytest.mark.parametrize("op", [i32.div, i32.mod_])
 @pytest.mark.parametrize("divisor", [0, 1 << 32, -(1 << 4096)])
 def test_division_by_zero(op, divisor):
-    with pytest.raises(i32.CamlDivisionByZero):
+    with pytest.raises(i32.CamlError) as caught:
         op(7, divisor)
-    assert issubclass(i32.CamlDivisionByZero, ZeroDivisionError)
+    assert caught.value.exn is i32.Division_by_zero
 
 
 @pytest.mark.parametrize(

@@ -184,7 +184,7 @@ let () =
           | [Py.If _], Py.Name _ -> true | _ -> false))
         [Lam_primitive.Pdivint; Lam_primitive.Pmodint]) [true; false]);
   run_python []
-    "from melange_runtime import caml_int32 as i\nimport math\nfor fn in [i.div, i.mod_]:\n    try:\n        fn(1, 0)\n    except i.CamlDivisionByZero:\n        pass\n    else:\n        raise AssertionError('missing zero check')\nassert i.div_unchecked(1, 0) == 0\nassert math.isnan(i.mod_unchecked(1, 0))\nassert i.div_unchecked(-2147483648, -1) == -2147483648\nassert i.mod_unchecked(-2147483648, -1) == 0\n" "";
+    "from melange_runtime import caml_int32 as i\nimport math\nfor fn in [i.div, i.mod_]:\n    try:\n        fn(1, 0)\n    except i.CamlError:\n        pass\n    else:\n        raise AssertionError('missing zero check')\nassert i.div_unchecked(1, 0) == 0\nassert math.isnan(i.mod_unchecked(1, 0))\nassert i.div_unchecked(-2147483648, -1) == -2147483648\nassert i.mod_unchecked(-2147483648, -1) == 0\n" "";
   (* Comparison arguments execute once, left to right, including later setup. *)
   let a = seq (say "left") (int 1) in
   let b = branch yes (seq (say "right") (int 2)) (int 0) in
@@ -488,7 +488,7 @@ let () =
     check "unsupported constant block fails closed"
       (rejects (fun () -> value (Lam.const (Lam.Constant.Const_block (0,tag,[]))))))
     [Blk_array;Blk_module [];Blk_module_export;Blk_na "";
-     Blk_class;Blk_extension {exn=false};Blk_record_ext {fields=[||];exn=false}];
+     Blk_class];
   let caml_block = Ident.create_local "caml_block"
   and caml_ref = Ident.create_local "caml_ref" in
   let context = C.create_context ~exports:[caml_block;caml_ref] () in
@@ -615,3 +615,67 @@ let () =
   (* An explicit TAG attribute is still an unsupported custom FFI modifier. *)
   reject (names [||] [|{Lambda.cstr_name=ctor None;tag_name=Some "TAG"}|]);
   print_endline "Match-only constructor layout metadata rejection passed"
+
+let () =
+  let make info args = prim (Pmakeblock (0, info, Asttypes.Mutable)) args in
+  let extension = make (Blk_extension {exn=true}) [str "Unit.E/1"; int 7] in
+  let execute lam assertions =
+    run_python (Py_pass_scope.apply (lower (C.Assign "result") lam)) assertions "" in
+  execute extension
+    "assert result.ocaml_fields == ('MEL_EXN_ID', '_1')\nassert result['_1'] == 7\n";
+  execute (make (Blk_extension {exn=false}) [str "Unit.V/1"; int 8])
+    "assert result['_1'] == 8\n";
+  execute (make (Blk_record_ext {fields=[|"reason"|];exn=true})
+    [str "Unit.Record/1"; str "detail"])
+    "assert result.ocaml_fields == ('MEL_EXN_ID', 'reason')\n";
+  let rejects f = try ignore (f ()); false with Location.Error _ -> true in
+  check "extension record ID collision rejected"
+    (rejects (fun () -> value (make
+      (Blk_record_ext {fields=[|"MEL_EXN_ID"|];exn=true}) [str "E"; str "bad"])));
+  check "constant extension ID collision rejected"
+    (rejects (fun () -> C.const (Lam.Constant.Const_block
+      (0, Blk_record_ext {fields=[|"MEL_EXN_ID"|];exn=false}, []))));
+  execute (prim (Pcreate_extension "Lowering.Fresh") [])
+    "assert result == 'Lowering.Fresh/1'\n";
+  let id = Ident.create_local "caught" in
+  let raised = prim Praise [extension] in
+  List.iter (fun k ->
+    check "try propagates continuations"
+      (match lower k (Lam.try_ raised id (Lam.var id)) with
+      | [Py.Try {handlers=[{type_=Some (Py.Name "Exception"); _}]; _}] -> true
+      | _ -> false)) [C.Return; C.Assign "result"; C.Declare "result"; C.Discard];
+  execute (Lam.try_ raised id (prim Pwrap_exn [Lam.var id]))
+    "assert result['_1'] == 7\n";
+  let e = Ident.create_local "original" in
+  execute (Lam.let_ Lam_compat.Strict e extension
+    (Lam.try_ (Lam.try_ (prim Praise [Lam.var e]) id
+      (prim Praise [Lam.var id])) id
+      (prim (Pintcomp Ceq) [Lam.var e; Lam.var id]))) "assert result is True\n";
+  execute (prim (Pfield (1,Fld_extension)) [extension]) "assert result == 7\n";
+  let record = make (Blk_record_ext {fields=[|"code"|];exn=true})
+    [str "R"; int 1] in
+  List.iter (fun info ->
+    execute (prim (Pfield (1,info)) [record]) "assert result == 1\n")
+    [Fld_record_extension {name="code"}; Fld_na ""];
+  execute (Lam.let_ Lam_compat.Strict e record
+    (seq (prim (Psetfield (1,Fld_record_extension_set "code")) [Lam.var e; int 9])
+      (prim (Pfield (1,Fld_na "")) [Lam.var e]))) "assert result == 9\n";
+  (* Calls under try must retain the frame and its handler, even if self-tail. *)
+  let protected = [Py.Try {body=[Py.Return (Py.Call (Py.Name "f", []))];
+    handlers=[{Py.type_=Some (Py.Name "Exception");name=None;body=[Py.Return Py.Unit]}];
+    orelse=None;finalbody=None}] in
+  check "TCO retains protected call" (Py_pass_tco.maybe_loop "f" [] protected = protected);
+  print_endline "Exception values, handlers, normalization, identity and TCO passed"
+
+let () =
+  let make id = prim (Pmakeblock (0, Blk_extension {exn=true}, Asttypes.Immutable))
+    [str id] in
+  List.iter (fun id ->
+    run_python (Py_pass_scope.apply (lower (C.Assign "result") (make id)))
+      ("assert result is caml_exceptions.nullary(" ^ Printf.sprintf "%S" id ^ ")\n") "")
+    ["Not_found"; "End_of_file"; "Division_by_zero"; "Stack_overflow"; "User.E/1"];
+  let c = Lam.Constant.Const_string {s="User.Constant/1";unicode=false} in
+  run_python (Py_pass_scope.apply (lower (C.Assign "result")
+    (Lam.const (Lam.Constant.Const_block (0, Blk_extension {exn=false}, [c])))))
+    "assert result is caml_exceptions.nullary('User.Constant/1')\n" "";
+  print_endline "Nullary extension singleton lowering passed"
