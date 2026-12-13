@@ -1,0 +1,17 @@
+positive half=Some 6
+negative stops=None
+odd stops=None
+mapped=Some 12
+fallback=Some 99
+kept=Some 4
+fallback calls=1
+text=7!
+unit=None
+unit=Some ()
+None
+Some None
+Some (Some 5)
+min absent=None
+max absent=Some 3
+min present=Some 3
+max present=Some 8

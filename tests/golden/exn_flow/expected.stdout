@@ -1,0 +1,19 @@
+nullary:Stop
+recovered=42
+tuple:read:7
+recovered=42
+record:write:9
+recovered=42
+lookup:Not_found
+recovered=42
+failure:Failure:broken
+recovered=42
+argument:Invalid_argument:negative
+recovered=42
+divide:Division_by_zero
+recovered=42
+exit:Exit
+recovered=42
+inner same=true
+outer same=true
+nested recovery=42
