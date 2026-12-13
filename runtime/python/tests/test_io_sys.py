@@ -2,7 +2,10 @@
 """Regressions for embedded text channel I/O."""
 
 import io
+import random
 import sys
+
+import pytest
 
 from melange_runtime import caml_io as c
 
@@ -61,5 +64,149 @@ def test_text_output_appends_are_incremental(monkeypatch):
         assert c.caml_ml_channel_size_64(ch) == 1000
         assert stream.snapshots == 1
         assert stream.getvalue() == "A" * 1000
+    finally:
+        c.caml_ml_close_channel(ch)
+
+
+
+@pytest.mark.parametrize("text", ["é", "€", "😀", "Aé€😀Z"])
+def test_split_utf8_appends_are_canonical(monkeypatch, text):
+    stream = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", stream)
+    ch = c.caml_ml_open_descriptor_out(1)
+    try:
+        for byte in text.encode("utf-8"):
+            c.caml_ml_output_char(ch, byte)
+        assert stream.getvalue() == text
+        assert c.caml_ml_pos_out(ch) == len(text.encode())
+        assert c.caml_ml_channel_size(ch) == len(text.encode())
+    finally:
+        c.caml_ml_close_channel(ch)
+
+
+def test_host_truncation_invalidates_size(monkeypatch):
+    stream = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", stream)
+    ch = c.caml_ml_open_descriptor_out(1)
+    try:
+        c.caml_ml_output(ch, "ABC", 0, 3)
+        stream.truncate(1)
+        assert stream.getvalue() == "A"
+        assert c.caml_ml_channel_size(ch) == c.caml_ml_channel_size_64(ch) == 1
+        assert c.caml_ml_pos_out(ch) == 3  # truncate preserves the host cursor
+        c.caml_ml_seek_out(ch, 1)
+        c.caml_ml_output_char(ch, ord("B"))
+        assert stream.getvalue() == "AB"
+        assert c.caml_ml_channel_size(ch) == 2
+    finally:
+        c.caml_ml_close_channel(ch)
+
+
+def test_crlf_overwrite_preserves_untouched_tail(monkeypatch):
+    stream = io.StringIO(newline="\r\n")
+    monkeypatch.setattr(sys, "stdout", stream)
+    ch = c.caml_ml_open_descriptor_out(1)
+    try:
+        c.caml_ml_output(ch, "A\n", 0, 2)
+        c.caml_ml_output_char(ch, ord("B"))
+        c.caml_ml_seek_out(ch, 0)
+        c.caml_ml_output_char(ch, ord("X"))
+        assert stream.getvalue() == "X\r\nB"
+        assert c.caml_ml_channel_size(ch) == 4
+        assert c.caml_ml_pos_out(ch) == 1
+    finally:
+        c.caml_ml_close_channel(ch)
+
+
+def test_utf8_overwrite_before_crlf(monkeypatch):
+    stream = io.StringIO(newline="\r\n")
+    monkeypatch.setattr(sys, "stdout", stream)
+    ch = c.caml_ml_open_descriptor_out(1)
+    try:
+        c.caml_ml_output(ch, "é\nZ", 0, 4)
+        c.caml_ml_seek_out(ch, 1)
+        c.caml_ml_output_char(ch, ord("!"))
+        assert stream.getvalue().encode("utf-8", "surrogateescape") == b"\xc3!\r\nZ"
+        assert c.caml_ml_channel_size(ch) == 5
+        assert c.caml_ml_pos_out(ch) == 2
+    finally:
+        c.caml_ml_close_channel(ch)
+
+
+
+def test_existing_surrogate_tail_is_canonicalized(monkeypatch):
+    stream = io.StringIO()
+    stream.write("\udcc3\udca9")
+    monkeypatch.setattr(sys, "stdout", stream)
+    ch = c.caml_ml_open_descriptor_out(1)
+    try:
+        c.caml_ml_output_char(ch, ord("X"))
+        assert stream.getvalue() == "éX"
+        assert c.caml_ml_pos_out(ch) == 3
+    finally:
+        c.caml_ml_close_channel(ch)
+
+
+
+def test_utf8_overwrite_preserves_bare_lf_tail(monkeypatch):
+    stream = io.StringIO(newline="\r\n")
+    monkeypatch.setattr(sys, "stdout", stream)
+    ch = c.caml_ml_open_descriptor_out(1)
+    try:
+        c.caml_ml_output(ch, "é\nZ", 0, 4)
+        c.caml_ml_seek_out(ch, 2)  # replace CR, leaving the existing LF untouched
+        c.caml_ml_output_char(ch, ord("X"))
+        assert stream.getvalue() == "éX\nZ"
+        c.caml_ml_seek_out(ch, 1)
+        c.caml_ml_output_char(ch, ord("!"))
+        assert stream.getvalue().encode("utf-8", "surrogateescape") == b"\xc3!X\nZ"
+    finally:
+        c.caml_ml_close_channel(ch)
+
+
+
+def test_truncation_keeps_intra_character_byte_cursor(monkeypatch):
+    stream = io.StringIO("éZ")
+    monkeypatch.setattr(sys, "stdin", stream)
+    ch = c.caml_ml_open_descriptor_in(0)
+    try:
+        assert c.caml_ml_input_char(ch) == 195
+        stream.truncate(1)
+        assert c.caml_ml_channel_size(ch) == 2
+        assert c.caml_ml_pos_in(ch) == 1
+        assert c.caml_ml_input_char(ch) == 169
+    finally:
+        c.caml_ml_close_channel(ch)
+
+
+
+@pytest.mark.parametrize("newline", ["\n", "", None, "\r", "\r\n"])
+def test_mixed_text_operations_match_byte_buffer(monkeypatch, newline):
+    rng = random.Random(829)
+    stream = io.StringIO(newline=newline)
+    monkeypatch.setattr(sys, "stdout", stream)
+    ch = c.caml_ml_open_descriptor_out(1)
+    reference = io.BytesIO()
+    chunks = [b"A", b"\n", b"\r", b"XY", b"\xc3", b"\xa9",
+              b"\xff", "😀".encode(), b""]
+    try:
+        for _ in range(1000):
+            if rng.randrange(3) == 0:
+                position = rng.randrange(len(reference.getvalue()) + 3)
+                c.caml_ml_seek_out(ch, position)
+                reference.seek(position)
+            else:
+                raw = rng.choice(chunks)
+                # Use the host itself as the newline-translation oracle,
+                # then apply the stored bytes to an independent byte buffer.
+                translated = io.StringIO(newline=newline)
+                translated.write(raw.decode("utf-8", "surrogateescape"))
+                if raw:
+                    reference.write(translated.getvalue().encode("utf-8", "surrogateescape"))
+                c.caml_ml_output_bytes(ch, bytearray(raw), 0, len(raw))
+            expected = reference.getvalue()
+            assert stream.getvalue() == expected.decode("utf-8", "surrogateescape")
+            assert c.caml_ml_pos_out(ch) == reference.tell()
+            assert c.caml_ml_channel_size(ch) == len(expected)
     finally:
         c.caml_ml_close_channel(ch)

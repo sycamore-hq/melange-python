@@ -207,11 +207,24 @@ class _TextView(io.BytesIO):
         super().write(raw)
         super().seek(position)
         self.host_cookie = file.tell()
+        self.host_end = self.cookies[-1]
 
     def _refresh(self):
         file = self.source()
-        if file.tell() != self.host_cookie:
+        cookie = file.tell()
+        try:
+            file.seek(0, os.SEEK_END)
+            end = file.tell()
+        finally:
+            file.seek(cookie)
+        if cookie != self.host_cookie:
             self._load(file)
+        elif end != self.host_end:
+            # Truncate/extend can leave the host cursor unchanged. Keep the
+            # exact byte cursor, including a position inside a UTF-8 character.
+            position = super().tell()
+            self._load(file)
+            super().seek(position)
         return file
 
     def _sync(self, file):
@@ -244,40 +257,114 @@ class _TextView(io.BytesIO):
         self._sync(file)
         return result
 
-    def write(self, raw):
-        file = self._refresh()
-        if super().tell() == self.offsets[-1]:
-            # Write only the appended text. Capture only the newly stored
-            # characters: the host may translate LF to CRLF, so both the byte
-            # offset and cookie must come from the actual resulting stream.
+    def _escape_window(self, index, direction):
+        """Find at most three adjacent one-byte surrogateescape characters."""
+        count = 0
+        data = super().getbuffer()
+        try:
+            while count < 3:
+                char = index - 1 if direction < 0 else index
+                if char < 0 or char + 1 >= len(self.offsets):
+                    break
+                left, right = self.offsets[char:char + 2]
+                if right - left != 1 or data[left] < 128:
+                    break
+                index += direction
+                count += 1
+        finally:
+            data.release()
+        return index
+
+    def _append(self, file, raw):
+        # Only the last 1..3 surrogateescape characters can combine with new
+        # bytes to complete a UTF-8 sequence. Never rescan the existing prefix.
+        last = len(self.offsets) - 1
+        left = self._escape_window(last, -1)
+        data = super().getbuffer()
+        try:
+            prefix = bytes(data[self.offsets[left]:])
+        finally:
+            data.release()
+        text = decode(prefix + raw)
+        escaped = "".join(chr(0xdc00 + byte) for byte in prefix)
+        repair = left != last and text != escaped + decode(raw)
+        if repair:
+            start = self.cookies[left]
+            file.seek(start)
+            file.write(text)
+            file.truncate()
+            super().seek(self.offsets[left])
+            super().truncate()
+            del self.offsets[left + 1:]
+            del self.cookies[left + 1:]
+        else:
             start = file.tell()
             file.write(decode(raw))
-            end = file.tell()
-            appended = bytearray()
-            try:
-                file.seek(start)
-                while file.tell() != end:
-                    char = file.read(1)
-                    if not char:
-                        raise OSError("cannot read appended text")
-                    encoded = encode(char)
-                    appended.extend(encoded)
-                    self.offsets.append(self.offsets[-1] + len(encoded))
-                    self.cookies.append(file.tell())
-            finally:
-                file.seek(end)
-            super().write(appended)
-            self.host_cookie = end
-            return len(raw)
-        count = super().write(raw)
+        end = file.tell()
+        appended = bytearray()
+        try:
+            file.seek(start)
+            while file.tell() != end:
+                char = file.read(1)
+                if not char:
+                    raise OSError("cannot read appended text")
+                encoded = encode(char)
+                appended.extend(encoded)
+                self.offsets.append(self.offsets[-1] + len(encoded))
+                self.cookies.append(file.tell())
+        finally:
+            file.seek(end)
+        super().write(appended)
+        self.host_cookie = self.host_end = end
+        return len(raw)
+
+    def write(self, raw):
+        file = self._refresh()
+        if not raw:
+            return 0
+        if super().tell() == self.offsets[-1]:
+            return self._append(file, raw)
+
+        # StringIO's pickle state records its configured output newline policy.
+        # Only true overwrites need this: append translation is handled directly
+        # by the stream, without snapshots or policy introspection.
+        state = io.StringIO.__getstate__(file) if isinstance(file, io.StringIO) else None
+        newline = state[1] if state is not None else "\n"
+        text = decode(raw)
+        if newline is None:
+            text = text.replace("\r\n", "\n").replace("\r", "\n")
+        elif newline not in ("", "\n"):
+            text = text.replace("\n", newline)
+        stored = encode(text)
         position = super().tell()
-        file.seek(0)
-        file.write(decode(super().getvalue()))
-        file.truncate()
+        left = max(0, bisect.bisect_right(self.offsets, position) - 1)
+        right = min(len(self.offsets) - 1,
+                    bisect.bisect_left(self.offsets, position + len(stored)))
+        left = self._escape_window(left, -1)
+        right = self._escape_window(right, 1)
+        start, finish = self.offsets[left], self.offsets[right]
+        super().write(stored)
+        target = super().tell()
+        data = super().getvalue()
+        patch = decode(data[start:max(finish, target)])
+        if len(patch) == right - left:
+            # Preserve the untouched tail, especially existing CRLFs. Undo
+            # translation only for already-stored CRLFs inside this patch.
+            file.seek(self.cookies[left])
+            file.write(patch.replace("\r\n", "\n") if newline == "\r\n" else patch)
+        elif state is not None:
+            # Changing the number of characters requires shifting the tail.
+            # StringIO's state restore preserves that stored tail verbatim,
+            # including bare LFs and CRLFs, without translating it a second time.
+            io.StringIO.__setstate__(file, (decode(data), newline, 0, state[3]))
+        else:
+            file.seek(0)
+            file.write(decode(data))
+            file.truncate()
         self._load(file)
-        super().seek(position)
+        super().seek(target)
         self._sync(file)
-        return count
+        return len(raw)
 
     def size(self):
         self._refresh()
