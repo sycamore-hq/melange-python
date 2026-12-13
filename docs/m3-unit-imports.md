@@ -130,3 +130,23 @@ types, partial calls, generative exceptions, and keyword/apostrophe/dunder names
 Runtime probes verify exact compilation-unit identity, namespace construction,
 signature hiding, and reordered raw-name lookup. Recursive modules are rejected
 before Lambda optimization; see [unsupported operations](unsupported.md).
+
+NAT-788 checks `open`, `let open`, local `M.(...)`, and `include` through the
+shared frontend. Included fields already appear in the final Lam exports;
+Python publishes their stable names in `__all__` and `__melange_export_names`,
+respecting signature filtering and later shadowing.
+
+OCaml's final signature also contains erased (`Mp_absent`) module aliases.
+Python recovers these aliases after lowering the runtime bindings, and allocates
+their public names together with the runtime fields in signature order. Alias
+paths resolve to imported units or existing module objects; dotted paths use the
+receiver's export map. This applies with and without `-no-alias-deps`, including
+alias-only units and Dune-style `module B = B` maps. Accessing an alias from Python
+imports its target normally, so Python initializes that dependency once even
+when OCaml could omit that dependency with `-no-alias-deps`. Hidden aliases stay
+outside the public exports. Empty units still publish empty export metadata.
+
+`tests/packages/open_include` compares stdout byte-for-byte with native OCaml
+5.3.0 and checks direct Python calls, star imports, alias-only files, transitive
+and constrained aliases, nested paths, sanitized-name collisions, initialization,
+and filtered/shadowed includes under `@runtest`.

@@ -188,7 +188,7 @@ let module_field ctx id name =
         let exports = List.filter_map signature ~f:(function
           | Types.Sig_value (_, {val_kind = Types.Val_prim _; _}, _) -> None
           | Types.Sig_value (id, _, _) | Types.Sig_typext (id, _, _, _)
-          | Types.Sig_module (id, Types.Mp_present, _, _, _)
+          | Types.Sig_module (id, _, _, _, _)
           | Types.Sig_class (id, _, _, _) -> Some id
           | _ -> None) in
         let names = Py_ident.create ~exports in
@@ -940,10 +940,57 @@ let dump_groups groups =
           Format.eprintf "%a@." Lam_group.pp_group group)
   | _ -> ()
 
-let render ~exports ~dependencies ~required_globals groups =
+(* OCaml erases aliases (Mp_absent) from the runtime module block, even in
+   ordinary alias-only units. Python callers still need those public fields.
+   Recover only aliases in the final signature, never hidden implementation
+   bindings, and include them in the same public-name allocation as values. *)
+let render ~signature ~exports ~dependencies ~required_globals groups =
+  let aliases = List.filter_map signature ~f:(function
+    | Types.Sig_module (id, Types.Mp_absent,
+        {Types.md_type = Types.Mty_alias path; _}, _, _) -> Some (id, path)
+    | _ -> None) in
+  let exports = if aliases = [] then exports else
+    List.filter_map signature ~f:(fun item ->
+      let id = match item with
+        | Types.Sig_value (id, _, _) | Types.Sig_typext (id, _, _, _)
+        | Types.Sig_module (id, _, _, _, _) | Types.Sig_class (id, _, _, _) -> Some id
+        | _ -> None in
+      Option.bind id ~f:(fun id ->
+        match List.find_opt exports ~f:(fun e -> Ident.name e = Ident.name id) with
+        | Some e -> Some e
+        | None -> if List.exists aliases ~f:(fun (a, _) -> Ident.same a id)
+            then Some id else None)) in
   dump_groups groups;
   let ctx = create_context ~exports () in
   let program = List.concat (List.map groups ~f:(lower_group ctx)) in
+  let alias_uses_stdlib = ref false in
+  let rec alias_path seen = function
+    | Path.Pident id when Ident.global id ->
+        if Ident.name id = "Stdlib" then (
+          alias_uses_stdlib := true;
+          Py.Name "_mel_stdlib")
+        else Py.Name (module_name ctx id)
+    | Path.Pident id ->
+        if List.exists seen ~f:(Ident.same id) then
+          unsupported_at Location.none "cyclic module alias";
+        (match List.find_opt aliases ~f:(fun (a, _) -> Ident.same a id) with
+        | Some (_, path) -> alias_path (id :: seen) path
+        | None ->
+            (match List.find_opt exports ~f:(fun e -> Ident.name e = Ident.name id) with
+            | Some e -> Py.Name (binding_name ctx e)
+            | None -> unsupported_at Location.none ("module alias " ^ Ident.name id)))
+    | Path.Pdot (parent, field) ->
+        Py.Runtime ("caml_module.get", [alias_path seen parent; Py.Str field])
+    | Path.Papply _ -> unsupported_at Location.none "functor module alias"
+    | Path.Pextra_ty _ -> unsupported_at Location.none "type module alias"
+  in
+  let alias_bindings = List.map aliases ~f:(fun (id, path) ->
+    Py.Assign (binding_name ctx id, alias_path [id] path)) in
+  let program =
+    (if !alias_uses_stdlib then
+      [Py.ImportFrom {module_ = "melange_runtime.shim";
+        names = [("Stdlib", Some "_mel_stdlib")]}] else [])
+    @ program @ alias_bindings in
   Lam_module_ident.Hash_set.iter dependencies ~f:(fun dep ->
     if Ident.name dep.id <> "Stdlib" && not (Lam_compile_env.is_pure_module dep)
     then ignore (module_name ctx dep.id));
