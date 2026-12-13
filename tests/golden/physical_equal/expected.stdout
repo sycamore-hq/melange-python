@@ -1,0 +1,12 @@
+distinct refs
+unequal refs
+aliased refs
+equal alias
+equal integers
+not unequal integers
+distinct integers
+unequal integers
+same closure
+equal closure alias
+distinct closures
+unequal closures

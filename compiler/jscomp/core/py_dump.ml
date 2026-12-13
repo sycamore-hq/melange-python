@@ -341,6 +341,12 @@ let render (program : Py.program) =
     Buffer.add_string buf "from melange_runtime.stdio import print_endline\n\n";
   if uses_runtime "caml_int32" program then
     Buffer.add_string buf "from melange_runtime import caml_int32\n\n";
+  if uses_runtime "caml_ref" program then
+    Buffer.add_string buf "from melange_runtime import caml_ref\n\n";
+  if uses_runtime "caml_phys" program then
+    Buffer.add_string buf "from melange_runtime import caml_phys\n\n";
+  if uses_runtime "caml_polyvar" program then
+    Buffer.add_string buf "from melange_runtime import caml_polyvar\n\n";
   dump_block buf 0 program;
   Buffer.contents buf
 

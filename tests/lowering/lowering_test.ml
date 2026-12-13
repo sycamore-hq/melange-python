@@ -3,7 +3,7 @@
 open Melangelib
 module C = Lam_compile_python
 let ctx = C.create_context
-let str s = Lam.const (Lam.Constant.Const_pointer s)
+let str s = Lam.const (Lam.Constant.Const_string { s; unicode = false })
 let condition = Ident.create_local "condition"
 let yes = Lam.var condition
 let log args =
@@ -278,3 +278,156 @@ let () =
        Lam_group.Nop (log [Lam.var range])] in
   run_python (Py_pass_scope.apply program) "" "body\nuser range\n";
   print_endline "Loop and mutable-variable lowering regressions passed"
+
+(* NAT-770: construct grouped Lam directly, including forms optimized away by
+   the source frontend. Every scope/capture assertion executes printed Python. *)
+let fn params body = Lam.function_ ~arity:(List.length params) ~params ~body
+    ~attr:Lambda.default_function_attribute
+let call ?(status=Lam.App_infer_full) f args = Lam.apply f args
+    { ap_loc = Location.none; ap_inlined = Lambda.Default_inline; ap_status = status }
+let execute lam assertions =
+  let program = C.lower (ctx ()) (C.Declare "result") lam in
+  run_python (Py_pass_scope.apply program) assertions ""
+let fails thunk = try ignore (thunk ()); false with Location.Error _ -> true
+
+let () =
+  let x = Ident.create_local "class" and y = Ident.create_local "len" in
+  execute (call (fn [] (int 42)) []) "assert result == 42\n";
+  execute (call (fn [x] (Lam.var x)) [int 9]) "assert result == 9\n";
+  execute (call (fn [x;y] (prim Paddint [Lam.var x; Lam.var y])) [int 1;int 2])
+    "assert result == 3\n";
+  check "unknown application fails closed" (fails (fun () ->
+    value (call ~status:Lam.App_na (Lam.var x) [int 1])));
+  check "known mismatch fails despite full status" (fails (fun () ->
+    value (call (fn [x;y] (int 0)) [int 1])));
+  check "recursive data fails closed" (fails (fun () ->
+    value (Lam.letrec [x, int 0] (Lam.var x))));
+  let f = Ident.create_local "fact" in
+  let fact = fn [x] (branch (prim (Pintcomp Lam_compat.Integer_comparison.Cle) [Lam.var x; int 1])
+      (int 1) (prim Pmulint [Lam.var x;
+        call (Lam.var f) [prim Psubint [Lam.var x;int 1]]])) in
+  execute (Lam.letrec [f,fact] (call (Lam.var f) [int 6])) "assert result == 720\n";
+  let g = Ident.create_local "odd" in
+  let recur other base = fn [x] (branch (prim (Pintcomp Ceq) [Lam.var x;int 0])
+      (int base) (call (Lam.var other) [prim Psubint [Lam.var x;int 1]])) in
+  execute (Lam.letrec [f,recur g 1;g,recur f 0] (call (Lam.var f) [int 6]))
+    "assert result == 1\n";
+  let outer = Ident.create_local "outer" in
+  let inner = fn [] (seq (Lam.assign outer (prim Paddint [Lam.mutvar outer;int 1]))
+      (Lam.mutvar outer)) in
+  let middle = fn [] (call inner []) in
+  let expr = call (fn [] (Lam.mutlet outer (int 0)
+      (seq (call middle []) (Lam.mutvar outer)))) [] in
+  let program = lower (C.Declare "result") expr in
+  check "nonlocal declaration" (let text = Py_dump.render program in
+    List.mem ("nonlocal " ^ C.py_ident outer)
+      (List.map String.trim (String.split_on_char '\n' text)));
+  run_python (Py_pass_scope.apply program) "assert result == 1\n" "";
+  let global = lower (C.Declare "result")
+      (Lam.mutlet outer (int 0) (seq (call middle []) (Lam.mutvar outer))) in
+  check "global declaration" (List.mem ("global " ^ C.py_ident outer)
+      (List.map String.trim (String.split_on_char '\n' (Py_dump.render global))));
+  run_python (Py_pass_scope.apply global) "assert result == 1\n" "";
+  execute (call (call (fn [x] (fn [y]
+      (prim Paddint [Lam.var x;Lam.var y]))) [int 3]) [int 4])
+    "assert result == 7\n";
+  (* An inner binding with the same spelling has a different compiler stamp. *)
+  let shadow = Ident.create_local "outer" in
+  execute (call (fn [] (Lam.mutlet outer (int 3)
+      (seq (call (fn [] (Lam.mutlet shadow (int 8)
+        (Lam.assign shadow (int 9)))) []) (Lam.mutvar outer)))) [])
+    "assert result == 3\n";
+  print_endline "Function, recursion, direct call and lexical mutation tests passed"
+
+let () =
+  let i = Ident.create_local "i" and j = Ident.create_local "j" in
+  let local = Ident.create_local "local" in
+  let capture body assertions =
+    let program = lower C.Discard body in
+    run_python (Py_pass_scope.apply
+      ([Py.Assign ("captures", Py.List []);
+        Py.Assign ("print_endline", Py.Attr (Py.Name "captures", "append"))] @ program))
+      assertions "" in
+  capture (Lam.for_ i (int 0) (int 4) Asttypes.Upto
+    (Lam.let_ Lam_compat.Strict local (Lam.var i)
+      (log [fn [] (Lam.var local)])))
+    "assert [f() for f in captures] == list(range(5))\n";
+  capture (Lam.for_ i (int 0) (int 1) Asttypes.Upto
+    (Lam.for_ j (int 0) (int 1) Asttypes.Upto
+      (log [fn [] (prim Paddint [prim Pmulint [Lam.var i;int 10];Lam.var j])])) )
+    "assert [f() for f in captures] == [0, 1, 10, 11]\n";
+  capture (Lam.mutlet i (int 0)
+    (Lam.while_ (prim (Pintcomp Clt) [Lam.mutvar i;int 5])
+      (Lam.mutlet local (Lam.mutvar i)
+        (seq (log [fn [] (seq (Lam.assign local
+          (prim Paddint [Lam.mutvar local;int 1])) (Lam.mutvar local))])
+          (Lam.assign i (prim Paddint [Lam.mutvar i;int 1]))))))
+    "assert [f() for f in captures] == [1, 2, 3, 4, 5]\nassert [f() for f in captures] == [2, 3, 4, 5, 6]\n";
+  print_endline "For, nested loop and mutable while closure tests passed"
+
+let () =
+  let x = Ident.create_local "unit" in
+  execute (call (fn [x] (Lam.var x)) [Lam.const (Lam.Constant.Const_js_undefined {is_unit=true})])
+    "assert result is None\n";
+  let expression = call (seq (say "callee") (fn [x] (Lam.var x)))
+      [seq (say "argument") (int 7)] in
+  run_python (Py_pass_scope.apply (lower (C.Declare "result") expression))
+    "assert result == 7\n" "callee\nargument\n";
+  let x = Ident.create_local "loop_local" and i = Ident.create_local "i" in
+  let body = Lam.for_ i (int 0) (int 1) Asttypes.Upto
+      (Lam.mutlet x (Lam.var i)
+        (seq (log [fn [] (Lam.assign x (prim Paddint [Lam.mutvar x;int 10]))])
+          (log [fn [] (Lam.mutvar x)]))) in
+  let program = lower C.Discard body in
+  run_python (Py_pass_scope.apply
+    ([Py.Assign ("captures", Py.List []);
+      Py.Assign ("print_endline", Py.Attr (Py.Name "captures", "append"))] @ program))
+    "captures[0]()\nassert captures[1]() == 10\nassert captures[3]() == 1\ncaptures[2]()\nassert captures[3]() == 11\n" "";
+  print_endline "Unit parameters, call order and shared loop cells passed"
+
+(* Source partial/over-application can normalize before this boundary. Only
+   surviving Lam forms need a Curry runtime: known full App_na is direct, but
+   partial/over-applied functions and unknown App_na remain fail-closed. *)
+let () =
+  let x = Ident.create_local "x" and y = Ident.create_local "y" in
+  let f = fn [x;y] (prim Paddint [Lam.var x;Lam.var y]) in
+  execute (call ~status:Lam.App_na f [int 2;int 3]) "assert result == 5\n";
+  List.iter (fun status ->
+    List.iter (fun args ->
+      check "surviving non-full Lam requires Curry" (fails (fun () ->
+        value (call ~status f args)))) [[int 2];[int 2;int 3;int 4]])
+    [Lam.App_na;Lam.App_infer_full];
+  print_endline "Approved normalized-call and fail-closed Lam boundary passed"
+
+let () =
+  let left = Ident.create_local "left" and right = Ident.create_local "right" in
+  let check_pair setup expected =
+    List.iter (fun (cmp, expected) ->
+      let program = lower (C.Declare "result")
+          (prim (Pintcomp cmp) [Lam.var left;Lam.var right]) in
+      run_python (setup @ Py_pass_scope.apply program)
+        ("assert result is " ^ (if expected then "True\n" else "False\n")) "")
+      [Lam_compat.Integer_comparison.Ceq,expected;Cne,not expected] in
+  let l = C.py_ident left and r = C.py_ident right in
+  let ref_cell = Py.Runtime ("caml_ref.make", [Py.Int 0]) in
+  check_pair [Py.Assign (l,ref_cell);Py.Assign (r,ref_cell)] false;
+  check_pair [Py.Assign (l,ref_cell);Py.Assign (r,Py.Name l)] true;
+  check_pair [Py.Assign (l,Py.Runtime ("caml_int32.add", [Py.Int 1000;Py.Int 1]));
+    Py.Assign (r,Py.Int 1001)] true;
+  check_pair [Py.Assign (l,Py.Bool true);Py.Assign (r,Py.Int 1)] false;
+  let closure = Py.Lambda {params=[];body=Py.Int 0} in
+  check_pair [Py.Assign (l,closure);Py.Assign (r,closure)] false;
+  check_pair [Py.Assign (l,closure);Py.Assign (r,Py.Name l)] true;
+  print_endline "Physical equality and inequality lowering passed"
+
+let () =
+  let tag name = Lam.const (Lam.Constant.Const_pointer name) in
+  check "constant polyvariant retains distinct runtime category"
+    (value (tag "Tag") = ([], Py.Runtime ("caml_polyvar.poly_tag", [Py.Str "Tag"])));
+  execute (prim (Pintcomp Ceq) [tag "TagaByhPYOm";tag "TageaMIUBgY"])
+    "assert result is True\n";
+  execute (prim (Pintcomp Cne) [tag "TagaByhPYOm";tag "TageaMIUBgY"])
+    "assert result is False\n";
+  execute (prim (Pintcomp Ceq) [tag "Tag";str "Tag"])
+    "assert result is False\n";
+  print_endline "Constant polyvariant physical equality lowering passed"
