@@ -8,7 +8,9 @@ import subprocess
 import sys
 
 os.environ["MELANGELIB"] = os.pathsep.join(str(Path(p).resolve()) for p in os.environ["MELANGELIB"].split(os.pathsep))
-os.environ["PYTHONPATH"] = str(Path(os.environ["PYTHONPATH"]).resolve())
+os.environ.pop("PYTHONPATH", None)
+runtime = Path("melange_runtime").resolve()
+installer = Path("../../../scripts/install-python-runtime.py").resolve()
 
 compiler = str(Path(sys.argv[1]).resolve())
 
@@ -24,7 +26,7 @@ assert imports.count('B') == 1, source
 assert 'B.f' in source and 'B.x' in source, source
 output = subprocess.check_output([sys.executable, 'A.py'])
 assert output == Path('expected.stdout').read_bytes(), output
-# Run from a clean parent with only the parent and runtime on PYTHONPATH.
+# Run from a clean parent with a local runtime and no PYTHONPATH.
 Path('package_parent').mkdir()
 run(sys.executable, '../../../scripts/init-python-package.py', 'package_parent/pkg')
 for unit in ('b', 'a'):
@@ -34,8 +36,8 @@ for unit in ('b', 'a'):
 package_parent = Path('package_parent').resolve()
 assert (package_parent / 'pkg/__init__.py').is_file()
 assert (package_parent / 'pkg/A.py').is_file() and (package_parent / 'pkg/B.py').is_file()
-package_env = dict(os.environ, PYTHONPATH=os.pathsep.join(
-    [str(package_parent), os.environ['PYTHONPATH']]))
+run(sys.executable, str(installer), str(runtime), str(package_parent))
+package_env = dict(os.environ)
 probe = ('import sys; import pkg.A, pkg.B; '
          'assert pkg.A.B is pkg.B; assert "B" not in sys.modules')
 assert subprocess.check_output([sys.executable, '-c', probe],
@@ -58,6 +60,7 @@ assert subprocess.check_output([sys.executable, '-m', 'pkg.A'],
                                cwd=package_parent, env=package_env) == output
 # Flat script and module execution continue to resolve top-level siblings.
 assert subprocess.check_output([sys.executable, '-m', 'A']) == output
+assert subprocess.check_output([sys.executable, '-m', 'Main'], cwd='dist') == output
 
 # The compiler's .cmi format differs from native OCaml: isolate native artifacts.
 Path('native').mkdir(exist_ok=True)
@@ -108,6 +111,7 @@ print('unit keyword, builtin, constructor collisions and sorted imports passed')
 def regression(name, sources, expected, interfaces=None):
     """Build Python and native in separate directories, compare stdout bytes."""
     Path(name).mkdir()
+    run(sys.executable, str(installer), str(runtime), name)
     os.chdir(name)
     for filename, source in (interfaces or {}).items():
         Path(filename + '.mli').write_text(source)
@@ -203,6 +207,7 @@ regression('dunder_exports', {
 # Defining an OCaml __name__ must preserve Python's entry-point identity, both
 # when run as __main__ and imported; also exercise the uncaught-error handler.
 Path('main_dunder').mkdir()
+run(sys.executable, str(installer), str(runtime), 'main_dunder')
 os.chdir('main_dunder')
 Path('entry.ml').write_text('let __name__ = "x"\nlet () = failwith "dunder entry"\n')
 run(compiler, '--target', 'python', '-I', '.', '-o', 'Entry.py', 'entry.ml')

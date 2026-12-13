@@ -1,4 +1,6 @@
 ; SPDX-License-Identifier: MIT
+; Standalone IR execution probes write to temporary directories outside Dune
+; output roots, so they still need an explicit runtime search path.
 (rule
  (alias runtest)
  (deps (source_tree ../../runtime/python))

@@ -1,3 +1,5 @@
+  $ unset PYTHONPATH
+
 Export names are stable, and sanitized exports do not overwrite one another.
 
   $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
@@ -32,4 +34,4 @@ Export names are stable, and sanitized exports do not overwrite one another.
           caml_exceptions.handle_uncaught(__melange_uncaught)
       else:
           raise
-  $ PYTHONPATH=../../runtime/python python3 -c 'import names; assert names.source__debug__ == "debug export"; assert names.source__debug___ == "literal debug export"; assert names.foo == "plain"; assert names.def_ == "keyword"; assert names.len_ == "builtin"; assert names.x_prime == "apostrophe"; assert names.x_prime_ == "literal"; assert names.source_mel_tmp_0_ == "source temporary"'
+  $ python3 -c 'import names; assert names.source__debug__ == "debug export"; assert names.source__debug___ == "literal debug export"; assert names.foo == "plain"; assert names.def_ == "keyword"; assert names.len_ == "builtin"; assert names.x_prime == "apostrophe"; assert names.x_prime_ == "literal"; assert names.source_mel_tmp_0_ == "source temporary"'

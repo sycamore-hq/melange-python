@@ -29,13 +29,14 @@ Dune regenerates a temporary include and compares it to the checked-in file on
 and rejects incomplete case directories.
 
 All cases share `run_case.py` and the `golden-deps` build alias in `dune`.
-Each generated case also declares the library CMI/CMJ files and runtime source
-tree as direct dependencies so they are available in Dune copy sandboxes. The generator
-sets the shared in-tree `MELANGELIB` paths and runtime location; the runner sets
-`PYTHONPATH` to that runtime location for `python3`. No installed Melange library
-is queried. Compilation and execution use a temporary directory, keeping build
-artifacts out of case directories. Dune tracks the runtime source tree so runtime
-changes rerun the cases. Each mismatch reports the case, phase, and stream or exit
+Each generated rule owns a directory target `_<case>` containing compiled Python
+and a complete `melange_runtime/`. It invokes `scripts/install-python-runtime.py`
+with a direct `(source_tree ../../runtime/python/melange_runtime)` dependency,
+so runtime edits, additions and deletions rebuild the output. The installer
+copies only Python sources, excluding tests and caches, and replaces stale runtime
+files without changing the generated modules or an existing `__init__.py`.
+The runner explicitly removes `PYTHONPATH` before compilation and execution.
+Library CMI/CMJ dependencies and in-tree `MELANGELIB` keep builds self-contained. Each mismatch reports the case, phase, and stream or exit
 status. Unified diffs display byte strings to make trailing newlines, CRs, and
 non-UTF-8 bytes visible.
 

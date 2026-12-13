@@ -1,3 +1,5 @@
+  $ unset PYTHONPATH
+
 Unknown calls dispatch through Curry; a source export named curry stays safe.
 
   $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
@@ -16,7 +18,7 @@ Unknown calls dispatch through Curry; a source export named curry stays safe.
   curry._3
   $ grep 'curry_._arity' partial.py
       curry_._arity = 3
-  $ PYTHONPATH=../../runtime/python python3 partial.py
+  $ python3 partial.py
   returning
   6
 

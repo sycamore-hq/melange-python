@@ -1,3 +1,5 @@
+  $ unset PYTHONPATH
+
 Self tail calls disappear from the emitted loop. Protected calls still execute
 inside their try block, where exceptions from the recursive call are caught.
 
@@ -29,5 +31,5 @@ inside their try block, where exceptions from the recursive call are caught.
   > print("loop has no self call; try retains self call")
   > PY
   loop has no self call; try retains self call
-  $ PYTHONPATH=../../runtime/python python3 tail.py
+  $ python3 tail.py
   tail and try passed

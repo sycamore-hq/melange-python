@@ -1,8 +1,9 @@
+  $ unset PYTHONPATH
+
 Uncaught CamlError values are fatal only at the program entry point. Exact
 stderr comparisons below also reject every Python traceback line.
 
   $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
-  $ export PYTHONPATH=../../runtime/python
   $ cat > failing.ml <<'ML'
   > (* SPDX-License-Identifier: MIT *)
   > let () = failwith "boom"
