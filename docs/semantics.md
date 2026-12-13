@@ -151,8 +151,10 @@ Generated module globals carry a reserved `__melange_compiled__` marker whose
 value is the runtime sentinel `COMPILED_MODULE_MARKER` (checked by identity). At a
 foreign boundary, recursion exhaustion originating in a compiled OCaml frame
 or its runtime helpers remains `Stack_overflow`, including Python callbacks.
-The classifier scans the traceback for marked OCaml frames after excluding
-the foreign operation’s own guard frame. An inner foreign call converts its
+Foreign invocation, attribute access/assignment, and global lookup guards live
+in runtime helpers, so compiled guard frames never contaminate saved Python
+tracebacks. The classifier scans the traceback for marked OCaml callback frames,
+even when a saved exception or failed future is raised repeatedly. An inner foreign call converts its
 Python errors before an outer callback guard sees them.
 Recursion originating in foreign Python remains `Py.Exn.Error`. Exception
 messages canonicalize their UTF-8/surrogateescape bytes like other OCaml strings.

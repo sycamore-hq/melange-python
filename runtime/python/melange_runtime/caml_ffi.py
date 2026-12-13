@@ -5,8 +5,35 @@ import builtins as _builtins
 import sys as _sys
 import types as _types
 
-get_attribute = _builtins.getattr
-set_attribute = _builtins.setattr
+from .caml_exceptions import CamlError, foreign_error
+
+
+def call(fn, *args):
+    """Guard invocation here so saved Python tracebacks contain no OCaml guard."""
+    try:
+        return fn(*args)
+    except CamlError:
+        raise
+    except Exception as exc:
+        raise foreign_error(exc) from None
+
+
+def get_attribute(obj, name):
+    try:
+        return _builtins.getattr(obj, name)
+    except CamlError:
+        raise
+    except Exception as exc:
+        raise foreign_error(exc) from None
+
+
+def set_attribute(obj, name, value):
+    try:
+        _builtins.setattr(obj, name, value)
+    except CamlError:
+        raise
+    except Exception as exc:
+        raise foreign_error(exc) from None
 
 
 def get_global(name):
@@ -23,5 +50,9 @@ def get_global(name):
         if name in namespace:
             return namespace[name]
         raise NameError(f"name {name!r} is not defined", name=name)
+    except CamlError:
+        raise
+    except Exception as exc:
+        raise foreign_error(exc) from None
     finally:
         del frame

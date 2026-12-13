@@ -687,18 +687,7 @@ and lower_prim ctx ~loc primitive args =
         pre @ setup @ [Py.Assign (tmp, value)], values @ [Py.Name tmp]) in
       let operation, result = Py_compile_external_call.lower ~loc
         ~imports:ctx.python_imports spec arg_types values in
-      let result_name = fresh_temp ctx in
-      let caught = fresh_temp ctx in
-      pre @ [Py.Try {
-        body = operation @ [Py.Assign (result_name, result)];
-        handlers = [
-          {Py.type_ = Some (Py.Attr (Py.Name "caml_exceptions", "CamlError"));
-           name = None; body = [Py.Raise {exc = None; cause = None}]};
-          {Py.type_ = Some (Py.Name "Exception"); name = Some caught;
-           body = [Py.Raise {
-             exc = Some (Py.Runtime ("caml_exceptions.foreign_error", [Py.Name caught]));
-             cause = Some Py.Unit}]}];
-        orelse = None; finalbody = None}], Py.Name result_name
+      pre @ operation, result
   | Lam_primitive.Pinit_mod | Pupdate_mod ->
       unsupported_at loc "recursive modules (module rec init/update)"
   | Lam_primitive.Psequand | Psequor ->

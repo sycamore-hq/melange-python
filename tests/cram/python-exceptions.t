@@ -137,6 +137,54 @@ status. Reloading the compiled library must never allocate a second ID.
   foreign exceptions ok
 
 
+Saved foreign exceptions and failed futures keep their origin on repeated calls.
+A future that ran an OCaml callback retains the callback's Stack_overflow.
+
+  $ cat > Reused.py <<'PY'
+  > def recurse(): return recurse()
+  > try: recurse()
+  > except RecursionError as e: saved = e
+  > def fail(): raise saved
+  > PY
+  $ cat > FutureSupport.py <<'PY'
+  > from concurrent.futures import ThreadPoolExecutor
+  > from Reused import recurse
+  > with ThreadPoolExecutor(max_workers=1) as pool:
+  >     future = pool.submit(recurse)
+  > def callback_future(f):
+  >     with ThreadPoolExecutor(max_workers=1) as pool:
+  >         future = pool.submit(f, None)
+  >     return future
+  > PY
+  $ cat > reused.ml <<'ML'
+  > external fail : unit -> unit = "fail" [@@py.module "Reused"]
+  > type future
+  > external future : future = "future" [@@py.module "FutureSupport"]
+  > external callback_future : (unit -> unit) -> future = "callback_future" [@@py.module "FutureSupport"]
+  > external result : future -> unit = "result" [@@py.send]
+  > let check f =
+  >   try f (); assert false with
+  >   | Stack_overflow -> assert false
+  >   | Py.Exn.Error e -> print_endline (Py.Exn.name e)
+  > let rec deep s = let n = int_of_string s in n + deep s
+  > let () =
+  >   check fail; check fail;
+  >   check (fun () -> result future); check (fun () -> result future);
+  >   let ocaml = callback_future (fun () -> ignore (deep "1")) in
+  >   let stack () = try result ocaml; assert false with Stack_overflow -> print_endline "Stack_overflow" in
+  >   stack (); stack ()
+  > ML
+  $ melpy --target python -ppx melppx -I . -o Reused_main.py reused.ml
+  $ env -u PYTHONPATH python3 -m py_compile Reused.py FutureSupport.py Reused_main.py
+  $ env -u PYTHONPATH python3 Reused_main.py
+  RecursionError
+  RecursionError
+  RecursionError
+  RecursionError
+  Stack_overflow
+  Stack_overflow
+
+
 An unrelated compilation unit named Py retains generative constructor identity.
 Compile without the authentic py library on its search path.
 

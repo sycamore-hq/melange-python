@@ -87,25 +87,22 @@ def foreign_error(exc):
 
 
 def _ocaml_recursion_origin(exc):
-    """Find OCaml evaluation frames after the foreign call's own boundary."""
+    """Find authenticated OCaml callbacks anywhere in the Python traceback."""
     tb = exc.__traceback__
     frame = None
-    boundary = sys._getframe(2)  # foreign_error's caller: the FFI guard.
     try:
         while tb is not None:
             frame = tb.tb_frame
-            # The guard itself is compiled OCaml even for a pure Python
-            # failure. Callback frames further down the traceback are evidence
-            # of OCaml evaluation, including helpers that enter Python stdlib.
-            if (frame is not boundary
-                    and frame.f_globals.get("__melange_compiled__")
+            # Guards live in caml_ffi, so even reused foreign tracebacks
+            # contain compiled frames only when a real callback ran.
+            if (frame.f_globals.get("__melange_compiled__")
                     is COMPILED_MODULE_MARKER):
                 return True
             tb = tb.tb_next
         return False
     finally:
         # Never retain the callback's locals or traceback via inspection.
-        del frame, tb, boundary
+        del frame, tb
 
 
 def python_exception_name(exc):

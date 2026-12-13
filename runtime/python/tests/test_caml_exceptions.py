@@ -5,7 +5,7 @@ import weakref
 
 import pytest
 
-from melange_runtime import caml_exceptions as exn, caml_int32
+from melange_runtime import caml_exceptions as exn, caml_int32, caml_ffi
 from melange_runtime.caml_block import Block
 
 
@@ -308,8 +308,20 @@ def test_foreign_recursion_boundary_is_not_origin():
     foreign = {}
     exec("def recurse(): return recurse()", foreign)
     namespace = {"__melange_compiled__": exn.COMPILED_MODULE_MARKER,
-                 "recurse": foreign["recurse"], "exn": exn}
+                 "recurse": foreign["recurse"], "caml_ffi": caml_ffi}
     exec("def boundary():\n"
-         "    try: recurse()\n"
-         "    except RecursionError as exc: return exn.foreign_error(exc)", namespace)
-    assert namespace["boundary"]().value["MEL_EXN_ID"] is exn.PY_EXN_ERROR_ID
+         "    return caml_ffi.call(recurse)", namespace)
+    with pytest.raises(exn.CamlError) as error:
+        namespace["boundary"]()
+    assert error.value.value["MEL_EXN_ID"] is exn.PY_EXN_ERROR_ID
+
+
+def test_reused_recursion_error_keeps_foreign_identity():
+    saved = RecursionError("saved")
+    def fail():
+        raise saved
+    for _ in range(3):
+        with pytest.raises(exn.CamlError) as error:
+            caml_ffi.call(fail)
+        assert error.value.value["MEL_EXN_ID"] is exn.PY_EXN_ERROR_ID
+        assert error.value.value["_1"] is saved

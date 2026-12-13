@@ -529,3 +529,8 @@ NAT-799 recursion-origin review corrections use a runtime sentinel by identity,
 and scan all traceback frames except the executing FFI guard itself. This
 preserves callback OCaml recursion through Python stdlib helpers, without
 reclassifying nested foreign recursion or a Python module's boolean marker.
+
+NAT-799 saved-exception correction emits runtime caml_ffi guards for invocation,
+attribute access/assignment, and global lookup. Generated units no longer host
+foreign-operation exception guards, so reused exceptions and failed futures
+cannot acquire stale compiled guard frames that impersonate callbacks.
