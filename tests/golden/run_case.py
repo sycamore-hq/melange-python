@@ -21,6 +21,11 @@ def compare(case: Path, result: subprocess.CompletedProcess, phase: str) -> bool
         reference = case / f'expected.{stream}'
         expected = reference.read_bytes() if reference.exists() else b''
         actual = getattr(result, stream)
+        contains = case / f'expected.{stream}.contains'
+        if contains.exists():
+            if contains.read_bytes().strip() in actual:
+                continue
+            expected = contains.read_bytes()
         if expected == actual:
             continue
         ok = False
