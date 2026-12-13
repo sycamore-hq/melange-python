@@ -259,3 +259,33 @@ def test_python_exception_message_fallback_and_bytes():
     assert exn.python_exception_name(Broken()) == "Broken"
     assert exn.python_exception_message(Broken()) == "_"
     assert exn.python_exception_message(ValueError("é\udcff\ud800")) == "é\udcff\\ud800"
+
+
+@pytest.mark.parametrize("message, expected", [
+    ("\udcc3\udca9", "é"),
+    ("\udcff", "\udcff"),
+    ("\ud800", "\\ud800"),
+])
+def test_foreign_message_is_canonical(message, expected):
+    original = ValueError(message)
+    assert exn.python_exception_message(original) == expected
+    assert exn.format_exception(exn.foreign_error(original).value) == (
+        f"Py.Exn.Error(ValueError: {expected})")
+
+
+@pytest.mark.parametrize("namespace, ocaml_origin", [
+    ({"__melange_compiled__": True}, True),
+    ({"__name__": "melange_runtime.curry"}, True),
+    ({"__name__": "melange_runtime.caml_ffi"}, False),
+    ({"__name__": "foreign"}, False),
+])
+def test_recursion_origin(namespace, ocaml_origin):
+    namespace = dict(namespace)
+    exec("def recurse(): return recurse()", namespace)
+    try:
+        namespace["recurse"]()
+    except RecursionError as original:
+        error = exn.foreign_error(original)
+    assert (error.value is exn.Stack_overflow) is ocaml_origin
+    if not ocaml_origin:
+        assert error.value["MEL_EXN_ID"] is exn.PY_EXN_ERROR_ID

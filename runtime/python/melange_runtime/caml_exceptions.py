@@ -78,9 +78,31 @@ PY_EXN_ERROR_ID = create("Py.Exn.Error")
 
 
 def foreign_error(exc):
-    """Wrap a foreign Exception without converting foreign RecursionError."""
+    """Wrap foreign exceptions; retain OCaml callback recursion exhaustion."""
+    if isinstance(exc, RecursionError) and _ocaml_recursion_origin(exc):
+        return CamlError(Stack_overflow)
     return CamlError(Block({"MEL_EXN_ID": PY_EXN_ERROR_ID, "_1": exc}, tag=0,
                            fields=("MEL_EXN_ID", "_1")))
+
+
+def _ocaml_recursion_origin(exc):
+    """Inspect the originating frame, not the OCaml caller of foreign Python."""
+    tb = exc.__traceback__
+    frame = None
+    try:
+        if tb is None:
+            return False
+        while tb.tb_next is not None:
+            tb = tb.tb_next
+        frame = tb.tb_frame
+        namespace = frame.f_globals
+        module = namespace.get("__name__", "")
+        return (namespace.get("__melange_compiled__") is True
+                or (module.startswith("melange_runtime.")
+                    and module != "melange_runtime.caml_ffi"))
+    finally:
+        # Never retain the callback's locals or traceback via inspection.
+        del frame, tb
 
 
 def python_exception_name(exc):
@@ -94,10 +116,11 @@ def python_exception_message(exc):
         detail = "_"
     # Canonical ADR 0002 text: retain surrogateescaped bytes, escape other
     # lone surrogates so formatting can never mask the original exception.
-    return ''.join(f"\\u{ord(c):04x}"
+    detail = ''.join(f"\\u{ord(c):04x}"
                    if 0xd800 <= ord(c) <= 0xdfff
                    and not 0xdc80 <= ord(c) <= 0xdcff else c
                    for c in detail)
+    return detail.encode('utf-8', 'surrogateescape').decode('utf-8', 'surrogateescape')
 
 
 def internal_to_ocaml_exception(exc):

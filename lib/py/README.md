@@ -13,5 +13,7 @@ Install `melange_runtime` using the normal runtime installer. The golden runner
 and exception Cram tests demonstrate both steps without `PYTHONPATH`.
 
 The Python lowering pass binds the `Py.Exn.Error` declaration to the runtime's
-canonical generative ID. It never allocates another ID when importing or
+canonical generative ID, using the internal build flag
+`MELANGE_INTERNAL_PY_LIBRARY=1` set only by this library’s implementation rule.
+Ordinary user declarations, including another unit named Py, remain generative. It never allocates another ID when importing or
 reloading this compilation unit.

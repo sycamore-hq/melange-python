@@ -8,7 +8,10 @@ use the installed local runtime with no PYTHONPATH.
   $ cat > Foreign.py <<'PY'
   > def value_error(x): return int(x)
   > def callback(f): return f(None)
-  > def recurse(): raise RecursionError("foreign recursion")
+  > def canonical(code, text): return text == ("é" if code == 0 else chr(0xdcff))
+  > def recurse(): return recurse()
+  > def message(code):
+  >     raise ValueError(chr(0xdcc3) + chr(0xdca9) if code == 0 else chr(0xdcff))
   > def control(code):
   >     if code == 0: raise KeyboardInterrupt()
   >     raise SystemExit(7)
@@ -24,6 +27,8 @@ use the installed local runtime with no PYTHONPATH.
   > external parse : string -> int = "value_error" [@@py.module "Foreign"]
   > external callback : (unit -> unit) -> unit = "callback" [@@py.module "Foreign"]
   > external recurse : unit -> unit = "recurse" [@@py.module "Foreign"]
+  > external canonical : int -> string -> bool = "canonical" [@@py.module "Foreign"]
+  > external message : int -> unit = "message" [@@py.module "Foreign"]
   > external broken : unit -> unit = "broken" [@@py.module "Foreign"]
   > external control : int -> unit = "control" [@@py.module "Foreign"]
   > type obj
@@ -47,7 +52,16 @@ use the installed local runtime with no PYTHONPATH.
   > let expect name f =
   >   try f (); assert false with
   >   | Py.Exn.Error e -> assert (Py.Exn.name e = name)
+  > let rec deep x = 1 + deep (x + 1)
+  > let f () = ignore (deep 0)
+  > let check g =
+  >   try g (); assert false with
+  >   | Stack_overflow -> print_endline "Stack_overflow"
+  >   | Py.Exn.Error _ -> assert false
   > let () =
+  >   check f; check (fun () -> B.callback f);
+  >   (try B.message 0; assert false with Py.Exn.Error e -> assert (B.canonical 0 (Py.Exn.message e)));
+  >   (try B.message 1; assert false with Py.Exn.Error e -> assert (B.canonical 1 (Py.Exn.message e)));
   >   expect "ValueError" B.fail;
   >   expect "RecursionError" B.recurse;
   >   (try B.broken (); assert false with Py.Exn.Error e -> assert (Py.Exn.message e = "_"));
@@ -72,6 +86,8 @@ use the installed local runtime with no PYTHONPATH.
   $ melpy --target python -I . -o Uncaught.py uncaught.ml
   $ env -u PYTHONPATH python3 -m py_compile Py.py B.py A.py Uncaught.py
   $ env -u PYTHONPATH python3 A.py
+  Stack_overflow
+  Stack_overflow
   foreign exceptions ok
   $ env -u PYTHONPATH python3 Uncaught.py
   Fatal error: exception Py.Exn.Error(ValueError: invalid literal for int() with base 10: 'x')
@@ -102,4 +118,24 @@ status. Reloading the compiled library must never allocate a second ID.
   >     else:
   >         assert False
   > PY
+  Stack_overflow
+  Stack_overflow
   foreign exceptions ok
+
+
+An unrelated compilation unit named Py retains generative constructor identity.
+Compile without the authentic py library on its search path.
+
+  $ mkdir unrelated
+  $ cat > unrelated/py.ml <<'ML'
+  > module Exn = struct exception Error of int end
+  > external parse : string -> int = "int" [@@py.module "builtins"]
+  > let () = try ignore (parse "x") with Exn.Error _ -> print_endline "caught"
+  > ML
+  $ export MELANGELIB="$(pwd)/../../compiler/jscomp/stdlib/.stdlib.objs/melange:$(pwd)/../../compiler/jscomp/runtime/.js.objs/melange"
+  $ (cd unrelated && melpy --target python -ppx melppx -o Py.py py.ml)
+  $ env -u PYTHONPATH python3 -m py_compile unrelated/Py.py
+  $ cp -RL melange_runtime unrelated/
+  $ env -u PYTHONPATH python3 unrelated/Py.py
+  Fatal error: exception Py.Exn.Error(ValueError: invalid literal for int() with base 10: 'x')
+  [2]

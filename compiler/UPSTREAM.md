@@ -519,3 +519,8 @@ NAT-799 adds Python exception name/message primitives to the Python-only
 primitive dispatcher. Foreign operations in the Python lowering pass preserve
 CamlError, wrap Exception with the runtime-owned Py.Exn.Error ID, and leave
 BaseException alone. The compiled Py library binds that canonical constructor.
+
+NAT-799 review corrections gate the canonical constructor binding on the
+internal `MELANGE_INTERNAL_PY_LIBRARY=1` build flag set by lib/py/dune, rather
+than the constructor name alone. Generated modules carry a reserved origin
+marker so callback recursion exhaustion can retain Stack_overflow.

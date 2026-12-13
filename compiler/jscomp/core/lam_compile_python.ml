@@ -777,8 +777,11 @@ and lower_prim ctx ~loc primitive args =
       unsupported_at loc ("JavaScript null/undefined primitive " ^ primitive_name primitive)
   | Lam_primitive.Pcreate_extension name ->
       (* The public Py library shares the runtime-owned constructor across
-         compilation units and repeated imports, rather than declaring a new ID. *)
-      if String.equal name "Py.Exn.Error" then
+         compilation units and repeated imports, rather than declaring a new ID.
+         Only lib/py/dune opts into this internal runtime-library build mode;
+         ordinary user declarations with the same name remain generative. *)
+      if Sys.getenv_opt "MELANGE_INTERNAL_PY_LIBRARY" = Some "1"
+         && String.equal name "Py.Exn.Error" then
         ([], Py.Attr (Py.Name "caml_exceptions", "PY_EXN_ERROR_ID"))
       else ([], Py.Runtime ("caml_exceptions.create", [Py.Str name]))
   | Lam_primitive.Pwrap_exn ->
@@ -1121,6 +1124,7 @@ let render ~typing_env ~signature ~exports ~dependencies ~required_globals group
     | Py.ImportFrom {module_ = "__future__"; _} -> true | _ -> false) in
   let program = if not has_initialization then program else
     futures @ [
+      Py.Assign ("__melange_compiled__", Py.Bool true);
       Py.Assign ("__melange_is_main", Py.Compare (Py.Eq,
         Py.Name "__name__", Py.Str "__main__"));
       Py.Try {body; handlers = [{Py.type_ = Some
