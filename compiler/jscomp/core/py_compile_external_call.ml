@@ -37,18 +37,15 @@ let lower ~loc ~imports spec params values =
     "not supported for --target python: external specification" in
   (* Dot syntax normalizes Unicode identifiers. Runtime attribute helpers
      preserve the exact string and cannot be shadowed by source bindings. *)
-  let ascii name = String.for_all (fun c -> Char.code c < 128) name in
   let attr root name =
-    if ascii name then Py.Attr (root, name)
-    else Py.Runtime ("caml_ffi.get_attribute", [root; Py.Str name]) in
+    Py.Runtime ("caml_ffi.get_attribute", [root; Py.Str name]) in
   let attrs root scopes name =
     List.fold_left attr root (scopes @ [name]) in
   let target module_ scopes name = match module_ with
     | Some m -> attrs (Py.Name (List.assoc m.F.External_module_name.bundle imports)) scopes name
     | None -> (match scopes with
       | first :: rest ->
-          let root = if ascii first then Py.Name first else
-            Py.Runtime ("caml_ffi.get_global", [Py.Str first]) in
+          let root = Py.Runtime ("caml_ffi.get_global", [Py.Str first]) in
           attrs root rest name
       | [] -> fail ()) in
   (* Receiver and setter operands share optional conversion with call
@@ -70,18 +67,17 @@ let lower ~loc ~imports spec params values =
     |> List.filter_map Fun.id in
   match spec, values, params with
   | F.External_spec.Js_call {name; external_module_name; scopes; variadic = false}, _, _ ->
-      [], Py.Call (target external_module_name scopes name, convert params values)
+      [], Py.Runtime ("caml_ffi.call", target external_module_name scopes name :: convert params values)
   | Js_var {name; external_module_name; scopes}, [], [] ->
       [], target external_module_name scopes name
   | Js_send {name; scopes; self_idx = 0; variadic = false; new_ = false}, recv :: args, receiver :: params ->
-      [], Py.Call (attrs (operand receiver recv) scopes name, convert params args)
+      [], Py.Runtime ("caml_ffi.call", attrs (operand receiver recv) scopes name :: convert params args)
   | Js_get {name; scopes}, [recv], [receiver] ->
       [], attrs (operand receiver recv) scopes name
   | Js_set {name; scopes}, [recv; value], [receiver; assigned] ->
       let recv = operand receiver recv in
       let value = operand assigned value in
       let parent = List.fold_left attr recv scopes in
-      let assignment = if ascii name then Py.Set (Py.TargetAttr (parent, name), value)
-        else Py.Expr (Py.Runtime ("caml_ffi.set_attribute", [parent; Py.Str name; value])) in
+      let assignment = Py.Expr (Py.Runtime ("caml_ffi.set_attribute", [parent; Py.Str name; value])) in
       [assignment], Py.Unit
   | _ -> fail ()

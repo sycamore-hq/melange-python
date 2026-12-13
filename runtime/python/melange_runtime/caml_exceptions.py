@@ -74,7 +74,53 @@ def builtin_id(name):
     return globals()[name]["MEL_EXN_ID"]
 
 
-FOREIGN_EXN_ID = create("Melange_python.Error")
+PY_EXN_ERROR_ID = create("Py.Exn.Error")
+COMPILED_MODULE_MARKER = object()
+
+
+def foreign_error(exc):
+    """Wrap foreign exceptions; retain OCaml callback recursion exhaustion."""
+    if isinstance(exc, RecursionError) and _ocaml_recursion_origin(exc):
+        return CamlError(Stack_overflow)
+    return CamlError(Block({"MEL_EXN_ID": PY_EXN_ERROR_ID, "_1": exc}, tag=0,
+                           fields=("MEL_EXN_ID", "_1")))
+
+
+def _ocaml_recursion_origin(exc):
+    """Find authenticated OCaml callbacks anywhere in the Python traceback."""
+    tb = exc.__traceback__
+    frame = None
+    try:
+        while tb is not None:
+            frame = tb.tb_frame
+            # Guards live in caml_ffi, so even reused foreign tracebacks
+            # contain compiled frames only when a real callback ran.
+            if (frame.f_globals.get("__melange_compiled__")
+                    is COMPILED_MODULE_MARKER):
+                return True
+            tb = tb.tb_next
+        return False
+    finally:
+        # Never retain the callback's locals or traceback via inspection.
+        del frame, tb
+
+
+def python_exception_name(exc):
+    return type(exc).__name__
+
+
+def python_exception_message(exc):
+    try:
+        detail = str(exc)
+    except Exception:
+        detail = "_"
+    # Canonical ADR 0002 text: retain surrogateescaped bytes, escape other
+    # lone surrogates so formatting can never mask the original exception.
+    detail = ''.join(f"\\u{ord(c):04x}"
+                   if 0xd800 <= ord(c) <= 0xdfff
+                   and not 0xdc80 <= ord(c) <= 0xdcff else c
+                   for c in detail)
+    return detail.encode('utf-8', 'surrogateescape').decode('utf-8', 'surrogateescape')
 
 
 def internal_to_ocaml_exception(exc):
@@ -86,7 +132,7 @@ def internal_to_ocaml_exception(exc):
     if isinstance(exc, RecursionError):
         return Stack_overflow
     if isinstance(exc, Exception):
-        return Block({"MEL_EXN_ID": FOREIGN_EXN_ID, "_1": exc}, tag=0,
+        return Block({"MEL_EXN_ID": PY_EXN_ERROR_ID, "_1": exc}, tag=0,
                      fields=("MEL_EXN_ID", "_1"))
     # Preserve process-control exceptions even for direct helper calls.
     raise exc
@@ -141,18 +187,9 @@ def format_exception(exn_value):
         # OCaml's location format uses %s for the filename, not %S.
         return (f'File "{file}", line {line}, characters {col}-{col + width}: '
                 f'{message}')
-    if exn_id == FOREIGN_EXN_ID:
+    if exn_id == PY_EXN_ERROR_ID:
         error = exn_value["_1"]
-        try:
-            detail = str(error)
-        except Exception:
-            detail = "_"
-        # Preserve surrogateescaped OCaml bytes, but escape other lone Python
-        # surrogates, which UTF-8/surrogateescape cannot encode.
-        detail = ''.join(f"\\u{ord(c):04x}"
-                         if 0xd800 <= ord(c) <= 0xdfff
-                         and not 0xdc80 <= ord(c) <= 0xdcff else c
-                         for c in detail)
+        detail = python_exception_message(error)
         return f"{name}({type(error).__name__}: {detail})"
     fields = getattr(exn_value, "ocaml_fields", tuple(exn_value))
     payload = [_format_field(exn_value[key]) for key in fields if key != "MEL_EXN_ID"]

@@ -514,3 +514,23 @@ NAT-798 third review correction replaces the explicit globals() operand with
 and f_builtins, so embedded execution can shadow globals and supply its own
 builtin namespace. Generated-code and runtime regressions exercise dictionary
 and module-valued __builtins__. No imported source paths change.
+
+NAT-799 adds Python exception name/message primitives to the Python-only
+primitive dispatcher. Foreign operations in the Python lowering pass preserve
+CamlError, wrap Exception with the runtime-owned Py.Exn.Error ID, and leave
+BaseException alone. The compiled Py library binds that canonical constructor.
+
+NAT-799 review corrections gate the canonical constructor binding on the
+internal `MELANGE_INTERNAL_PY_LIBRARY=1` build flag set by lib/py/dune, rather
+than the constructor name alone. Generated modules carry a reserved origin
+marker so callback recursion exhaustion can retain Stack_overflow.
+
+NAT-799 recursion-origin review corrections use a runtime sentinel by identity,
+and scan all traceback frames except the executing FFI guard itself. This
+preserves callback OCaml recursion through Python stdlib helpers, without
+reclassifying nested foreign recursion or a Python module's boolean marker.
+
+NAT-799 saved-exception correction emits runtime caml_ffi guards for invocation,
+attribute access/assignment, and global lookup. Generated units no longer host
+foreign-operation exception guards, so reused exceptions and failed futures
+cannot acquire stale compiled guard frames that impersonate callbacks.

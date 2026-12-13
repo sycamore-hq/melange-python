@@ -1,5 +1,8 @@
 (cram
  (deps
+  ../../lib/py/Py.cmi
+  ../../lib/py/Py.py
+  ../../lib/py/.melange-python-cmj/py.cmj
   %{bin:melpy}
   %{bin:melc}
   %{bin:melppx}

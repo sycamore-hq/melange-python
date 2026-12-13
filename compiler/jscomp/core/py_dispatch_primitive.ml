@@ -19,6 +19,8 @@ open Import
 
 let runtime ~loc name args =
   let fn = match name with
+  | "caml_py_exn_name" -> "caml_exceptions.python_exception_name"
+  | "caml_py_exn_message" -> "caml_exceptions.python_exception_message"
   | "log" -> "print_endline"
   | "caml_int_compare" -> "caml_format.compare"
   | "caml_bool_compare" -> "caml_format.compare"

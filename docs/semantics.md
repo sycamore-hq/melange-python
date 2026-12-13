@@ -96,7 +96,7 @@ control exceptions propagate in both modes.
 Exception text uses constructor names without the runtime's generative `/N`
 suffix. Payload fields follow Lam descriptor order, including inline records.
 Strings use OCaml `%S` byte escapes, immediate values print as integers, floats
-use OCaml `string_of_float`, and other payloads print as `_`. The interim foreign
+use OCaml `string_of_float`, and other payloads print as `_`. The Py.Exn.Error foreign
 exception wrapper prints its Python type and message. Output bypasses text
 encoding restrictions when stderr has a binary buffer.
 
@@ -140,4 +140,21 @@ once and discard its result. Partial and higher-order applications retain the
 OCaml external arity, including erased unit parameters. A resolved function
 result contributes parameters to the external declaration; a polymorphic result
 can instead be instantiated to an OCaml function and applied after the call.
-The public `Py.Exn` foreign exception boundary is deferred to NAT-799.
+Foreign operations convert Python Exception values to Py.Exn.Error, whose
+name and message expose the original class and safe string representation.
+Callable and attribute resolution and assignment are included. OCaml arguments
+are evaluated first; CamlError callbacks retain their constructor and payload.
+Foreign RecursionError is wrapped, while ordinary OCaml recursion exhaustion
+remains Stack_overflow. KeyboardInterrupt and SystemExit propagate unchanged.
+
+Generated module globals carry a reserved `__melange_compiled__` marker whose
+value is the runtime sentinel `COMPILED_MODULE_MARKER` (checked by identity). At a
+foreign boundary, recursion exhaustion originating in a compiled OCaml frame
+or its runtime helpers remains `Stack_overflow`, including Python callbacks.
+Foreign invocation, attribute access/assignment, and global lookup guards live
+in runtime helpers, so compiled guard frames never contaminate saved Python
+tracebacks. The classifier scans the traceback for marked OCaml callback frames,
+even when a saved exception or failed future is raised repeatedly. An inner foreign call converts its
+Python errors before an outer callback guard sees them.
+Recursion originating in foreign Python remains `Py.Exn.Error`. Exception
+messages canonicalize their UTF-8/surrogateescape bytes like other OCaml strings.

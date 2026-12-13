@@ -6,7 +6,7 @@ import types
 
 import pytest
 
-from melange_runtime import caml_ffi
+from melange_runtime import caml_ffi, caml_exceptions as exn
 
 
 def lookup(namespace, name="K"):
@@ -34,6 +34,7 @@ def test_executing_frame_builtins(module_builtins):
 
 
 def test_missing_global_is_name_error():
-    with pytest.raises(NameError) as error:
+    with pytest.raises(exn.CamlError) as error:
         lookup({"K_missing": 1, "__builtins__": {}}, "K_missing")
-    assert error.value.name == "K_missing"
+    assert error.value.value["MEL_EXN_ID"] is exn.PY_EXN_ERROR_ID
+    assert error.value.value["_1"].name == "K_missing"

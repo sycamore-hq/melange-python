@@ -5,7 +5,7 @@ import weakref
 
 import pytest
 
-from melange_runtime import caml_exceptions as exn, caml_int32
+from melange_runtime import caml_exceptions as exn, caml_int32, caml_ffi
 from melange_runtime.caml_block import Block
 
 
@@ -39,7 +39,7 @@ def test_recursion_error():
 def test_foreign_error():
     original = ValueError('foreign')
     value = exn.internal_to_ocaml_exception(original)
-    assert value['MEL_EXN_ID'] == exn.FOREIGN_EXN_ID
+    assert value['MEL_EXN_ID'] == exn.PY_EXN_ERROR_ID
     assert value['_1'] is original
     assert value.ocaml_fields == ('MEL_EXN_ID', '_1')
     assert exn.internal_to_ocaml_exception(exn.CamlError(value)) is value
@@ -158,12 +158,12 @@ def test_inline_record_field_order():
 
 def test_foreign_format():
     assert exn.format_exception(exn.internal_to_ocaml_exception(ValueError('bad'))) == (
-        'Melange_python.Error(ValueError: bad)')
+        'Py.Exn.Error(ValueError: bad)')
     class Broken(Exception):
         def __str__(self):
             raise ValueError('broken printer')
     assert exn.format_exception(exn.internal_to_ocaml_exception(Broken())) == (
-        'Melange_python.Error(Broken: _)')
+        'Py.Exn.Error(Broken: _)')
 
 
 def test_handle_uncaught_flush_order(monkeypatch):
@@ -214,7 +214,7 @@ handle_uncaught(CamlError(internal_to_ocaml_exception(ValueError("é\\udcff"))))
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     assert result.returncode == 2
     assert result.stdout == (b'before\nFatal error: exception '
-                             b'Melange_python.Error(ValueError: \xc3\xa9\xff)\n')
+                             b'Py.Exn.Error(ValueError: \xc3\xa9\xff)\n')
 
 
 def test_format_immediate_runtime_values():
@@ -237,6 +237,91 @@ handle_uncaught(CamlError(internal_to_ocaml_exception(ValueError(chr({codepoint}
     assert result.returncode == 2
     assert result.stdout == b''
     assert result.stderr == (
-        f'Fatal error: exception Melange_python.Error(ValueError: \\u{codepoint:04x})\n'
+        f'Fatal error: exception Py.Exn.Error(ValueError: \\u{codepoint:04x})\n'
     ).encode('ascii')
     assert b'Traceback' not in result.stderr
+
+
+@pytest.mark.parametrize("original", [ValueError("bad"), RecursionError("foreign")])
+def test_explicit_foreign_boundary(original):
+    wrapped = exn.foreign_error(original)
+    assert isinstance(wrapped, exn.CamlError)
+    assert wrapped.value["MEL_EXN_ID"] is exn.PY_EXN_ERROR_ID
+    assert wrapped.value["_1"] is original
+    assert exn.python_exception_name(original) == type(original).__name__
+    assert exn.python_exception_message(original) == str(original)
+
+
+def test_python_exception_message_fallback_and_bytes():
+    class Broken(Exception):
+        def __str__(self):
+            raise RuntimeError("printer failed")
+    assert exn.python_exception_name(Broken()) == "Broken"
+    assert exn.python_exception_message(Broken()) == "_"
+    assert exn.python_exception_message(ValueError("é\udcff\ud800")) == "é\udcff\\ud800"
+
+
+@pytest.mark.parametrize("message, expected", [
+    ("\udcc3\udca9", "é"),
+    ("\udcff", "\udcff"),
+    ("\ud800", "\\ud800"),
+])
+def test_foreign_message_is_canonical(message, expected):
+    original = ValueError(message)
+    assert exn.python_exception_message(original) == expected
+    assert exn.format_exception(exn.foreign_error(original).value) == (
+        f"Py.Exn.Error(ValueError: {expected})")
+
+
+@pytest.mark.parametrize("namespace, ocaml_origin", [
+    ({"__melange_compiled__": exn.COMPILED_MODULE_MARKER}, True),
+    ({"__melange_compiled__": True}, False),
+    ({"__name__": "melange_runtime.curry"}, False),
+    ({"__name__": "melange_runtime.caml_ffi"}, False),
+    ({"__name__": "foreign"}, False),
+])
+def test_recursion_origin(namespace, ocaml_origin):
+    namespace = dict(namespace)
+    exec("def recurse(): return recurse()", namespace)
+    try:
+        namespace["recurse"]()
+    except RecursionError as original:
+        error = exn.foreign_error(original)
+    assert (error.value is exn.Stack_overflow) is ocaml_origin
+    if not ocaml_origin:
+        assert error.value["MEL_EXN_ID"] is exn.PY_EXN_ERROR_ID
+
+def test_recursion_through_unmarked_helper():
+    helper = {}
+    exec("def helper(): return helper()", helper)
+    namespace = {"__melange_compiled__": exn.COMPILED_MODULE_MARKER,
+                 "helper": helper["helper"]}
+    exec("def callback(): return helper()", namespace)
+    try:
+        namespace["callback"]()
+    except RecursionError as original:
+        error = exn.foreign_error(original)
+    assert error.value is exn.Stack_overflow
+
+
+def test_foreign_recursion_boundary_is_not_origin():
+    foreign = {}
+    exec("def recurse(): return recurse()", foreign)
+    namespace = {"__melange_compiled__": exn.COMPILED_MODULE_MARKER,
+                 "recurse": foreign["recurse"], "caml_ffi": caml_ffi}
+    exec("def boundary():\n"
+         "    return caml_ffi.call(recurse)", namespace)
+    with pytest.raises(exn.CamlError) as error:
+        namespace["boundary"]()
+    assert error.value.value["MEL_EXN_ID"] is exn.PY_EXN_ERROR_ID
+
+
+def test_reused_recursion_error_keeps_foreign_identity():
+    saved = RecursionError("saved")
+    def fail():
+        raise saved
+    for _ in range(3):
+        with pytest.raises(exn.CamlError) as error:
+            caml_ffi.call(fail)
+        assert error.value.value["MEL_EXN_ID"] is exn.PY_EXN_ERROR_ID
+        assert error.value.value["_1"] is saved
