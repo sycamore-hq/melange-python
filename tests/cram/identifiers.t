@@ -25,6 +25,7 @@ Export names are stable, and sanitized exports do not overwrite one another.
       x_prime = "apostrophe"
       x_prime_ = "literal"
       source_mel_tmp_0_ = "source temporary"
+      __melange_export_names = {"__debug__": "__debug___", "__debug___": "__debug____", "_mel_tmp_0_": "source_mel_tmp_0_", "def": "def_", "foo": "foo", "len": "len_", "x'": "x_prime", "x_prime": "x_prime_"}
   except caml_exceptions.CamlError as __melange_uncaught:
       if __melange_is_main:
           caml_exceptions.handle_uncaught(__melange_uncaught)

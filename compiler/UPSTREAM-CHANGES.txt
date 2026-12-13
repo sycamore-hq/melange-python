@@ -20,3 +20,6 @@ jscomp/core/js_implementation.cppo.ml
 
 # NAT-784: lam_compile_main.cppo.ml (listed above) passes Lam dependencies to
 # the Python emitter; JavaScript compilation is unchanged.
+
+# NAT-784: carry frontend required globals into Python emission.
+jscomp/core/lam_compile_main.mli

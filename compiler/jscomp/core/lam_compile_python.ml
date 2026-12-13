@@ -153,13 +153,21 @@ let binding_name ctx id = Py_ident.name ctx.names id
 (* Unit aliases occupy the reserved namespace when a source export or a Python
    builtin would otherwise be shadowed. Keyword module paths are handled by
    the scope pass through __import__. *)
+let valid_module_identifier name = Py_ident.sanitize name = name
+
+let encoded_unit_alias name =
+  let buf = Buffer.create 32 in
+  String.iter name ~f:(fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)));
+  "_mel_unit_encoded_" ^ Buffer.contents buf
+
 let module_name ctx id =
   let name = Ident.name id in
   if name = "Stdlib" then "_mel_stdlib" else
   match List.assoc_opt name ctx.modules with
   | Some alias -> alias
   | None ->
-      let alias = if Py_ident.is_reserved name
+      let alias = if not (valid_module_identifier name) then encoded_unit_alias name
+        else if Py_ident.is_reserved name
           || List.exists ctx.names ~f:(fun (_, bound) -> bound = name)
         then "_mel_unit_" ^ Py_ident.sanitize name else name in
       ctx.modules <- (name, alias) :: ctx.modules;
@@ -191,9 +199,18 @@ let module_field ctx id name =
   | None -> unsupported_at Location.none (unit_name ^ "." ^ name)
 
 let module_imports ctx =
-  List.map (List.sort ~cmp:(fun (a, _) (b, _) -> String.compare a b) ctx.modules)
-    ~f:(fun (name, alias) -> Py.Import [(name,
-      if name = alias then None else Some alias)])
+  let imports = List.map (List.sort ~cmp:(fun (a, _) (b, _) -> String.compare a b) ctx.modules)
+    ~f:(fun (name, alias) ->
+      if valid_module_identifier name then Py.Import [(name,
+        if name = alias then None else Some alias)]
+      else Py.Assign (alias, Py.Call (Py.Name "_mel_import_module", [Py.Str name]))) in
+  if List.exists ctx.modules ~f:(fun (name, _) -> not (valid_module_identifier name))
+  then Py.ImportFrom {module_ = "importlib";
+    names = [("import_module", Some "_mel_import_module")]} :: imports
+  else imports
+
+let export_name_map names =
+  Py.Dict (List.map names ~f:(fun (id, name) -> Py.Str (Ident.name id), Py.Str name))
 
 (* Compiler temporaries are disjoint from source exports and locals. *)
 let fresh_temp ctx =
@@ -219,6 +236,15 @@ let variant_block ~loc tag fields values =
 
 let block ~loc tag info values =
   match info with
+  | Lam.Tag_info.Blk_module fields ->
+      if List.length fields <> List.length values then
+        unsupported_at loc "Blk_module field count mismatch";
+      let ids = List.map fields ~f:Ident.create_local in
+      let names = Py_ident.create ~exports:ids in
+      Py.Runtime ("caml_module.make", [
+        export_name_map names;
+        Py.Tuple (List.map ids ~f:(fun id -> Py.Str (Py_ident.name names id)));
+        Py.Tuple values])
   | Lam.Tag_info.Blk_tuple -> Py.Tuple values
   | Lam.Tag_info.Blk_record fields ->
       if Array.length fields <> List.length values then
@@ -260,12 +286,11 @@ let block ~loc tag info values =
   | other ->
       let name, issue = match other with
         | Blk_array -> "Blk_array", "NAT-777"
-        | Blk_module _ -> "Blk_module", "M3"
         | Blk_module_export -> "Blk_module_export", "M3"
         | Blk_class -> "Blk_class", "M3"
         | Blk_na _ -> "Blk_na", "M3"
         | Blk_tuple | Blk_record _ | Blk_constructor _
-        | Blk_record_inlined _ | Blk_poly_var | Blk_extension _ | Blk_record_ext _ -> assert false in
+        | Blk_module _ | Blk_record_inlined _ | Blk_poly_var | Blk_extension _ | Blk_record_ext _ -> assert false in
       unsupported_at loc (name ^ " (reserved for " ^ issue ^ ")")
 
 let rec const = function
@@ -732,6 +757,9 @@ and lower_prim ctx ~loc primitive args =
        | [Lam.Lglobal_module {id; dynamic_import = false}] ->
            let field = module_field ctx id name in
            ([], Py.Attr (Py.Name (module_name ctx id), field))
+       | [arg] ->
+           let pre, obj = lower_expr ctx arg in
+           (pre, Py.Runtime ("caml_module.get", [obj; Py.Str name]))
        | _ -> unsupported_prim ~loc primitive)
   | Lam_primitive.Pfield (i, info) ->
       (match args with
@@ -893,14 +921,18 @@ let dump_groups groups =
           Format.eprintf "%a@." Lam_group.pp_group group)
   | _ -> ()
 
-let emit ~output_prefix ~exports ~dependencies groups =
+let emit ~output_prefix ~exports ~dependencies ~required_globals groups =
   dump_groups groups;
   let ctx = create_context ~exports () in
   let program = List.concat (List.map groups ~f:(lower_group ctx)) in
   Lam_module_ident.Hash_set.iter dependencies ~f:(fun dep ->
     if Ident.name dep.id <> "Stdlib" && not (Lam_compile_env.is_pure_module dep)
     then ignore (module_name ctx dep.id));
-  let program = module_imports ctx @ program in
+  List.iter required_globals ~f:(fun id ->
+    if Ident.name id <> "Stdlib" then ignore (module_name ctx id));
+  let program = module_imports ctx @ program @
+    (if ctx.names = [] then [] else
+      [Py.Assign ("__melange_export_names", export_name_map ctx.names)]) in
   (* A try suite retains module scope, unlike a main() function. Snapshot the
      entry-point flag before any OCaml binding runs; imports re-raise unchanged.
      Keep future directives outside the suite (and before generated imports). *)

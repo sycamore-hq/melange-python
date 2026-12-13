@@ -22,8 +22,8 @@ imports = [alias.name for node in ast.walk(ast.parse(source))
            if isinstance(node, ast.Import) for alias in node.names]
 assert imports.count('B') == 1, source
 assert 'B.f' in source and 'B.x' in source, source
-output = run(sys.executable, 'A.py')
-assert output == Path('expected.stdout').read_text(), output
+output = subprocess.check_output([sys.executable, 'A.py'])
+assert output == Path('expected.stdout').read_bytes(), output
 # The compiler's .cmi format differs from native OCaml: isolate native artifacts.
 Path('native').mkdir(exist_ok=True)
 for unit in ('b', 'a'):
@@ -32,7 +32,7 @@ os.chdir('native')
 for unit in ('b', 'a'):
     run('ocamlc', '-c', unit + '.ml')
 run('ocamlc', '-o', 'program', 'b.cmo', 'a.cmo')
-native = run('./program')
+native = subprocess.check_output(['./program'])
 assert native == output, (native, output)
 print('two_modules: Python output matches native OCaml ' + run('ocamlc', '-version').strip())
 
@@ -58,3 +58,64 @@ assert 'import B as _mel_unit_B' in source, source
 assert 'import Exception as _mel_unit_Exception' in source, source
 assert run(sys.executable, 'Edge.py') == 'B initialized\n58\ncaught\n'
 print('unit keyword, builtin, constructor collisions and sorted imports passed')
+
+
+def regression(name, sources, expected):
+    """Build Python and native in separate directories, compare stdout bytes."""
+    Path(name).mkdir()
+    os.chdir(name)
+    for filename, source in sources.items():
+        Path(filename + '.ml').write_text(source)
+        run(compiler, '--target', 'python', '-I', '.', '-o',
+            filename.capitalize() + '.py', filename + '.ml')
+        ast.parse(Path(filename.capitalize() + '.py').read_text())
+    output = subprocess.check_output([sys.executable, 'A.py'])
+    assert output == expected, (name, output)
+    Path('native').mkdir()
+    for filename in sources:
+        shutil.copyfile(filename + '.ml', 'native/' + filename + '.ml')
+    os.chdir('native')
+    for filename in sources:
+        run('ocamlc', '-c', filename + '.ml')
+    run('ocamlc', '-o', 'program', *(f + '.cmo' for f in sources))
+    native = subprocess.check_output(['./program'])
+    assert native == output, (name, native, output)
+    os.chdir('..')
+    source = Path('A.py').read_text()
+    os.chdir('..')
+    print(name + ': Python stdout matches native OCaml 5.3.0 byte-for-byte')
+    return source
+
+
+source = regression('apostrophe', {
+    "b'": 'let x = 24\n',
+    "b''": 'let x = 2\n',
+    'b_prime': 'let x = 1\n',
+    'a': "let _mel_import_module = 99\nlet () = print_int B'.x; ignore B_prime.x; ignore B''.x\n",
+}, b'24')
+assert source.count('from importlib import import_module as _mel_import_module') == 1
+assert source.count('_mel_import_module("B\'")') == 1
+assert 'import B_prime' in source
+
+source = regression('alias_initialization', {
+    'b': 'let () = print_endline "B"\n',
+    'a': 'module M = B\nlet () = print_endline "A"\n',
+}, b'B\nA\n')
+assert source.count('import B\n') == 1, source
+
+regression('nested_alias', {
+    'b': 'let x = 42\n',
+    'c': 'module M : sig val x : int end = B\n',
+    'a': 'let () = print_int C.M.x\n',
+}, b'42')
+
+# Restricted and reordered signatures exercise both direct module objects and
+# materialized module blocks; raw-name lookup must use the actual exporter map.
+regression('nested_collision', {
+    'b': "let x' = 1\nlet x_prime = 42\nlet y = 24\n",
+    'c': 'module M : sig val x_prime : int end = B\n'
+         'module Reordered : sig val y : int val x_prime : int end = B\n',
+    'a': 'module Saved = C.M\n'
+         'let () = let module N = C.M in print_int N.x_prime; print_newline (); '
+         'print_int C.Reordered.y; print_newline (); print_int C.Reordered.x_prime\n',
+}, b'42\n24\n42')

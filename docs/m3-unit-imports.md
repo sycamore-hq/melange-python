@@ -2,26 +2,44 @@
 # Compilation-unit imports
 
 NAT-784 lowers grouped Lam `Lglobal_module` references to Python module objects,
-with `Fld_module` accesses using the same export allocator as the defining unit.
-The allocator reads the dependency's runtime signature from its `.cmi`, so names
-such as `x'` and `x_prime`, or `len` and `len_`, remain distinct across units.
-Lambda `Pgetglobal` is converted to `Lglobal_module` before Python lowering;
-C calls continue through primitive dispatch, rather than naming OCaml units.
+with direct `Fld_module` accesses using the same export allocator as the defining
+unit. The allocator reads the dependency's runtime signature from its `.cmi`, so
+names such as `x'` and `x_prime`, or `len` and `len_`, remain distinct across units.
+Lambda `Pgetglobal` becomes `Lglobal_module` before Python lowering; C calls
+continue through primitive dispatch rather than naming OCaml units.
 
-Each unit imports the union of referenced units and effectful Lam dependencies,
-deduplicated and sorted by capitalized OCaml unit name. Ordinary units use
-`import B`; conflicting source exports and reserved Python names receive a
-compiler-owned `_mel_unit_` alias. The existing scope pass imports keyword
-module paths (for example `None`) through `builtins.__import__`. Static whole
-module values remain module objects, including exported module aliases.
-Dynamic imports still produce an unsupported-construct diagnostic.
+Each unit imports the union of referenced units, effectful Lam dependencies and
+frontend `Lambda.program.required_globals`, deduplicated and sorted by capitalized
+OCaml unit name. Required globals are captured before Lambda simplification:
+otherwise an alias-only dependency can lose its initialization effects.
+`Stdlib` is excluded from required-global imports and retains its M2 shim.
 
-Stdlib retains the M2 shim and `_mel_stdlib` access procedure. Export filtering,
-output filenames, first-class module construction, and Python `.cmj` arity
-metadata belong to later module issues. This change does not add these features.
+Ordinary units use `import B`; conflicting source exports and reserved Python
+names receive a compiler-owned `_mel_unit_` alias. The existing scope pass imports
+keyword paths (for example `None`) through `builtins.__import__`. Unit names with
+apostrophes or other nonidentifier characters use `importlib.import_module` with
+the original unit name as a string. They bind a hexadecimal-encoded alias in a
+separate reserved namespace, so `B'` cannot collide with `B_prime`. One reserved
+`_mel_import_module` helper import serves all such dependencies.
 
-`tests/packages/two_modules` runs under `make test`: it checks single imports,
-values, full/partial/higher-order function calls, colliding sanitized exports,
-initialization, exceptions, sorted dependencies and keyword/builtin/constructor
-unit-name collisions. It compares the two-module output with native OCaml in
-an isolated native build directory, avoiding mixed compiler interface files.
+Static whole-module values remain Python module objects, including exported
+module aliases. For nested access such as `C.M.x`, `caml_module.get` consults
+the receiver's `__melange_export_names` map and reads its allocated attribute.
+This matters when a signature hides siblings whose names collide after
+sanitization: the actual exporting object's names must win over the restricted
+signature's hypothetical allocation. Generated units publish that private map.
+Coerced `Blk_module` blocks become `types.SimpleNamespace` objects through
+`caml_module.make`, with their own consistent name map. Direct unit accesses
+still use ordinary attributes such as `B.x` and `B.f`.
+
+Dynamic imports still produce an unsupported-construct diagnostic. Export
+filtering, default output filenames, full first-class module/functor support and
+Python `.cmj` arity metadata belong to later module issues.
+
+`tests/packages/two_modules` runs under `make test`. It checks values,
+full/partial/higher-order calls, colliding sanitized exports, initialization,
+exceptions, sorted dependencies and keyword/builtin/constructor name collisions.
+It also compiles and executes apostrophe unit names, alias-only initialization,
+signature-hidden aliases and restricted/reordered module blocks. Every fixture
+compares stdout byte-for-byte with native OCaml 5.3.0 in a separate directory,
+avoiding mixed compiler interface files.
