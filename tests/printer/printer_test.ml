@@ -1024,6 +1024,51 @@ let () =
       check_python "circular relative keyword from-import"
         (Filename.concat dir "circular_driver.py")
         true);
+  List.iter
+    (fun (label, mutation) ->
+      with_temp_dir (fun dir ->
+          write_file
+            (Filename.concat dir "class.py")
+            ("import sys\nsys.modules['.missing'] = object()\n" ^ mutation
+           ^ "\n");
+          let program =
+            Py_pass_scope.apply
+              [
+                Assign ("caught", Bool false);
+                Assign ("isinstance", Int 1);
+                Assign ("str", Int 2);
+                Assign ("__melange_module_name", Int 3);
+                Try
+                  {
+                    body =
+                      [
+                        ImportFrom
+                          { module_ = "class"; names = [ ("missing", None) ] };
+                      ];
+                    handlers =
+                      [
+                        {
+                          type_ = Some (n "ImportError");
+                          name = None;
+                          body = [ Assign ("caught", Bool true) ];
+                        };
+                      ];
+                    orelse = None;
+                    finalbody = None;
+                  };
+                assert_equal (n "caught") (Bool true);
+                assert_equal (n "__melange_module_name") (Int 3);
+              ]
+          in
+          let path = Filename.concat dir "invalid_module_name.py" in
+          write_file path (Py_dump.render program);
+          check_python ("invalid module name " ^ label) path true))
+    [
+      ("integer", "__name__ = 17");
+      ("none", "__name__ = None");
+      ("empty", "__name__ = ''");
+      ("absent", "del __name__");
+    ];
   Printf.printf
     "Passed %d printer fixtures and %d execution regressions with %s\n" !count
     !execution_count

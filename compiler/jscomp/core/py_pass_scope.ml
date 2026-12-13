@@ -266,6 +266,21 @@ and map_block_with rename builtin stmts =
                  let bound = rename (Option.value ~default:name alias) in
                  let modules = builtin.fresh "__melange_modules" in
                  let full_name = builtin.fresh "__melange_import_name" in
+                 let parent_name = builtin.fresh "__melange_module_name" in
+                 let missing =
+                   Py.Raise
+                     {
+                       exc =
+                         Some
+                           (builtin_call "ImportError"
+                              [
+                                Py.Str
+                                  ("cannot import name '" ^ name ^ "' from '"
+                                 ^ module_ ^ "'");
+                              ]);
+                       cause = None;
+                     }
+                 in
                  Py.Try
                    {
                      body =
@@ -283,50 +298,57 @@ and map_block_with rename builtin stmts =
                            name = None;
                            body =
                              [
-                               (* During circular imports the child can be in
-                                sys.modules before its parent gains an attribute.
-                                Match Python's IMPORT_FROM fallback. *)
+                               (* During circular imports a child can be cached before
+                          its parent gains an attribute. Only a nonempty string
+                          __name__ can identify that child in sys.modules. *)
                                Py.Assign
-                                 ( modules,
-                                   Py.Attr
-                                     ( builtin_call "__import__" [ Py.Str "sys" ],
-                                       "modules" ) );
-                               Py.Assign
-                                 ( full_name,
-                                   Py.Binary
-                                     ( Py.Add,
-                                       builtin_call "getattr"
-                                         [
-                                           Py.Name module_name;
-                                           Py.Str "__name__";
-                                           Py.Str "";
-                                         ],
-                                       Py.Str ("." ^ name) ) );
+                                 ( parent_name,
+                                   builtin_call "getattr"
+                                     [
+                                       Py.Name module_name;
+                                       Py.Str "__name__";
+                                       Py.Unit;
+                                     ] );
                                Py.If
-                                 ( Py.Compare
-                                     (Py.In, Py.Name full_name, Py.Name modules),
+                                 ( Py.Boolean
+                                     ( Py.And,
+                                       builtin_call "isinstance"
+                                         [
+                                           Py.Name parent_name;
+                                           builtin_attr builtin "str";
+                                         ],
+                                       Py.Compare
+                                         ( Py.NotEq,
+                                           Py.Name parent_name,
+                                           Py.Str "" ) ),
                                    [
                                      Py.Assign
-                                       ( bound,
-                                         Py.Subscript
-                                           (Py.Name modules, Py.Name full_name)
-                                       );
+                                       ( full_name,
+                                         Py.Binary
+                                           ( Py.Add,
+                                             Py.Name parent_name,
+                                             Py.Str ("." ^ name) ) );
+                                     Py.Assign
+                                       ( modules,
+                                         Py.Attr
+                                           ( builtin_call "__import__"
+                                               [ Py.Str "sys" ],
+                                             "modules" ) );
+                                     Py.If
+                                       ( Py.Compare
+                                           ( Py.In,
+                                             Py.Name full_name,
+                                             Py.Name modules ),
+                                         [
+                                           Py.Assign
+                                             ( bound,
+                                               Py.Subscript
+                                                 ( Py.Name modules,
+                                                   Py.Name full_name ) );
+                                         ],
+                                         [ missing ] );
                                    ],
-                                   [
-                                     Py.Raise
-                                       {
-                                         exc =
-                                           Some
-                                             (builtin_call "ImportError"
-                                                [
-                                                  Py.Str
-                                                    ("cannot import name '"
-                                                   ^ name ^ "' from '" ^ module_
-                                                   ^ "'");
-                                                ]);
-                                         cause = None;
-                                       };
-                                   ] );
+                                   [ missing ] );
                              ];
                          };
                        ];
