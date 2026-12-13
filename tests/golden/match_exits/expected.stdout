@@ -1,0 +1,12 @@
+binding A
+binding B
+small
+fallback
+loop fallback
+two ticks
+recursive
+try fallback
+nested
+escaped while
+stopped at three
+skipped remaining work
