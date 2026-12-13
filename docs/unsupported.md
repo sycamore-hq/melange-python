@@ -68,3 +68,8 @@ For Python implementations, target validation runs before inferred CMI/CMT
 publication. A target rejection writes no new interface or annotation, does
 not save a partial CMT, and preserves existing CMI/CMT bytes. `Py.Exn` remains
 a supported Python API.
+
+Type validation memoizes graph nodes and alias definitions without fully
+unfolding recursive abbreviations. Recursive object and polymorphic-variant
+types, including `-rectypes`, remain accepted; JavaScript-only payloads within
+a cycle are still rejected with a source location.

@@ -570,3 +570,10 @@ partial-CMT failure path and leaves existing artifacts untouched. JavaScript
 retains the default behavior. The rebase preserves NAT-799's Py.Exn library,
 runtime guards, and golden tests; a positive Py.Exn regression covers both
 source kinds alongside artifact-preservation checks.
+
+NAT-802 cyclic-type correction inspects memoized type manifests instead of
+calling full head expansion, which can loop inside recursive abbreviations.
+Each alias definition is visited once per check while every instantiation's
+arguments are inspected. Small-stack object, polymorphic-variant and rectypes
+regressions cover implementations/interfaces and JS-only payloads in cycles.
+The rebase preserves NAT-797's raw-Python lowering, lexical limits and goldens.

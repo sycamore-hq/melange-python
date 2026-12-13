@@ -128,16 +128,23 @@ let check_value ~check_ffi ~loc name (desc : Types.value_description) =
     | _ -> ())
 
 let check_type_expr ~loc env ty =
-  let seen = Hashtbl.create 16 in
+  let seen = Hashtbl.create 16 and expanded_paths = Hashtbl.create 16 in
   let rec visit ty =
     let id = Types.get_id ty in
     if not (Hashtbl.mem seen id) then (
       Hashtbl.add seen ~key:id ~data:();
       (match Types.get_desc ty with
-      | Tconstr (path, _, _) when js_type env path -> reject ~loc (Path.name path)
+      | Tconstr (path, _, _) ->
+          if js_type env path then reject ~loc (Path.name path);
+          (* Inspect the definition rather than fully expanding its head:
+             expand_head can itself loop on recursive abbreviations. A type
+             definition is independent of its arguments, which are always
+             inspected separately below. *)
+          if not (Hashtbl.mem expanded_paths path) then (
+            Hashtbl.add expanded_paths ~key:path ~data:();
+            try Option.iter (Env.find_type path env).type_manifest ~f:visit
+            with Not_found -> ())
       | _ -> ());
-      let expanded = Ctype.expand_head env ty in
-      if Types.get_id expanded <> id then visit expanded;
       Btype.iter_type_expr visit ty) in
   visit ty
 
