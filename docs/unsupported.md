@@ -45,3 +45,10 @@ The authenticated temporary M2 Stdlib shim remains supported. Internal
 non-nested option extraction synthesized by OCaml pattern compilation remains
 an ordinary OCaml operation; a user-declared JS extraction primitive is rejected.
 JavaScript target behavior is unchanged.
+
+Runtime declaration identity, rather than the spelling `Js`, determines JS API
+rejection: real `%identity` externals and aliased/opened JS types are rejected,
+while a user-defined module named `Js` remains ordinary OCaml. `[@u]` and
+preprocessed `Js.Fn` types are rejected at the user's source location. Included
+signatures cannot publish JS primitives or JS-only types. Unknown `mel.*`
+extensions also fail closed when no PPX runs or a later rewriter emits them.

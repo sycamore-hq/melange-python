@@ -295,7 +295,9 @@ can disappear, and erased console/NaN specs cannot authenticate the M2 shim.
   > ML
   $ melpy --target js --ppx melppx --mel-syntax-only --as-pp user_console.ml > console.ast
   $ melpy --target python -impl console.ast -o console.py
-  File "user_console.ml", line 1:
+  File "user_console.ml", line 2, characters 0-61:
+  2 | external log : string -> unit = "log" [@@mel.scope "console"]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Error: not supported for --target python: Pjs_call
   [2]
   $ printf '%s\n' 'external mk : x:int -> unit -> int = "" [@@mel.obj]' > object.ml
@@ -303,11 +305,15 @@ can disappear, and erased console/NaN specs cannot authenticate the M2 shim.
   $ melpy --target js --ppx melppx --mel-syntax-only --as-pp object.ml > object_ml.ast
   $ melpy --target js --ppx melppx --mel-syntax-only --as-pp object.mli > object_mli.ast
   $ melpy --target python -c -impl object_ml.ast
-  File "object.ml", line 1:
+  File "object.ml", line 1, characters 0-51:
+  1 | external mk : x:int -> unit -> int = "" [@@mel.obj]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Error: not supported for --target python: Ffi_obj_create
   [2]
   $ melpy --target python -c -intf object_mli.ast
-  File "object.mli", line 1:
+  File "object.mli", line 1, characters 0-51:
+  1 | external mk : x:int -> unit -> int = "" [@@mel.obj]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Error: not supported for --target python: Ffi_obj_create
   [2]
 
@@ -441,7 +447,9 @@ reexports through a separately compiled interface.
   $ printf '%s\n' 'external value : float = "NaN" [@@mel.scope "Number"]' > user_nan.ml
   $ melpy --target js --ppx melppx --mel-syntax-only --as-pp user_nan.ml > nan.ast
   $ melpy --target python -c -impl nan.ast
-  File "user_nan.ml", line 1:
+  File "user_nan.ml", line 1, characters 0-53:
+  1 | external value : float = "NaN" [@@mel.scope "Number"]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Error: not supported for --target python: Pjs_call
   [2]
 

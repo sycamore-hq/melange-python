@@ -68,6 +68,8 @@ let check = object
           | _ -> ())
       | None -> ());
     (match Target_context.get ~loc () with
+    | Python when name = "u" ->
+        Location.raise_errorf ~loc "not supported for --target python: [@u]"
     | Js when String.starts_with name ~prefix:"py." ->
         Location.raise_errorf ~loc "not supported for --target js: %s" name
     | Python when String.starts_with name ~prefix:"py." && not (is_ffi name) ->

@@ -46,9 +46,9 @@ Python rejects even invalid JavaScript before Flow.
   > [%%mel.raw "1 if ready else 0"]
   > ML
   $ melpy -ppx melppx --target python --mel-cmi-only js_stmt.ml
-  File "js_stmt.ml", line 1, characters 0-31:
+  File "js_stmt.ml", line 1, characters 3-10:
   1 | [%%mel.raw "1 if ready else 0"]
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         ^^^^^^^
   Error: not supported for --target python: mel.raw
   [2]
 

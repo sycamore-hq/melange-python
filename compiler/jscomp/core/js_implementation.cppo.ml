@@ -103,7 +103,16 @@ let ffi_target_mapper =
       | _ -> ());
     Ast_mapper.default_mapper.attribute mapper attr
   in
-  { Ast_mapper.default_mapper with attribute }
+  let value_description self (vd : Parsetree.value_description) =
+    let attrs = List.map vd.pval_attributes ~f:(fun attr ->
+      if attr.Parsetree.attr_name.txt = "mel.internal.ffi" then
+        {attr with attr_loc = vd.pval_loc} else attr) in
+    Ast_mapper.default_mapper.value_description self {vd with pval_attributes = attrs} in
+  { Ast_mapper.default_mapper with attribute; value_description }
+
+let check_ffi ~loc attrs =
+  List.iter attrs ~f:(fun attr ->
+    ignore (ffi_target_mapper.attribute ffi_target_mapper {attr with Parsetree.attr_loc = loc}))
 
 let after_parsing_sig ppf fname ast =
   let ast = ffi_target_mapper.signature ffi_target_mapper ast in
@@ -131,7 +140,8 @@ let after_parsing_sig ppf fname ast =
     Env.set_unit_name modulename;
 #endif
     Py_ffi_type_check.install ();
-    let tsg = Typemod.type_interface initial_env ast in
+    let tsg = Typemod.type_interface initial_env ast
+      |> Raw_target.typed_signature ~check_ffi in
     if !Clflags.dump_typedtree then
       Format.fprintf ppf "%a@." Printtyped.interface tsg;
     let sg = tsg.sig_type in
@@ -262,19 +272,7 @@ let after_parsing_impl ppf fname (ast : Parsetree.structure) =
         Py_js_ffi_shim.preserve_stdlib_primitives typedtree)
       else typedtree
     in
-    let typedtree = Raw_target.typed_structure typedtree in
-    if !Js_config.emit_target = Python then (
-      let expr self (e : Typedtree.expression) =
-        (match e.exp_desc with
-        | Texp_ident (_, _, {Types.val_kind = Val_prim p; _}) ->
-            List.iter p.prim_attrs ~f:(fun attr ->
-              ignore (ffi_target_mapper.attribute ffi_target_mapper
-                {attr with attr_loc = e.exp_loc}))
-        | _ -> ());
-        Tast_iterator.default_iterator.expr self e in
-      let iterator = {Tast_iterator.default_iterator with expr} in
-      iterator.structure iterator typedtree);
-
+    let typedtree = Raw_target.typed_structure ~check_ffi typedtree in
     let typedtree_coercion = (typedtree, coercion) in
     print_if ppf Clflags.dump_typedtree Printtyped.implementation_with_coercion
       implementation;

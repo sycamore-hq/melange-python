@@ -20,20 +20,41 @@ open Import
 
 (* UIDs survive module aliases and module-type reexports. Authenticate before
    Lambda erases the declaration identity; operation shape is never authority. *)
+let stdlib_replacement (desc : Types.value_description) =
+  let replacements =
+    [ "string_of_int", "caml_m2_string_of_int", 1;
+      "print_endline", "caml_m2_print_endline", 1;
+      "nan", "caml_m2_float_nan", 0 ] in
+  let replacement = List.find_opt replacements ~f:(fun (name, _, _) ->
+    let stdlib_path = Path.Pdot
+      (Path.Pident (Ident.create_persistent "Stdlib"), name) in
+    let stdlib_desc = Env.find_value stdlib_path Env.empty in
+    Types.Uid.equal desc.val_uid stdlib_desc.val_uid) in
+  replacement
+
+(* Whole Stdlib signatures are transported by existing module aliases. This
+   authenticates metadata only; expression lowering still uses the three-entry
+   shim above and never authorizes another callable by its erased FFI shape. *)
+let is_stdlib_signature_value name (desc : Types.value_description) =
+  try
+    let path = Path.Pdot (Path.Pident (Ident.create_persistent "Stdlib"), name) in
+    Types.Uid.equal desc.val_uid (Env.find_value path Env.empty).val_uid
+  with Not_found -> false
+
+let is_stdlib_signature_module name (desc : Types.module_declaration) =
+  try
+    let path = Path.Pdot (Path.Pident (Ident.create_persistent "Stdlib"), name) in
+    Types.Uid.equal desc.md_uid (Env.find_module path Env.empty).md_uid
+  with Not_found -> false
+
+let is_stdlib_primitive desc = Option.is_some (stdlib_replacement desc)
+
 let preserve_stdlib_primitives structure =
   let expr mapper expression =
     let expression = Tast_mapper.default.expr mapper expression in
     match expression.Typedtree.exp_desc with
     | Texp_ident (path, lid, ({Types.val_kind = Val_prim _; _} as desc)) ->
-        let replacements =
-          [ "string_of_int", "caml_m2_string_of_int", 1;
-            "print_endline", "caml_m2_print_endline", 1;
-            "nan", "caml_m2_float_nan", 0 ] in
-        let replacement = List.find_opt replacements ~f:(fun (name, _, _) ->
-          let stdlib_path = Path.Pdot
-            (Path.Pident (Ident.create_persistent "Stdlib"), name) in
-          let stdlib_desc = Env.find_value stdlib_path Env.empty in
-          Types.Uid.equal desc.val_uid stdlib_desc.val_uid) in
+        let replacement = stdlib_replacement desc in
         (match replacement with
         | Some (_, name, arity) ->
             let primitive = Primitive.simple ~name ~arity ~alloc:true in

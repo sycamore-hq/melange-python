@@ -546,3 +546,11 @@ checks validate JS primitive declarations and imported references, reject
 The Python backend rejects JS-only grouped Lam operations defensively.
 OCaml pattern-generated option extraction and the UID-authenticated M2 Stdlib
 shim remain supported. Target guards preserve upstream JavaScript behavior.
+
+NAT-802 review fixes authenticate JS value/type UIDs against the real runtime
+signature, including identity primitives, aliases and opens. They validate
+included/published signatures before CMI output and reject uncurried syntax
+before expansion. Compiler-side extension checks cover late rewriters, and
+serialized FFI diagnostics use the enclosing source declaration. Authenticated
+Stdlib signature metadata remains transportable for existing module aliases;
+this does not add callable operations to the three-entry M2 shim.

@@ -283,7 +283,7 @@ unused declarations. Require exit 2, a location and the exact diagnostic body.
   > [%%mel.raw "this is invalid JavaScript !!!"]
   > ML
   $ reject probe.ml
-  File "probe.ml", line 1, characters 0-44:
+  File "probe.ml", line 1, characters 3-10:
   Error: not supported for --target python: mel.raw
 
   $ cat > probe.ml <<'ML'
@@ -304,21 +304,21 @@ unused declarations. Require exit 2, a location and the exact diagnostic body.
   > type x = int Js.nullable
   > ML
   $ reject probe.ml
-  File "probe.ml", line 1, characters 13-24:
+  File "probe.ml", line 1, characters 9-24:
   Error: not supported for --target python: Js.nullable
 
   $ cat > probe.ml <<'ML'
   > type x = int Js.null
   > ML
   $ reject probe.ml
-  File "probe.ml", line 1, characters 13-20:
+  File "probe.ml", line 1, characters 9-20:
   Error: not supported for --target python: Js.null
 
   $ cat > probe.ml <<'ML'
   > type x = int Js.undefined
   > ML
   $ reject probe.ml
-  File "probe.ml", line 1, characters 13-25:
+  File "probe.ml", line 1, characters 9-25:
   Error: not supported for --target python: Js.undefined
 
   $ cat > probe.ml <<'ML'
@@ -473,7 +473,7 @@ A JS PPX output retains JS provenance even when unused.
   $ melpy --target js --ppx melppx --as-pp --mel-syntax-only probe.ml > js.ast
   $ melpy --color never --target python -c -impl js.ast > diagnostic 2>&1; test "$?" -eq 2
   $ grep '^File ' diagnostic
-  File "probe.ml", line 1:
+  File "probe.ml", line 1, characters 0-55:
   $ grep '^Error: not supported for --target python:' diagnostic
   Error: not supported for --target python: Ffi_obj_create
 

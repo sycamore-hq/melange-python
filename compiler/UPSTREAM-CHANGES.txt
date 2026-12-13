@@ -70,3 +70,5 @@ vendor/melange-compiler-libs/typing/typedecl.mli
 # Python-only lam_compile_python.ml owns guarded foreign operations and the
 # canonical Py.Exn.Error constructor binding (not an imported upstream file).
 # NAT-802: located Python JS rejection checks; JS target unchanged.
+# NAT-802 review: the existing driver entry above now preserves declaration
+# locations and checks typed/public signatures; imported paths are not repeated.
