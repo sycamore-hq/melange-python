@@ -157,7 +157,10 @@ let const = function
    temporary. Ident stamps preserve shadowing without alias substitution. *)
 let rec lower ctx k lam =
   match lam with
-  | Lam.Llet (_, id, rhs, body) | Lam.Lmutlet (id, rhs, body) ->
+  | Lam.Lmutlet (id, rhs, body) ->
+      let pre = lower ctx (Declare (binding_name ctx id)) rhs in
+      pre @ lower ctx k body
+  | Lam.Llet (_, id, rhs, body) ->
       let binding =
         if Lam_hit.hit_variable id body then Declare (binding_name ctx id) else Discard
       in
@@ -181,7 +184,11 @@ and lower_expr ctx lam =
   | Lam.Lvar id | Lam.Lmutvar id -> ([], Py.Name (binding_name ctx id))
   | Lam.Lglobal_module _ -> ([], Py.Unit)
   | Lam.Lconst constant -> ([], const constant)
-  | Lam.Llet (_, id, rhs, body) | Lam.Lmutlet (id, rhs, body) ->
+  | Lam.Lmutlet (id, rhs, body) ->
+      let pre = lower ctx (Declare (binding_name ctx id)) rhs in
+      let post, expr = lower_expr ctx body in
+      (pre @ post, expr)
+  | Lam.Llet (_, id, rhs, body) ->
       let binding =
         if Lam_hit.hit_variable id body then Declare (binding_name ctx id) else Discard
       in
@@ -204,12 +211,39 @@ and lower_expr ctx lam =
                     then_stmts @ continue (Assign tmp) body,
                     else_stmts @ continue (Assign tmp) orelse) ],
           Py.Name tmp )
+  | Lam.Lfor (id, start, stop, dir, body) ->
+      (* Snapshot both bounds once before entering the loop. The stop setup
+         may mutate a name read by start. Endpoint adjustment must not wrap. *)
+      let start_stmts, start_expr = lower_expr ctx start in
+      let first = fresh_temp ctx in
+      let stop_stmts, stop_expr = lower_expr ctx stop in
+      let last = fresh_temp ctx in
+      let args = match dir with
+        | Asttypes.Upto ->
+            [Py.Name first; Py.Binary (Py.Add, Py.Name last, Py.Int 1)]
+        | Asttypes.Downto ->
+            [Py.Name first; Py.Binary (Py.Sub, Py.Name last, Py.Int 1); Py.Int (-1)]
+      in
+      let body = lower ctx Discard body in
+      (start_stmts @ [Py.Assign (first, start_expr)] @
+       stop_stmts @ [Py.Assign (last, stop_expr);
+         Py.For { target = binding_name ctx id;
+                  iter = Py.Runtime ("range", args); body }], Py.Unit)
+  | Lam.Lwhile (cond, body) ->
+      let cond_stmts, test = lower_expr ctx cond in
+      let body = lower ctx Discard body in
+      let loop = if cond_stmts = [] then Py.While { test; body }
+        else Py.While { test = Py.Bool true;
+          body = cond_stmts @
+            [Py.If (Py.Unary (Py.Not, test), [Py.Break], [])] @ body }
+      in
+      ([loop], Py.Unit)
   | Lam.Lassign (id, rhs) -> (lower ctx (Assign (binding_name ctx id)) rhs, Py.Unit)
   | Lam.Lifused (_, body) -> lower_expr ctx body
   | Lam.Lprim { primitive; args; loc } -> lower_prim ctx ~loc primitive args
   | Lam.Lapply _ | Lam.Lfunction _ | Lam.Lletrec _ | Lam.Lswitch _
   | Lam.Lstringswitch _ | Lam.Lstaticraise _ | Lam.Lstaticcatch _
-  | Lam.Ltrywith _ | Lam.Lwhile _ | Lam.Lfor _ | Lam.Lsend _ -> unsupported lam
+  | Lam.Ltrywith _ | Lam.Lsend _ -> unsupported lam
 
 and lower_args ctx args =
   match args with

@@ -85,6 +85,8 @@ let rec closure_stmt nested = function
   | Py.If (test, body, orelse) ->
       closure_expr nested test
       || List.exists (closure_stmt nested) (body @ orelse)
+  | Py.For { iter; body; _ } ->
+      closure_expr nested iter || List.exists (closure_stmt nested) body
   | Py.While { test; body } ->
       closure_expr nested test || List.exists (closure_stmt nested) body
   | Py.Try { body; handlers; orelse; finalbody } ->
@@ -119,6 +121,8 @@ let rec map_stmt = function
       Py.Function { name; params; body = maybe_loop name params body }
   | Py.If (cond, then_, else_) ->
       Py.If (cond, List.map map_stmt then_, List.map map_stmt else_)
+  | Py.For { target; iter; body } ->
+      Py.For { target; iter; body = List.map map_stmt body }
   | Py.While { test; body } -> Py.While { test; body = List.map map_stmt body }
   (* Never rewrite returns across try: handlers/finally must observe the
      original call and its exceptions before returning to the caller. *)

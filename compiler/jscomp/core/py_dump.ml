@@ -225,6 +225,7 @@ and stmt_uses name = function
   | Py.Set (t, e) | Py.AugAssign (t, _, e) ->
       target_uses name t || expr_uses name e
   | Py.Function { body; _ } -> uses_runtime name body
+  | Py.For { iter; body; _ } -> expr_uses name iter || uses_runtime name body
   | Py.While { test; body } -> expr_uses name test || uses_runtime name body
   | Py.If (c, t, e) ->
       expr_uses name c || uses_runtime name t || uses_runtime name e
@@ -274,6 +275,9 @@ let rec dump_stmt buf indent = function
         ("def " ^ name ^ "(" ^ String.concat ", " params ^ "):");
       dump_block buf (indent + 1) body
   | Py.If (c, t, e) -> dump_if buf indent "if" c t e
+  | Py.For { target; iter; body } ->
+      add_line buf indent ("for " ^ target ^ " in " ^ expr iter ^ ":");
+      dump_block buf (indent + 1) body
   | Py.While { test; body } ->
       add_line buf indent ("while " ^ expr test ^ ":");
       dump_block buf (indent + 1) body

@@ -42,6 +42,10 @@ let rec map_expr_with rename builtin = function
       Py.Call
         ( map_expr_with rename builtin fn,
           List.map (map_expr_with rename builtin) args )
+  (* Compiler operations use Runtime, never a source Name. Qualify range
+     through the fresh builtin alias even in raw IR with a range binding. *)
+  | Py.Runtime ("range", args) ->
+      builtin_call builtin "range" (List.map (map_expr_with rename builtin) args)
   | Py.Runtime (fn, args) ->
       Py.Runtime (fn, List.map (map_expr_with rename builtin) args)
   | Py.Attr (x, n) when is_hard_keyword n ->
@@ -125,6 +129,10 @@ let rec map_stmt_with rename builtin = function
         ( (map_expr_with rename builtin) cond,
           (map_block_with rename builtin) then_,
           (map_block_with rename builtin) else_ )
+  | Py.For { target; iter; body } ->
+      Py.For { target = rename target;
+               iter = map_expr_with rename builtin iter;
+               body = map_block_with rename builtin body }
   | Py.While { test; body } ->
       Py.While
         {
