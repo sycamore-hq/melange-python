@@ -16,17 +16,8 @@
 
 (* Rename keyword bindings without merging distinct source identifiers. *)
 
-let is_keyword = function
-  | "False" | "None" | "True" | "and" | "as" | "assert" | "async" | "await"
-  | "break" | "case" | "class" | "continue" | "def" | "del" | "elif" | "else"
-  | "except" | "finally" | "for" | "from" | "global" | "if" | "import" | "in"
-  | "is" | "lambda" | "match" | "nonlocal" | "not" | "or" | "pass" | "raise"
-  | "return" | "try" | "type" | "while" | "with" | "yield" ->
-      true
-  | _ -> false
-
-let is_hard_keyword name =
-  is_keyword name && not (List.mem name [ "match"; "case"; "type" ])
+let is_keyword = Py_keywords.is_keyword
+let is_hard_keyword = Py_keywords.is_hard_keyword
 
 let root path = List.hd (String.split_on_char '.' path)
 let hard_path path = List.exists is_hard_keyword (String.split_on_char '.' path)
