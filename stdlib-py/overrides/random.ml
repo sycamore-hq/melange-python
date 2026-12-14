@@ -299,6 +299,17 @@ module State = struct
       else
         Int64.add min (int64aux s span)
 
+  (* Python nativeint is signed 32-bit. This is precisely the 32-bit
+     branch of OCaml 5.3 Random: nativebits includes the sign bit. *)
+  external nativeint_of_int32 : int32 -> nativeint = "%identity"
+  external int32_of_nativeint : nativeint -> int32 = "%identity"
+  let nativebits s = nativeint_of_int32 (bits32 s)
+  let nativeint s bound =
+    nativeint_of_int32 (int32 s (int32_of_nativeint bound))
+  let nativeint_in_range s ~min ~max =
+    nativeint_of_int32 (int32_in_range s
+      ~min:(int32_of_nativeint min) ~max:(int32_of_nativeint max))
+
   (* Return a float 0 < x < 1 uniformly distributed among the
      multiples of 2^-53 *)
   let rec rawfloat s =
@@ -344,6 +355,10 @@ let float scale = State.float (Domain.DLS.get random_key) scale
 let bool () = State.bool (Domain.DLS.get random_key)
 let bits32 () = State.bits32 (Domain.DLS.get random_key)
 let bits64 () = State.bits64 (Domain.DLS.get random_key)
+let nativebits () = State.nativebits (Domain.DLS.get random_key)
+let nativeint bound = State.nativeint (Domain.DLS.get random_key) bound
+let nativeint_in_range ~min ~max =
+  State.nativeint_in_range (Domain.DLS.get random_key) ~min ~max
 
 let full_init seed = State.reinit (Domain.DLS.get random_key) seed
 let init seed = full_init [| seed |]

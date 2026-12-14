@@ -76,7 +76,7 @@ owns import verification; these test issues add no Stdlib source modules.
 | Map | [map.ml](../compiler/jscomp/stdlib/map.ml), [map.mli](../compiler/jscomp/stdlib/map.mli) | compiled | [NAT-813] | yes | Container or labelled facade; hashing needs NAT-807 and single-domain dependencies below. |
 | Marshal | [marshal.ml](../compiler/jscomp/stdlib/marshal.ml), [marshal.mli](../compiler/jscomp/stdlib/marshal.mli) | unsupported | [NAT-801] | no | OCaml heap/binary serialization and closures are incompatible with Python values; explicitly excluded from release. |
 | MoreLabels | [moreLabels.ml](../compiler/jscomp/stdlib/moreLabels.ml), [moreLabels.mli](../compiler/jscomp/stdlib/moreLabels.mli) | compiled | [NAT-813] | yes | Container or labelled facade; hashing needs NAT-807 and single-domain dependencies below. |
-| Mutex | [mutex.ml](../compiler/jscomp/stdlib/mutex.ml), [mutex.mli](../compiler/jscomp/stdlib/mutex.mli) | compiled | [NAT-813] | yes | Only a no-op local lock for single-thread Domain.DLS initialization; no blocking or thread exclusion. |
+| Mutex | [mutex.ml](../compiler/jscomp/stdlib/mutex.ml), [mutex.mli](../compiler/jscomp/stdlib/mutex.mli) | compiled | [NAT-813] | yes | Single-threaded boolean lock: lock marks held, try_lock returns false until unlock; protect releases on success or exception. No blocking or cross-thread exclusion. |
 | Obj | [obj.ml](../compiler/jscomp/stdlib/obj.ml), [obj.mli](../compiler/jscomp/stdlib/obj.mli) | unsupported | [NAT-801] | no | Unsafe heap tags/fields and representation casts cannot be promised for Python dict/list values. |
 | Oo | [oo.ml](../compiler/jscomp/stdlib/oo.ml), [oo.mli](../compiler/jscomp/stdlib/oo.mli) | unsupported | [NAT-801] | no | Object copying/identity helpers depend on unported CamlinternalOO machinery. |
 | Option | [option.ml](../compiler/jscomp/stdlib/option.ml), [option.mli](../compiler/jscomp/stdlib/option.mli) | compiled | [NAT-812] | yes | Required prelude; runtime dependencies land before compilation. |
@@ -397,3 +397,12 @@ Map/Set inserts, cardinal and fold, Queue/Stack copy/length/fold, and constant-h
 Hashtbl.Make chains (100 and 3,000 entries, add/find/copy/length). These complete
 on both tested Python versions; balanced tree depth is logarithmic. This is no
 stack-safety claim for every container API, callback, or nested sequence producer.
+
+NAT-813 Round 2: Hashtbl reads OCAMLRUNPARAM (CAMLRUNPARAM only when the former
+is unset) once at import, matching native 5.3 String.contains params 'R' behavior.
+An empty OCAMLRUNPARAM suppresses the fallback. JavaScript retains false.
+Python Random exports state/top-level int_in_range, int32_in_range,
+int64_in_range, nativebits, nativeint and nativeint_in_range. Nativeint is signed
+32-bit: nativebits returns all low 32 draw bits, including the sign bit (it is
+not restricted to 31 nonnegative bits). This matches OCaml 5.3 random.ml's
+Nativeint.size=32 branch; bounded nativeint uses the native int32 algorithm.

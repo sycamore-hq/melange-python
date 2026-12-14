@@ -485,7 +485,7 @@
 
 ; fun.ml dependencies after preprocessing: Printexc
 
-; hashtbl.ml dependencies after preprocessing: Array Atomic Domain Int Random Seq
+; hashtbl.ml dependencies after preprocessing: Array Atomic Domain Int Random Seq String Sys
 
 ; int.ml dependencies after preprocessing: Stdlib Sys
 

@@ -130,3 +130,91 @@ for count in (100, 3000):
     assert h.length(h.copy(table)) == count
 assert sys.getrecursionlimit() == before
 ''')
+
+
+@pytest.mark.parametrize('primary,fallback,expected', [
+    (None, None, False), ('R', None, True), ('b,R', None, True),
+    ('b', None, False), (None, 'R', True), ('', 'R', False),
+    ('b', 'R', False), ('r', None, False), ('0R', None, True),
+])
+def test_hashtbl_startup_flags_native(dist, tmp_path, primary, fallback, expected):
+    env = dict(os.environ)
+    for name, value in [('OCAMLRUNPARAM', primary), ('CAMLRUNPARAM', fallback)]:
+        env.pop(name, None)
+        if value is not None:
+            env[name] = value
+    env.pop('PYTHONPATH', None)
+    source = tmp_path/'flags.ml'
+    source.write_text('let () = print_endline (string_of_bool (Hashtbl.is_randomized ()))')
+    subprocess.run(['ocamlc', '-o', str(tmp_path/'flags'), str(source)], check=True)
+    native = subprocess.check_output([str(tmp_path/'flags')], env=env, text=True)
+    python = subprocess.check_output([sys.executable, '-c',
+        'import Hashtbl; print(str(Hashtbl.is_randomized(None)).lower())'],
+        cwd=dist, env=env, text=True)
+    assert python == native == str(expected).lower()+'\n'
+
+
+def test_compiled_random_ranges_and_nativeint(dist, tmp_path):
+    # Native oracle explicitly selects the 32-bit branch of OCaml 5.3
+    # Random.nativebits/nativeint/nativeint_in_range on this 64-bit host.
+    code = '''
+let out x = print_endline (Int64.to_string x)
+let nativebits s = Random.State.nativebits s
+let nativeint s n = Random.State.nativeint s n
+let nativeint_in_range s ~min ~max = Random.State.nativeint_in_range s ~min ~max
+let top_nativebits () = Random.nativebits ()
+let top_nativeint n = Random.nativeint n
+let top_nativeint_in_range ~min ~max = Random.nativeint_in_range ~min ~max
+let invalid f = try ignore (f ()); failwith "accepted invalid range" with Invalid_argument _ -> print_endline "invalid"
+let () =
+  let s = Random.State.make [|1;2;3|] in
+  let neg = ref false and pos = ref false in
+  for _ = 1 to 32 do
+    let c = Random.State.copy s in
+    let x = Int64.of_nativeint (nativebits s) in
+    assert (x = Int64.of_int32 (Random.State.bits32 c));
+    if x < 0L then neg := true else pos := true;
+    out x
+  done;
+  assert (!neg && !pos);
+  for _ = 1 to 12 do
+    out (Int64.of_int (Random.State.int_in_range s ~min:(-123) ~max:456));
+    out (Int64.of_int32 (Random.State.int32_in_range s ~min:(-2000000000l) ~max:2000000000l));
+    out (Random.State.int64_in_range s ~min:(-5000000000000L) ~max:5000000000000L);
+    out (Int64.of_nativeint (nativeint s 100003n));
+    out (Int64.of_nativeint (nativeint_in_range s ~min:(-2000000000n) ~max:2000000000n))
+  done;
+  invalid (fun () -> Random.State.int_in_range s ~min:5 ~max:4);
+  invalid (fun () -> Random.State.int32_in_range s ~min:5l ~max:4l);
+  invalid (fun () -> Random.State.int64_in_range s ~min:5L ~max:4L);
+  invalid (fun () -> nativeint_in_range s ~min:5n ~max:4n);
+  invalid (fun () -> nativeint s 0n);
+  assert (Random.State.int_in_range s ~min:5 ~max:5 = 5);
+  Random.init 123;
+  for _ = 1 to 12 do
+    out (Int64.of_int (Random.int_in_range ~min:(-100) ~max:100));
+    out (Int64.of_int32 (Random.int32_in_range ~min:(-5l) ~max:5l));
+    out (Random.int64_in_range ~min:(-5L) ~max:5L);
+    out (Int64.of_nativeint (top_nativebits ()));
+    out (Int64.of_nativeint (top_nativeint 100003n));
+    out (Int64.of_nativeint (top_nativeint_in_range ~min:(-2000000000n) ~max:2000000000n))
+  done;
+  invalid (fun () -> Random.int_in_range ~min:5 ~max:4);
+  invalid (fun () -> Random.int32_in_range ~min:5l ~max:4l);
+  invalid (fun () -> Random.int64_in_range ~min:5L ~max:4L);
+  invalid (fun () -> top_nativeint_in_range ~min:5n ~max:4n)
+'''
+    native = code.replace('Random.State.nativebits s', 'Nativeint.of_int32 (Random.State.bits32 s)')
+    native = native.replace('Random.State.nativeint s n', 'Nativeint.of_int32 (Random.State.int32 s (Nativeint.to_int32 n))')
+    native = native.replace('Random.State.nativeint_in_range s ~min ~max', 'Nativeint.of_int32 (Random.State.int32_in_range s ~min:(Nativeint.to_int32 min) ~max:(Nativeint.to_int32 max))')
+    native = native.replace('Random.nativebits ()', 'Nativeint.of_int32 (Random.bits32 ())')
+    native = native.replace('Random.nativeint n', 'Nativeint.of_int32 (Random.int32 (Nativeint.to_int32 n))')
+    native = native.replace('Random.nativeint_in_range ~min ~max', 'Nativeint.of_int32 (Random.int32_in_range ~min:(Nativeint.to_int32 min) ~max:(Nativeint.to_int32 max))')
+    (tmp_path/'oracle.ml').write_text(native)
+    subprocess.run(['ocamlc', '-o', 'oracle', 'oracle.ml'], cwd=tmp_path, check=True)
+    expected = subprocess.check_output([str(tmp_path/'oracle')], text=True)
+    (tmp_path/'main.ml').write_text(code)
+    subprocess.run([str(ROOT/'_build/default/compiler/bin/melc_main.exe'),
+                    '--target', 'python', '-I', str(dist), '-o', 'Main.py', 'main.ml'],
+                   cwd=tmp_path, env=dict(os.environ, MELANGELIB=str(dist)), check=True)
+    assert run(dist, f'import runpy; runpy.run_path({str(tmp_path / "Main.py")!r})') == expected

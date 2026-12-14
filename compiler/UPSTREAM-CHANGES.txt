@@ -124,3 +124,5 @@ jscomp/core/raw_target.ml
 # modified-file entries above cover the shared driver and Stdlib branch.
 
 jscomp/stdlib/random.cppo.mli
+
+jscomp/stdlib/hashtbl.cppo.ml

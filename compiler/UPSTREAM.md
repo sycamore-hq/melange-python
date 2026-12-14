@@ -697,3 +697,9 @@ changes. stdlib-py/overrides/random.ml ports OCaml 5.3.0 stdlib/random.ml and
 runtime/prng.c (https://github.com/ocaml/ocaml/blob/5.3.0/runtime/prng.c), preserving
 the LGPL-2.1+ notices and linking exception; arrays replace Bigarray and Int64
 operations implement L64X128. The private MIT Python helper hashes raw bytes.
+
+NAT-813 Round 2 implements equivalent native environment-flag initialization with
+Sys.getenv_opt in hashtbl.cppo.ml for MELANGE_PYTHON; JavaScript still selects false. The Python
+Random interface adds the existing range functions and explicit 32-bit nativeint
+APIs. Its override uses OCaml 5.3's Nativeint.size=32 branch through identity
+conversions between identical Python int32/nativeint representations.
