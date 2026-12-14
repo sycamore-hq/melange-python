@@ -1,12 +1,10 @@
 # SPDX-License-Identifier: MIT
 """Signed 64-bit two's-complement operations."""
-import builtins
 import math
-import re
 import struct
 from . import caml_int32
 from .caml_exceptions import CamlError, Division_by_zero
-from .caml_format import _format_spec, _sign, _pad
+from .caml_format import int64_format
 from .caml_string import invalid
 
 MIN_INT = -(1 << 63)
@@ -111,23 +109,8 @@ def to_string(x):
 
 
 def format(fmt, n):
-    # OCaml reserves space in its numeric format buffer for the C suffix.
+    # Preserve the native int64 format-buffer limit while sharing all
+    # numeric conversions with the width-aware formatting implementation.
     if len(fmt) >= 30:
         invalid("format_int: format too long")
-    # OCaml accepts integer length modifiers; the runtime entry point, rather
-    # than the modifier, determines the integer width.
-    fmt = re.sub(r"[lLn]([diuxXo])$", r"\1", fmt)
-    flags, width, precision, conversion = _format_spec(fmt, "diuxXo", "format_int")
-    signed = conversion in "di"
-    n = wrap(n) if signed else n & _MASK
-    prefix = _sign(n, flags) if signed else ""
-    digits = builtins.format(abs(n), {"d": "d", "i": "d", "u": "d", "x": "x", "X": "X", "o": "o"}[conversion])
-    if precision == 0 and n == 0:
-        digits = ""
-    digits = digits.rjust(precision or 0, "0")
-    if "#" in flags:
-        if conversion == "o" and not digits.startswith("0"):
-            digits = "0" + digits
-        elif conversion in "xX" and n != 0:
-            prefix = "0x" if conversion == "x" else "0X"
-    return _pad(prefix, digits, flags, width, zero=precision is None)
+    return int64_format(fmt, n)

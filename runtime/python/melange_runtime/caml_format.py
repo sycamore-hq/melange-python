@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
-"""M2 numeric parsing and single numeric conversion formats."""
+"""OCaml numeric parsing and single numeric conversion formats."""
 import math
 import re
-from .caml_int32 import to_int32
+import struct
 from .caml_block import Block
 from .caml_exceptions import CamlError
 from .caml_string import invalid
@@ -13,7 +13,7 @@ def _failure(name):
                           fields=("MEL_EXN_ID", "_1")))
 
 
-def int_of_string(s):
+def _int_of_string(s, bits, name):
     try:
         if not s.isascii():
             raise ValueError
@@ -28,45 +28,124 @@ def int_of_string(s):
         digits = (digits[2:] if prefixed else digits).lstrip("0") or "0"
         # Bound meaningful digits before int(), independently of Python's
         # decimal digit limit. Leading zeroes never cause OCaml overflow.
-        if len(digits) > {2: 32, 8: 11, 10: 10, 16: 8}[base]:
+        if len(digits) > {2: bits, 8: (bits + 2) // 3, 10: 20 if bits == 64 else 10, 16: bits // 4}[base]:
             raise ValueError
         n = int(digits, base)
         if raw.startswith("-"):
             n = -n
         if prefixed:
-            if abs(n) > (1 << 32) - 1:
+            if abs(n) > (1 << bits) - 1:
                 raise ValueError
-        elif not -(1 << 31) <= n < (1 << 31):
+        elif not -(1 << (bits - 1)) <= n < (1 << (bits - 1)):
             raise ValueError
-        return to_int32(n)
+        return ((n + (1 << (bits - 1))) % (1 << bits)) - (1 << (bits - 1))
     except ValueError:
-        _failure("int_of_string")
+        _failure(name)
+
+
+def int_of_string(s):
+    return _int_of_string(s, 32, "int_of_string")
+
+
+def int32_of_string(s):
+    return _int_of_string(s, 32, "Int32.of_string")
+
+
+def int64_of_string(s):
+    return _int_of_string(s, 64, "Int64.of_string")
+
+
+def _float_of_hex(raw, *, bounded):
+    """OCaml 5.3 rounds a bounded significand before binary exponent scaling.
+
+    A leading-space input instead uses strtod's single-rounding path. Keeping
+    those paths distinct also reproduces native subnormal double rounding.
+    """
+    match = re.fullmatch(
+        r'([+-]?)0x([0-9a-f]*)(?:\.([0-9a-f]*))?'
+        r'(?:p([ \t\n\r\v\f]*[+-]?[0-9]+))?', raw, re.IGNORECASE)
+    if match is None:
+        raise ValueError
+    sign, whole, fraction, exponent = match.groups()
+    digits = whole + (fraction or "")
+    if not digits:
+        raise ValueError
+    if not bounded:
+        # The C strtod path does not accept whitespace inside an exponent.
+        if exponent is not None and exponent != exponent.lstrip():
+            raise ValueError
+        try:
+            return float.fromhex(raw)
+        except OverflowError:
+            return -math.inf if sign == "-" else math.inf
+    significant = digits.lstrip("0")
+    # strtol saturates large exponents; avoid Python's decimal digit limit.
+    exp_text = (exponent or "0").strip()
+    exp_digits = exp_text.lstrip("+-").lstrip("0") or "0"
+    magnitude = int(exp_digits) if len(exp_digits) <= 10 else 2147483648
+    exp = -magnitude if exp_text.startswith("-") else magnitude
+    if exp <= -2147483648:
+        value = 0.0
+    elif exp >= 2147483647:
+        value = math.inf if significant else 0.0
+    else:
+        # Fifteen hex digits retain at most 60 bits. Fold discarded nonzero
+        # digits into a sticky low bit before the first binary64 rounding.
+        mantissa = int(significant[:15] or "0", 16)
+        tail = significant[15:]
+        if any(c != "0" for c in tail):
+            mantissa |= 1
+        shift = exp - 4 * len(fraction or "") + 4 * len(tail)
+        try:
+            value = math.ldexp(float(mantissa), shift)
+        except OverflowError:
+            value = math.inf if mantissa else 0.0
+    return -value if sign == "-" else value
+
+
+def _nan_of_string(raw):
+    """C strtod's unsigned numeric payload, saturation, and sign."""
+    match = re.fullmatch(r'([+-]?)nan(?:\(([a-z0-9]*)\))?', raw, re.IGNORECASE)
+    sign, payload = match.groups()
+    bits = 0x7ff8000000000000
+    if payload:
+        base = 16 if payload.lower().startswith("0x") else 8 if payload.startswith("0") else 10
+        digits = payload[2:] if base == 16 else payload
+        alphabet = "0123456789abcdef"[:base]
+        if digits and all(c.lower() in alphabet for c in digits):
+            meaningful = digits.lstrip("0") or "0"
+            # C strtoull saturates at UINT64_MAX, then masks the payload.
+            number = ((1 << 64) - 1 if len(meaningful) > 64
+                      else min(int(meaningful, base), (1 << 64) - 1))
+            bits |= number & ((1 << 51) - 1)
+    if sign == "-":
+        bits |= 1 << 63
+    return struct.unpack(">d", bits.to_bytes(8, "big"))[0]
 
 
 def float_of_string(s):
     try:
         if not s.isascii():
             raise ValueError
-        # Native OCaml removes all underscores, then uses strtod syntax:
-        # leading ASCII whitespace is accepted; trailing whitespace is not.
-        raw = s.replace("_", "").lstrip(" \t\n\r\v\f")
+        stripped = s.replace("_", "")
+        raw = stripped.lstrip(" \t\n\r\v\f")
+        if re.match(r'[+-]?0x', raw, re.IGNORECASE):
+            return _float_of_hex(raw, bounded=raw == stripped)
         decimal = r'(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?'
-        hexadecimal = r'0x(?:[0-9a-f]+(?:\.[0-9a-f]*)?|\.[0-9a-f]+)(?:p[+-]?[0-9]+)?'
         special = r'(?:inf(?:inity)?|nan(?:\([a-z0-9]*\))?)'
-        if not re.fullmatch(r'[+-]?(?:' + decimal + '|' + hexadecimal + '|' + special + ')', raw, re.IGNORECASE):
+        if not re.fullmatch(r'[+-]?(?:' + decimal + '|' + special + ')', raw, re.IGNORECASE):
             raise ValueError
         if "nan" in raw.lower():
-            return math.copysign(math.nan, -1.0 if raw.startswith("-") else 1.0)
-        try:
-            return float.fromhex(raw) if '0x' in raw.lower() else float(raw)
-        except OverflowError:
-            return -math.inf if raw.startswith("-") else math.inf
+            return _nan_of_string(raw)
+        return float(raw)
     except ValueError:
         _failure("float_of_string")
 
 
-def _format_spec(fmt, conversions, name):
-    match = re.fullmatch(r'%([-+ #0]*)([0-9]*)(?:\.([0-9]*))?([' + conversions + '])', fmt)
+def _format_spec(fmt, conversions, name, *, integer=False):
+    length = r"(?:[lnL])?" if integer else "l?"
+    pattern = r'%([-+ #0]*)([0-9]*)(?:\.([0-9]*))?' + length + '([' + conversions + '])'
+    match = re.fullmatch(pattern, fmt)
     if match is None:
         invalid(name + ": invalid format")
     flags, width, precision, conversion = match.groups()
@@ -88,10 +167,10 @@ def _pad(prefix, digits, flags, width, zero=False):
     return text.rjust(width)
 
 
-def format_int(fmt, n):
-    flags, width, precision, conversion = _format_spec(fmt, "diuxXo", "format_int")
+def _format_int(fmt, n, bits):
+    flags, width, precision, conversion = _format_spec(fmt, "diuxXo", "format_int", integer=True)
     signed = conversion in "di"
-    n = to_int32(n) if signed else n & 0xffffffff
+    n = ((n + (1 << (bits - 1))) % (1 << bits)) - (1 << (bits - 1)) if signed else n & ((1 << bits) - 1)
     prefix = _sign(n, flags) if signed else ""
     digits = format(abs(n), {"d": "d", "i": "d", "u": "d", "x": "x", "X": "X", "o": "o"}[conversion])
     if precision == 0 and n == 0:
@@ -103,6 +182,22 @@ def format_int(fmt, n):
         elif conversion in "xX" and n != 0:
             prefix = "0x" if conversion == "x" else "0X"
     return _pad(prefix, digits, flags, width, zero=precision is None)
+
+
+def format_int(fmt, n):
+    return _format_int(fmt, n, 32)
+
+
+int32_format = format_int
+nativeint_format = format_int
+
+
+def int64_format(fmt, n):
+    return _format_int(fmt, n, 64)
+
+
+def string_of_int(n):
+    return format_int("%d", n)
 
 
 def _hex_float(n, precision, alternate):
@@ -130,6 +225,9 @@ def _hex_float(n, precision, alternate):
 
 def format_float(fmt, n):
     flags, width, precision, conversion = _format_spec(fmt, "eEfFgGaA", "format_float")
+    # C99 printf treats lowercase l on double conversions as a no-op.
+    # Validate first so repeated or unsupported modifiers remain invalid.
+    fmt = fmt.replace("l", "")
     if not math.isfinite(n):
         text = "nan" if math.isnan(n) else "inf"
         if conversion.isupper():
@@ -147,3 +245,13 @@ def format_float(fmt, n):
 
 def compare(a, b):
     return (a > b) - (a < b)
+
+
+def hexstring_of_float(n, precision, style):
+    """Primitive behind %h; style is the OCaml character '+'/' '/'-'."""
+    style = chr(style) if isinstance(style, int) else style
+    flags = style if style in ("+", " ") else ""
+    if not math.isfinite(n):
+        return _sign(n, flags) + ("nan" if math.isnan(n) else "infinity")
+    return _sign(n, flags) + "0x" + _hex_float(
+        n, None if precision < 0 else precision, False)
