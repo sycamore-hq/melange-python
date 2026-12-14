@@ -68,8 +68,12 @@ Random's private seed digest avoids an excluded Digest import.
 CamlinternalOO's raw allocation also has a primitive branch, though the module
 remains excluded from M5. NAT-812 removes the M1/M2 compiler shims.
 
-The complete implementation target still waits for later M5 module ports;
-the prelude target is self-contained and runs with PYTHONPATH unset.
+All 45 selected units now compile with `@stdlib-py/py` and run with
+PYTHONPATH unset. `@stdlib-py/formatting` builds CamlinternalFormat, Printf
+and Format after the sequential Domain/Queue/Stack dependencies. Format boxes,
+custom printers and std_formatter exit flushing are compared with native OCaml
+5.3.0; Domain.at_exit forwards to Stdlib.at_exit and before_first_spawn only
+registers callbacks. Concurrent/native domain integration remains excluded.
 [PRIMITIVES.md](PRIMITIVES.md) lists every remaining external dispatch symbol
 by unit, including the precise new primitive contracts and downstream owners.
 NAT-805 owns the implementation-aware census; this source list conservatively

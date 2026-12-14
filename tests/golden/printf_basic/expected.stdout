@@ -1,0 +1,11 @@
+-42|17|42|ff|FF|77|Z|true|hello
+1.250000|1.235|1.250000e+01|12.5|0x1.8p+0|0X1.8P+0
+-123|-456|789
+[00000042][abc     ][+42][0xff][    1.250][007]
+"a\n\t\"\\\000\255"|'\n'
+custom:7|thunk
+sprintf:3/ok
+8|string thunk
+buffer:4/5
+continuation:6
+fprintf:9

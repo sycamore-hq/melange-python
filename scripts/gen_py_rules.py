@@ -86,6 +86,9 @@ def generate(package, *, ppx=None, py_library=False, mt_library=False):
     common = [f'(alias {root}/compiler/project-libs)'] + [
         f'(glob_files {root}/{lib}/*.{ext})' for lib in LIBRARIES for ext in ('cmi',)]
     from stdlib_py import COMPILED
+    # Every published implementation includes its interface and Python arity
+    # metadata, including the formatting units with variadic format results.
+    common += [f'{root}/stdlib-py/dist/{unit[0].lower() + unit[1:]}.cmi' for unit in sorted(COMPILED)]
     common += [f'{root}/stdlib-py/dist/{unit}.py' for unit in sorted(COMPILED)]
     common += [f'{root}/stdlib-py/dist/.melange-python-cmj/{unit[0].lower() + unit[1:]}.cmj' for unit in sorted(COMPILED)]
     if py_library:
