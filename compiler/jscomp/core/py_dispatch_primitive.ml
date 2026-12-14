@@ -136,7 +136,6 @@ let runtime ~loc name args =
   | "caml_ldexp_float" -> "caml_float.ldexp"
   | "caml_fma_float" -> "caml_float.fma"
   | "caml_int32_format" -> "caml_format.int32_format"
-  | "caml_int64_format" -> "caml_format.int64_format"
   | "caml_nativeint_format" -> "caml_format.nativeint_format"
   | "caml_int32_of_string" -> "caml_format.int32_of_string"
   | "caml_int64_of_string" -> "caml_format.int64_of_string"
