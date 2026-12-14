@@ -230,9 +230,9 @@ ARRAY_STACK_OPS = {
     'find_map': 'A.find_map(lambda x: O.some(x) if last(x) else O.none(), a)',
     'find_mapi': 'call(A.find_mapi, lambda i,x: O.some(x) if last(x) else O.none(), a)',
     'split': 'A.split(pairs)', 'combine': 'A.combine(a, a)',
-    'sort': 'A.sort(cmp, list(reversed(a)))',
-    'stable_sort': 'A.stable_sort(cmp, list(reversed(a)))',
-    'fast_sort': 'A.fast_sort(cmp, list(reversed(a)))',
+    'sort': 'check_sort(A.sort, a)',
+    'stable_sort': 'check_sort(A.stable_sort, a)',
+    'fast_sort': 'check_sort(A.fast_sort, a)',
     'to_list': 'A.to_list(a)', 'of_list': 'A.of_list(xs)',
     'to_seq': 'consume(A.to_seq(a))', 'to_seqi': 'consume(A.to_seqi(a))',
     'of_seq': 'A.of_seq(L.to_seq(xs))',
@@ -280,7 +280,9 @@ BUFFER_STACK_OPS = {
     'to_seq': 'consume(B.to_seq(b))', 'to_seqi': 'consume(B.to_seqi(b))',
     'of_seq': 'B.of_seq(L.to_seq(L.init(n, lambda i: 97)))',
     'add_seq': 'B.add_seq(B.create(0), L.to_seq(L.init(n, lambda i: 97)))',
-    'truncate': 'B.truncate(b, n)', 'clear': 'B.clear(b)', 'reset': 'B.reset(b)',
+    'truncate': "check_buffer_length_change('truncate', n // 2)",
+    'clear': "check_buffer_length_change('clear', 0)",
+    'reset': "check_buffer_length_change('reset', 0)",
     'add_utf_8_uchar': '[B.add_utf_8_uchar(B.create(0), 0x1F600) for _ in range(n)]',
     'add_utf_16be_uchar': '[B.add_utf_16be_uchar(B.create(0), 0x1F600) for _ in range(n)]',
     'add_utf_16le_uchar': '[B.add_utf_16le_uchar(B.create(0), 0x1F600) for _ in range(n)]',
@@ -318,6 +320,18 @@ def cmp(x,y): return (x>y)-(x<y)
 def last(x): return x == n-1
 def call(f, *args): return curry.app(f, list(args))
 def consume(seq): Seq.iter_(lambda x: None, seq)
+def check_sort(sorter, expected):
+    result = list(reversed(expected))
+    sorter(cmp, result)
+    assert result == expected, sorter.__name__
+def check_buffer_length_change(operation, target):
+    assert B.length(b) == n, (operation, 'pre-call length')
+    if operation == 'truncate':
+        B.truncate(b, target)
+    else:
+        getattr(B, operation)(b)
+    assert B.length(b) == target, (operation, 'post-call length')
+    assert B.contents(b) == s[:target], operation
 xs = L.init(n, identity)
 a = list(range(n))
 pairs = [(x,x) for x in a]
@@ -331,13 +345,79 @@ escaped = ('\\\\' * n) if isinstance(s, str) else bytearray(b'\\\\' * n)
 forward = s + ('b' if isinstance(s, str) else bytearray(b'b'))
 backward = ('b' if isinstance(s, str) else bytearray(b'b')) + s
 pieces = L.init(n, lambda i: s[:1])
-if {unit!r} == 'Buffer':
-    b = B.create(0)
-    B.add_string(b, s)
 for name, expression in {operations!r}.items():
+    if {unit!r} == 'Buffer':
+        # Every probe receives fresh 3,000-byte contents, including reset
+        # after clear; mutation cannot weaken a later probe's precondition.
+        b = B.create(0)
+        B.add_string(b, s)
+        assert B.length(b) == n, name
     try:
         eval(expression)
     except RecursionError as exc:
         raise AssertionError(({unit!r}, name, n, 'update stack audit')) from exc
+assert sys.getrecursionlimit() == before
+'''], cwd=dist, env=env, check=True)
+
+
+@pytest.mark.parametrize('unit', ['List', 'ListLabels', 'Array', 'ArrayLabels',
+                                 'String', 'StringLabels', 'Bytes', 'BytesLabels'])
+def test_large_collection_results(dist, unit):
+    """Check full results independently of the 3,000-element stack census."""
+    env = dict(os.environ)
+    env.pop('PYTHONPATH', None)
+    subprocess.run([sys.executable, '-c', f'''
+import sys
+before = sys.getrecursionlimit()
+import {unit} as T
+import List as L
+
+def cmp(x, y): return (x > y) - (x < y)
+def values(xs):
+    result = []
+    while xs:
+        result.append(xs['hd'])
+        xs = xs['tl']
+    assert xs == 0
+    return result
+
+n = 10000
+expected = list(range(1, n + 1))
+xs = L.init(n, lambda i: n - i)
+if {unit!r}.startswith('List'):
+    descending = expected[::-1]
+    mapped = T.map(lambda x: x + 1, xs)
+    assert T.length(mapped) == n
+    assert values(mapped) == [x + 1 for x in descending]
+    filtered = T.filter(lambda x: x % 2 == 0, xs)
+    assert T.length(filtered) == n // 2
+    assert values(filtered) == [x for x in descending if x % 2 == 0]
+    appended = T.append(xs, xs)
+    assert T.length(appended) == 2 * n
+    assert values(appended) == descending + descending
+    for name in ('sort', 'stable_sort', 'fast_sort'):
+        result = getattr(T, name)(cmp, xs)
+        assert T.length(result) == n, name
+        assert values(result) == expected, name
+elif {unit!r}.startswith('Array'):
+    for name in ('sort', 'stable_sort', 'fast_sort'):
+        a = T.init(n, lambda i: n - i)
+        getattr(T, name)(cmp, a)
+        assert len(a) == n and a[0] == 1 and a[-1] == n, name
+        assert a == expected, name
+    # Both conversion directions preserve every value and order.
+    assert values(T.to_list(expected)) == expected
+    assert T.of_list(xs) == expected[::-1]
+else:
+    s = 'a' * n
+    if {unit!r}.startswith('Bytes'):
+        s = bytearray(s.encode())
+    forward = s + ('b' if isinstance(s, str) else bytearray(b'b'))
+    backward = ('b' if isinstance(s, str) else bytearray(b'b')) + s
+    assert T.index_opt(forward, 98) == n
+    assert T.rindex_opt(backward, 98) == 0
+    pieces = L.init(n, lambda i: s[:1])
+    assert T.concat(s[:0], pieces) == s
+    assert T.concat(s[:1], pieces) == s[:1] * (2 * n - 1)
 assert sys.getrecursionlimit() == before
 '''], cwd=dist, env=env, check=True)

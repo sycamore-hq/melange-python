@@ -348,8 +348,14 @@ cover the entire string; trim scans whitespace, escape processes backslashes,
 and concat/split/sequence probes process 3,000 pieces/elements. Buffer UTF
 encoders run 3,000 times on initially empty buffers, exercising their resize
 retry; substitution processes 3,000 substitutions. Array stable sorting has
-logarithmic divide depth. Nontraversing operations such as buffer clear/reset
-are exercised on 3,000-element buffers without claiming linear work.
+logarithmic divide depth. Each Buffer probe receives fresh 3,000-byte contents. Truncate checks a
+3,000-to-1,500-byte change; clear and reset independently check a
+3,000-to-zero change, with pre/post lengths and contents asserted. These
+measurements do not claim that clear/reset perform linear work.
+Additional 10,000-element result assertions verify every output value for
+List map/filter/append/sort variants, Array sort/stable_sort/fast_sort and
+both list conversion directions, plus exact text search indices and concat
+contents. The Array stack probes also assert the complete sorted result.
 
 These are the operations empirically covered by
 [scripts/tests/test_compiled_collections.py](../scripts/tests/test_compiled_collections.py).
