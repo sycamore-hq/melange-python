@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Tail-position runtime, classifier, Python AST, and sandbox regressions."""
 import ast
+import copy
 import os
 from pathlib import Path
 import re
@@ -14,6 +15,8 @@ ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = 'tests/tco/positions'
 EXPECTED = {
     'And_or_tailcall_test': ['and_tail', 'or_tail', 'mutual_and', 'mutual_or',
+                            'mutual_and_stop', 'mutual_and_next_stop',
+                            'mutual_or_stop', 'mutual_or_next_stop',
                             'short_circuit', 'self_short_circuit'],
     'Control_paths': ['guarded_self', 'nested_self', 'guarded_mutual',
                       'nested_mutual', 'try_failure', 'try_mutual_failure', 'try_stack_frames'],
@@ -142,3 +145,39 @@ def test_ports_keep_upstream_declarations():
             port = re.sub(r'\(\* Preserve the first, wholly tail-recursive length before upstream shadows it\. \*\)\nlet tail_length = length\n\n', '', port)
         normalized = '\n'.join(line.rstrip() for line in original.splitlines()) + '\n'
         assert normalized in port
+
+
+@pytest.mark.parametrize('member', ['mutual_and', 'mutual_and_next',
+                                  'mutual_or', 'mutual_or_next'])
+def test_mutual_short_circuit_detects_eager_operand(dist, tmp_path, member):
+    # Replace exactly one inner stop branch with its recursive dispatch edge.
+    # The corresponding Mt probe must fail immediately, rather than merely
+    # checking the expected Boolean after an accidentally elided call.
+    tree = ast.parse((dist / 'And_or_tailcall_test.py').read_text())
+    steps = [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
+             and any(isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call)
+                     and isinstance(stmt.value.func, ast.Name)
+                     and stmt.value.func.id == 'enter_boolean' for stmt in node.body)]
+    assert len(steps) == 4
+    index = ['mutual_and', 'mutual_and_next', 'mutual_or', 'mutual_or_next'].index(member)
+    conditions = [node for node in ast.walk(steps[index]) if isinstance(node, ast.If)
+                  and isinstance(node.test, ast.Compare)
+                  and len(node.test.ops) == 1
+                  and isinstance(node.test.ops[0], (ast.Gt, ast.Lt))]
+    assert len(conditions) == 1
+    condition = conditions[0]
+    if member.startswith('mutual_and'):
+        condition.orelse = copy.deepcopy(condition.body)
+    else:
+        condition.body = copy.deepcopy(condition.orelse)
+    # An exec wrapper keeps dependencies in the real dist while the mutant
+    # itself and all generated temporary files stay in pytest's temp directory.
+    mutant = tmp_path / 'eager_operand.py'
+    mutant.write_text('import sys\nsys.path.insert(0, ' + repr(str(dist)) + ')\n'
+                      + ast.unparse(ast.fix_missing_locations(tree)))
+    result = subprocess.run([sys.executable, str(mutant)], cwd=tmp_path,
+                            env=clean_env(), text=True, capture_output=True, timeout=15)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert ('FAIL ' + member + '_stop:') in result.stdout
+    assert 'short-circuited recursive operand executed' in result.stdout
+    assert not result.stderr

@@ -1,4 +1,6 @@
-(* SPDX-License-Identifier: MIT *)
+(* SPDX-License-Identifier: LGPL-2.1-or-later AND MIT *)
+(* Upstream Melange declarations: LGPL-2.1-or-later.
+   Added Python Mt harness drivers and regressions: MIT. *)
 (* Port of compiler/jscomp/test/test_simple_tailcall.ml; provenance in README.md. *)
 let rec length acc x =
   match x with
