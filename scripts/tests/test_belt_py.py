@@ -89,6 +89,8 @@ seen.clear()
 R.forEach(1, 3000, seen.append)
 assert seen == list(range(1, 3001))
 assert R.every(1, 30, lambda i: i > 0)
+# NAT-819 preserves the Boolean right operand as a self-tail position.
+assert R.every(1, 3000, lambda i: i > 0)
 assert R.some(1, 9, lambda i: i == 7)
 assert R.everyBy(1, 9, 2, lambda i: i % 2 == 1)
 assert not R.someBy(1, 9, 0, lambda _: True)
