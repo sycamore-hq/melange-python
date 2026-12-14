@@ -1046,6 +1046,8 @@ let dump_groups groups =
    Recover only aliases in the final signature, never hidden implementation
    bindings, and include them in the same public-name allocation as values. *)
 let render ~typing_env ~signature ~exports ~dependencies ~required_globals groups =
+  let tco_groups = Py_tco_groups.classify ~exports groups in
+  Py_tco_groups.debug tco_groups;
   let rec module_signature env seen mty =
     match Mtype.scrape env mty with
     | Types.Mty_signature sg -> Some sg
