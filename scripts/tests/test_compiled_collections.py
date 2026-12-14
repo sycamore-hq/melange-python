@@ -89,57 +89,255 @@ let k fn xs = StdLabels.List.map ~f:fn xs
                    and c.func.value.id == 'curry' for c in calls)
 
 
-def test_documented_stack_audit(dist):
+# Every public List operation is exercised on an input of n elements. Searches
+# reach the last element; predicates/membership/equality traverse the full input.
+LIST_STACK_OPS = {
+    'length': 'L.length(xs)',
+    'compare_lengths': 'L.compare_lengths(xs, xs)',
+    'compare_length_with': 'L.compare_length_with(xs, n)',
+    'is_empty': 'L.is_empty(xs)',
+    'cons': 'L.cons(-1, xs)', 'singleton': 'L.singleton(xs)',
+    'hd': 'L.hd(xs)', 'tl': 'L.tl(xs)',
+    'nth': 'L.nth(xs, n-1)', 'nth_opt': 'L.nth_opt(xs, n-1)',
+    'rev': 'L.rev(xs)', 'init': 'L.init(n, identity)',
+    'append': 'L.append(xs, xs)', 'rev_append': 'L.rev_append(xs, xs)',
+    'concat': 'L.concat(nested)', 'flatten': 'L.flatten(nested)',
+    'equal': 'L.equal(eq, xs, xs)', 'compare': 'L.compare(cmp, xs, xs)',
+    'iter': 'L.iter_(identity, xs)', 'iteri': 'L.iteri(lambda i,x: None, xs)',
+    'map': 'L.map(identity, xs)', 'mapi': 'L.mapi(lambda i,x: x, xs)',
+    'rev_map': 'L.rev_map(identity, xs)',
+    'filter_map': 'L.filter_map(O.some, xs)',
+    'filter_mapi': 'L.filter_mapi(lambda i,x: O.some(x), xs)',
+    'concat_map': 'L.concat_map(L.singleton, xs)',
+    'fold_left_map': 'L.fold_left_map(lambda a,x: (a+x,x), 0, xs)',
+    'fold_left': 'L.fold_left(lambda a,x: a+x, 0, xs)',
+    'fold_right': 'L.fold_right(lambda x,a: a+x, xs, 0)',
+    'iter2': 'L.iter2(lambda x,y: None, xs, xs)',
+    'map2': 'L.map2(lambda x,y: x, xs, xs)',
+    'rev_map2': 'L.rev_map2(lambda x,y: x, xs, xs)',
+    'fold_left2': 'L.fold_left2(lambda a,x,y: a+x, 0, xs, xs)',
+    'fold_right2': 'L.fold_right2(lambda x,y,a: a+x, xs, xs, 0)',
+    'for_all': 'L.for_all(lambda x: True, xs)',
+    'exists': 'L.exists(lambda x: False, xs)',
+    'for_all2': 'L.for_all2(lambda x,y: True, xs, xs)',
+    'exists2': 'L.exists2(lambda x,y: False, xs, xs)',
+    'mem': 'L.mem(-1, xs)', 'memq': 'L.memq(-1, xs)',
+    'find': 'L.find(last, xs)', 'find_opt': 'L.find_opt(last, xs)',
+    'find_index': 'L.find_index(last)(xs)',
+    'find_map': 'L.find_map(lambda x: O.some(x) if last(x) else O.none(), xs)',
+    'find_mapi': 'L.find_mapi(lambda i,x: O.some(x) if last(x) else O.none())(xs)',
+    'filter': 'L.filter(lambda x: True, xs)',
+    'find_all': 'L.find_all(lambda x: True, xs)',
+    'filteri': 'L.filteri(lambda i,x: True, xs)',
+    'take': 'L.take(n, xs)', 'drop': 'L.drop(n, xs)',
+    'take_while': 'L.take_while(lambda x: True, xs)',
+    'drop_while': 'L.drop_while(lambda x: True, xs)',
+    'partition': 'L.partition(lambda x: x % 2 == 0, xs)',
+    'partition_map': 'L.partition_map(lambda x: Either.left(x) if x % 2 == 0 else Either.right(x), xs)',
+    'assoc': 'L.assoc(n-1, pairs)', 'assoc_opt': 'L.assoc_opt(n-1, pairs)',
+    'assq': 'L.assq(key, pairs)', 'assq_opt': 'L.assq_opt(key, pairs)',
+    'mem_assoc': 'L.mem_assoc(-1, pairs)', 'mem_assq': 'L.mem_assq(-1, pairs)',
+    'remove_assoc': 'L.remove_assoc(-1, pairs)',
+    'remove_assq': 'L.remove_assq(-1, pairs)',
+    'split': 'L.split(pairs)', 'split_map': 'L.split_map(lambda x: (x,x), xs)',
+    'combine': 'L.combine(xs, xs)',
+    'sort': 'L.sort(cmp, descending)',
+    'stable_sort': 'L.stable_sort(cmp, descending)',
+    'fast_sort': 'L.fast_sort(cmp, descending)',
+    'sort_uniq': 'L.sort_uniq(cmp, descending)',
+    'merge': 'L.merge(cmp, evens, odds)',
+    'to_seq': 'consume(L.to_seq(xs))', 'of_seq': 'L.of_seq(L.to_seq(xs))',
+}
+
+
+LIST_STACK_LIMITED = set('''
+concat flatten equal concat_map fold_right fold_right2 for_all exists for_all2
+exists2 mem memq mem_assoc mem_assq remove_assoc remove_assq split split_map
+combine merge
+'''.split())
+
+
+@pytest.mark.parametrize('unit', ['List', 'ListLabels'])
+def test_documented_list_stack_audit(dist, unit):
+    import re
+    public = set(re.findall(r'^val (\w+)\s*:',
+                            (ROOT / 'compiler/jscomp/stdlib/list.mli').read_text(), re.M))
+    assert set(LIST_STACK_OPS) == public
     env = dict(os.environ)
     env.pop('PYTHONPATH', None)
-    subprocess.run([sys.executable, '-c', '''
-import List as L
-import Array as A
-import String as S
-import Bytes as B
-import Buffer
+    subprocess.run([sys.executable, '-c', f'''
+import {unit} as L
+import Either, Seq
+from melange_runtime import caml_option as O
 import sys
 before = sys.getrecursionlimit()
-ops = {
- 'fold_right': lambda n: L.fold_right(lambda x,a:a,L.init(n,lambda i:i),0),
- 'fold_right2': lambda n: L.fold_right2(lambda x,y,a:a,L.init(n,lambda i:i),L.init(n,lambda i:i),0),
- 'combine': lambda n: L.combine(L.init(n,lambda i:i),L.init(n,lambda i:i)),
- 'split': lambda n: L.split(L.init(n,lambda i:(i,i))),
- 'split_map': lambda n: L.split_map(lambda i:(i,i),L.init(n,lambda i:i)),
- 'remove_assoc': lambda n: L.remove_assoc(-1,L.init(n,lambda i:(i,i))),
- 'remove_assq': lambda n: L.remove_assq(-1,L.init(n,lambda i:(i,i))),
- 'flatten': lambda n: L.flatten(L.init(n,lambda i:{'hd':i,'tl':0})),
+def identity(x): return x
+def eq(x,y): return x == y
+def cmp(x,y): return (x>y)-(x<y)
+def consume(seq):
+    Seq.iter_(lambda x: None, seq)
+for n in (100, 3000):
+    xs = L.init(n, identity)
+    descending = L.rev(xs)
+    pairs = L.map(lambda x: (x,x), xs)
+    nested = L.map(L.singleton, xs)
+    evens = L.init(n, lambda i: 2*i)
+    odds = L.init(n, lambda i: 2*i+1)
+    key = L.nth(xs, n-1)  # physical identity for assq/assq_opt
+    def last(x): return x == n-1
+    for name, expression in {LIST_STACK_OPS!r}.items():
+        try:
+            eval(expression)
+        except RecursionError:
+            assert n == 3000 and name in {LIST_STACK_LIMITED!r}, (name, n, 'unexpected overflow')
+        else:
+            assert n == 100 or name not in {LIST_STACK_LIMITED!r}, (name, n, 'update documented limit')
+# Large lists can complete when the short-circuit result is at the head.
+assert L.mem(0, xs) and L.memq(L.hd(xs), xs)
+assert L.mem_assoc(0, pairs) and L.mem_assq(L.hd(xs), pairs)
+assert not L.for_all(lambda x: False, xs)
+assert not L.for_all2(lambda x,y: False, xs, xs)
+assert L.exists(lambda x: True, xs)
+assert L.exists2(lambda x,y: True, xs, xs)
+assert not L.equal(lambda x,y: False, xs, xs)
+assert sys.getrecursionlimit() == before
+'''], cwd=dist, env=env, check=True)
+
+
+# Explicit probes bound the scope of the non-List audit; no claim is made for
+# unlisted APIs, channel I/O, arbitrary callbacks or composed sequence producers.
+ARRAY_STACK_OPS = {
+    'init': 'A.init(n, identity)', 'copy': 'A.copy(a)',
+    'sub': 'A.sub(a, 0, n)', 'fill': 'A.fill(list(a), 0, n, 0)',
+    'blit': 'A.blit(a, 0, list(a), 0, n)',
+    'append': 'A.append(a, a)', 'concat': 'A.concat(nested)',
+    'iter': 'A.iter_(identity, a)', 'iteri': 'A.iteri(lambda i,x: None, a)',
+    'iter2': 'A.iter2(lambda x,y: None, a, a)',
+    'map': 'A.map(identity, a)', 'mapi': 'A.mapi(lambda i,x: x, a)',
+    'map2': 'A.map2(lambda x,y: x, a, a)',
+    'map_inplace': 'A.map_inplace(identity, list(a))',
+    'mapi_inplace': 'A.mapi_inplace(lambda i,x: x, list(a))',
+    'fold_left': 'A.fold_left(lambda a,x: a+x, 0, a)',
+    'fold_right': 'A.fold_right(lambda x,a: a+x, a, 0)',
+    'fold_left_map': 'A.fold_left_map(lambda a,x: (a+x,x), 0, a)',
+    'equal': 'A.equal(eq, a, a)', 'compare': 'A.compare(cmp, a, a)',
+    'exists': 'A.exists(lambda x: False, a)',
+    'exists2': 'A.exists2(lambda x,y: False, a, a)',
+    'for_all': 'A.for_all(lambda x: True, a)',
+    'for_all2': 'A.for_all2(lambda x,y: True, a, a)',
+    'mem': 'A.mem(-1, a)', 'memq': 'A.memq(-1, a)',
+    'find_opt': 'A.find_opt(last, a)', 'find_index': 'call(A.find_index, last, a)',
+    'find_map': 'A.find_map(lambda x: O.some(x) if last(x) else O.none(), a)',
+    'find_mapi': 'call(A.find_mapi, lambda i,x: O.some(x) if last(x) else O.none(), a)',
+    'split': 'A.split(pairs)', 'combine': 'A.combine(a, a)',
+    'sort': 'A.sort(cmp, list(reversed(a)))',
+    'stable_sort': 'A.stable_sort(cmp, list(reversed(a)))',
+    'fast_sort': 'A.fast_sort(cmp, list(reversed(a)))',
+    'to_list': 'A.to_list(a)', 'of_list': 'A.of_list(xs)',
+    'to_seq': 'consume(A.to_seq(a))', 'to_seqi': 'consume(A.to_seqi(a))',
+    'of_seq': 'A.of_seq(L.to_seq(xs))',
 }
-for name, fn in ops.items():
-    fn(500)
+TEXT_STACK_OPS = {
+    'make': 'T.make(n, 97)', 'init': 'T.init(n, lambda i: 97)',
+    'sub': 'T.sub(s, 0, n)', 'cat': 'T.cat(s, s)',
+    'concat': 'T.concat(empty, pieces)',
+    'iter': 'T.iter_(identity, s)', 'iteri': 'T.iteri(lambda i,x: None, s)',
+    'map': 'T.map(identity, s)', 'mapi': 'T.mapi(lambda i,x: x, s)',
+    'fold_left': 'T.fold_left(lambda a,x: a+x, 0, s)',
+    'fold_right': 'T.fold_right(lambda x,a: a+x, s, 0)',
+    'exists': 'T.exists(lambda x: False, s)', 'for_all': 'T.for_all(lambda x: True, s)',
+    'trim': 'T.trim(blank)', 'escaped': 'T.escaped(escaped)',
+    'uppercase_ascii': 'T.uppercase_ascii(s)', 'lowercase_ascii': 'T.lowercase_ascii(s)',
+    'capitalize_ascii': 'T.capitalize_ascii(s)', 'uncapitalize_ascii': 'T.uncapitalize_ascii(s)',
+    'starts_with': 'T.starts_with(s, s)', 'ends_with': 'T.ends_with(s, s)',
+    'index': 'T.index(forward, 98)', 'index_opt': 'T.index_opt(forward, 98)',
+    'index_from': 'T.index_from(forward, 0, 98)',
+    'index_from_opt': 'T.index_from_opt(forward, 0, 98)',
+    'rindex': 'T.rindex(backward, 98)', 'rindex_opt': 'T.rindex_opt(backward, 98)',
+    'rindex_from': 'T.rindex_from(backward, n, 98)',
+    'rindex_from_opt': 'T.rindex_from_opt(backward, n, 98)',
+    'contains': 'T.contains(s, 98)', 'contains_from': 'T.contains_from(s, 0, 98)',
+    'rcontains_from': 'T.rcontains_from(s, n-1, 98)',
+    'split_on_char': 'T.split_on_char(97, s)',
+    'compare': 'T.compare(s, s)',
+    'to_seq': 'consume(T.to_seq(s))', 'to_seqi': 'consume(T.to_seqi(s))',
+    'of_seq': 'T.of_seq(L.to_seq(L.init(n, lambda i: 97)))',
+    'is_valid_utf_8': 'T.is_valid_utf_8(s)',
+    'is_valid_utf_16be': 'T.is_valid_utf_16be(s)',
+    'is_valid_utf_16le': 'T.is_valid_utf_16le(s)',
+}
+BUFFER_STACK_OPS = {
+    'create': 'B.create(n)', 'length': 'B.length(b)', 'contents': 'B.contents(b)',
+    'to_bytes': 'B.to_bytes(b)', 'sub': 'B.sub(b, 0, n)',
+    'blit': 'B.blit(b, 0, bytearray(n), 0, n)', 'nth': 'B.nth(b, n-1)',
+    'add_char': '[B.add_char(B.create(0), 97) for _ in range(n)]',
+    'add_string': 'B.add_string(B.create(0), s)',
+    'add_bytes': 'B.add_bytes(B.create(0), bytearray(s.encode()))',
+    'add_substring': 'B.add_substring(B.create(0), s, 0, n)',
+    'add_subbytes': 'B.add_subbytes(B.create(0), bytearray(s.encode()), 0, n)',
+    'add_buffer': 'B.add_buffer(B.create(0), b)',
+    'add_substitute': 'B.add_substitute(B.create(0), lambda x: x, "$x " * n)',
+    'to_seq': 'consume(B.to_seq(b))', 'to_seqi': 'consume(B.to_seqi(b))',
+    'of_seq': 'B.of_seq(L.to_seq(L.init(n, lambda i: 97)))',
+    'add_seq': 'B.add_seq(B.create(0), L.to_seq(L.init(n, lambda i: 97)))',
+    'truncate': 'B.truncate(b, n)', 'clear': 'B.clear(b)', 'reset': 'B.reset(b)',
+    'add_utf_8_uchar': '[B.add_utf_8_uchar(B.create(0), 0x1F600) for _ in range(n)]',
+    'add_utf_16be_uchar': '[B.add_utf_16be_uchar(B.create(0), 0x1F600) for _ in range(n)]',
+    'add_utf_16le_uchar': '[B.add_utf_16le_uchar(B.create(0), 0x1F600) for _ in range(n)]',
+}
+
+
+@pytest.mark.parametrize('unit', ['Array', 'ArrayLabels', 'Bytes', 'BytesLabels',
+                                 'String', 'StringLabels', 'Buffer'])
+def test_documented_other_collection_stack_audit(dist, unit):
+    operations = dict(ARRAY_STACK_OPS if unit.startswith('Array') else
+                  BUFFER_STACK_OPS if unit == 'Buffer' else TEXT_STACK_OPS)
+    if unit.startswith('Bytes'):
+        operations.update({
+            'copy': 'T.copy(s)', 'to_string': 'T.to_string(s)',
+            'of_string': "T.of_string('a' * n)",
+            'fill': 'T.fill(s, 0, n, 97)',
+            'blit': 'T.blit(s, 0, bytearray(n), 0, n)',
+            'blit_string': "T.blit_string('a' * n, 0, bytearray(n), 0, n)",
+            'extend': 'T.extend(s, 1, 1)', 'sub_string': 'T.sub_string(s, 0, n)',
+        })
+    env = dict(os.environ)
+    env.pop('PYTHONPATH', None)
+    subprocess.run([sys.executable, '-c', f'''
+import {unit} as T
+A = B = T
+import List as L
+import Seq
+from melange_runtime import caml_option as O, curry
+import sys
+before = sys.getrecursionlimit()
+n = 3000
+def identity(x): return x
+def eq(x,y): return x == y
+def cmp(x,y): return (x>y)-(x<y)
+def last(x): return x == n-1
+def call(f, *args): return curry.app(f, list(args))
+def consume(seq): Seq.iter_(lambda x: None, seq)
+xs = L.init(n, identity)
+a = list(range(n))
+pairs = [(x,x) for x in a]
+nested = L.init(n, lambda i: [i])
+s = 'a' * n
+if {unit!r}.startswith('Bytes'):
+    s = bytearray(s.encode())
+empty = s[:0]
+blank = (' ' * n) if isinstance(s, str) else bytearray(b' ' * n)
+escaped = ('\\\\' * n) if isinstance(s, str) else bytearray(b'\\\\' * n)
+forward = s + ('b' if isinstance(s, str) else bytearray(b'b'))
+backward = ('b' if isinstance(s, str) else bytearray(b'b')) + s
+pieces = L.init(n, lambda i: s[:1])
+if {unit!r} == 'Buffer':
+    b = B.create(0)
+    B.add_string(b, s)
+for name, expression in {operations!r}.items():
     try:
-        fn(1000)
-    except RecursionError:
-        pass
-    else:
-        raise AssertionError(name + ' audit changed: update documented limits')
-for n, fails in [(100,False),(500,True)]:
-    try:
-        L.merge(lambda a,b:(a>b)-(a<b),L.init(n,lambda i:2*i),L.init(n,lambda i:2*i+1))
-    except RecursionError:
-        assert fails
-    else:
-        assert not fails
-xs = L.init(10000,lambda i:10000-i)
-assert L.length(L.map(lambda x:x,xs)) == 10000
-assert L.length(L.append(xs,0)) == 10000
-assert L.length(L.filter(lambda x:True,xs)) == 10000
-assert L.hd(L.sort(lambda a,b:(a>b)-(a<b),xs)) == 1
-a = A.init(10000,lambda i:10000-i)
-A.stable_sort(lambda a,b:(a>b)-(a<b),a)
-assert a[0] == 1 and L.length(A.to_list(a)) == 10000
-assert len(A.of_list(xs)) == 10000
-assert S.index_opt('a'*10000+'b',98) == 10000
-assert len(S.concat('', L.init(10000,lambda i:'a'))) == 10000
-assert B.index_opt(bytearray(b'a'*10000+b'b'),98) == 10000
-assert len(B.concat(bytearray(), L.init(10000,lambda i:bytearray(b'a')))) == 10000
-b = Buffer.create(1)
-Buffer.add_string(b,'a'*10000)
-assert Buffer.length(b) == 10000
+        eval(expression)
+    except RecursionError as exc:
+        raise AssertionError(({unit!r}, name, n, 'update stack audit')) from exc
 assert sys.getrecursionlimit() == before
 '''], cwd=dist, env=env, check=True)

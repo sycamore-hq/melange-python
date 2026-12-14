@@ -303,22 +303,58 @@ length behavior. No recursion-limit change is used. The original tail-mod-cons
 `init` helper shares its name with its exported wrapper; it raised
 `RecursionError` before this override. Upstream JavaScript sources are unchanged.
 
-Audit at CPython's default limit of 1,000 (3.12 and 3.14; exact failure depth
-also depends on caller frames):
+The complete public List/ListLabels audit runs at CPython's default limit of
+1,000 on both 3.12 and 3.14. Every public `val` in the pinned List signature
+has a probe; a coverage assertion prevents silently omitting a function.
+Each probe runs at 100 and 3,000 elements (per input list). Searches reach the
+last element; absent membership queries, all-true `for_all`, all-false `exists`,
+and equal lists force full scans. Physical association probes reuse the last
+key object. Sequence probes consume their producers completely.
 
-| List / ListLabels operation | Measured size/result | Remaining stack behavior |
+| List / ListLabels operation | Measured size/result | Remaining stack behavior before M6 |
 | --- | --- | --- |
-| `fold_right`, `combine`, `split`, `flatten` / `concat` | 500 succeeds; 1,000 raises `RecursionError` | Linear depth; flatten counts outer lists, tested with singleton inner lists. |
-| `merge` | Interleaved lists of 100 each succeed; 500 each raises `RecursionError` | Linear in merged prefix. |
-| `fold_right2`, `split_map`, `remove_assoc`, `remove_assq` | See regression audit | Non-tail recursion: linear in traversed prefix. |
-| `init`, `length`, `rev` | 100,000 succeeds | Self-tail loops; init uses an extra reversed accumulator. |
-| `map`, `append` / `@`, `filter`, `sort` | 10,000 succeeds | Map/filter/append use tail-mod-cons loops; sort/stable_sort/fast_sort use logarithmic divide depth and tail-loop merges, unlike public merge. |
+| `concat_map` | 100 singleton results succeed; 3,000 raise `RecursionError` | Mutually recursive emitted helpers consume stack per outer element. Native OCaml 5.3.0 completes 3,000. |
+| `mem`, `memq`, `mem_assoc`, `mem_assq`, `for_all`, `for_all2`, `exists`, `exists2`, `equal` | Full scans of 100 succeed; 3,000 raise `RecursionError` | Recursive calls inside short-circuit expressions are not self-tail loops. Early termination can still complete on large lists. Native OCaml completes these full scans. |
+| `fold_right`, `fold_right2`, `combine`, `split`, `split_map`, `remove_assoc`, `remove_assq`, `flatten` / `concat` | 100 succeeds; 3,000 raises `RecursionError` | Linear non-tail depth. Flatten/concat count outer singleton lists; removals scan for an absent key. |
+| `merge` | Interleaved lists of 100 each succeed; 3,000 each raise `RecursionError` | Linear in merged prefix. |
+| All other public List operations listed below | 100 and 3,000 complete | This result covers the stated probe inputs and callbacks, not arbitrary callback stack use. |
+| `init`, `length`, `rev` (additional large test) | 100,000 succeeds | Self-tail loops; init uses an extra reversed accumulator. |
 
-Array/ArrayLabels loops and conversions, String/StringLabels searches and
-concatenation, Bytes/BytesLabels searches and concatenation, and Buffer growth,
-UTF encoders and sequences were inspected: no linear non-tail recursion in
-these common operations. Array stable sorting has logarithmic divide depth;
-Buffer encoders retry once after resizing. StdLabels reexports the four labelled
-facades and inherits their limits. User callbacks and recursively composed Seq
-producers can add their own stack depth. These are measured supported-operation
-limits, not a guarantee that arbitrary callbacks or every library API is stack safe.
+The other measured List/ListLabels operations are:
+
+`append`, `assoc`, `assoc_opt`, `assq`, `assq_opt`, `compare`, `compare_length_with`, `compare_lengths`, `cons`, `drop`, `drop_while`, `fast_sort`, `filter`, `filter_map`, `filter_mapi`, `filteri`, `find`, `find_all`, `find_index`, `find_map`, `find_mapi`, `find_opt`, `fold_left`, `fold_left2`, `fold_left_map`, `hd`, `init`, `is_empty`, `iter`, `iter2`, `iteri`, `length`, `map`, `map2`, `mapi`, `nth`, `nth_opt`, `of_seq`, `partition`, `partition_map`, `rev`, `rev_append`, `rev_map`, `rev_map2`, `singleton`, `sort`, `sort_uniq`, `stable_sort`, `take`, `take_while`, `tl`, `to_seq`.
+
+List sorting uses logarithmic divide depth with looped internal merges, unlike
+public `merge`. `compare` completes a full equal-list traversal even though
+`equal` overflows. Tail-mod-cons `map`, `mapi`, `map2`, filters, `take` and
+`take_while` complete their probes; that does not imply the mutually recursive
+`concat_map` is stack safe. M6 NAT-818 through NAT-821 own mutual/general TCO.
+The exact overflow threshold depends on caller frames; these measurements do
+not assert a universal 1,000-element cutoff.
+
+The remaining collection audit uses 3,000-element arrays, strings/bytes, buffer
+contents, or sequences. The following explicit probe inventory (including the
+labelled aliases) completes on both Python versions:
+
+- **Array / ArrayLabels:** `init`, `copy`, `sub`, `fill`, `blit`, `append`, `concat`, `iter`, `iteri`, `iter2`, `map`, `mapi`, `map2`, `map_inplace`, `mapi_inplace`, `fold_left`, `fold_right`, `fold_left_map`, `equal`, `compare`, `exists`, `exists2`, `for_all`, `for_all2`, `mem`, `memq`, `find_opt`, `find_index`, `find_map`, `find_mapi`, `split`, `combine`, `sort`, `stable_sort`, `fast_sort`, `to_list`, `of_list`, `to_seq`, `to_seqi`, `of_seq`.
+- **Bytes / BytesLabels and String / StringLabels:** `make`, `init`, `sub`, `cat`, `concat`, `iter`, `iteri`, `map`, `mapi`, `fold_left`, `fold_right`, `exists`, `for_all`, `trim`, `escaped`, `uppercase_ascii`, `lowercase_ascii`, `capitalize_ascii`, `uncapitalize_ascii`, `starts_with`, `ends_with`, `index`, `index_opt`, `index_from`, `index_from_opt`, `rindex`, `rindex_opt`, `rindex_from`, `rindex_from_opt`, `contains`, `contains_from`, `rcontains_from`, `split_on_char`, `compare`, `to_seq`, `to_seqi`, `of_seq`, `is_valid_utf_8`, `is_valid_utf_16be`, `is_valid_utf_16le`.
+- **Buffer:** `create`, `length`, `contents`, `to_bytes`, `sub`, `blit`, `nth`, `add_char`, `add_string`, `add_bytes`, `add_substring`, `add_subbytes`, `add_buffer`, `add_substitute`, `to_seq`, `to_seqi`, `of_seq`, `add_seq`, `truncate`, `clear`, `reset`, `add_utf_8_uchar`, `add_utf_16be_uchar`, `add_utf_16le_uchar`.
+- **Bytes / BytesLabels additionally:** `copy`, `to_string`, `of_string`, `fill`,
+  `blit`, `blit_string`, `extend`, `sub_string`.
+
+Array predicate/equality/membership probes traverse the full arrays. Text
+searches scan to the far end or for an absent byte; prefix/suffix comparisons
+cover the entire string; trim scans whitespace, escape processes backslashes,
+and concat/split/sequence probes process 3,000 pieces/elements. Buffer UTF
+encoders run 3,000 times on initially empty buffers, exercising their resize
+retry; substitution processes 3,000 substitutions. Array stable sorting has
+logarithmic divide depth. Nontraversing operations such as buffer clear/reset
+are exercised on 3,000-element buffers without claiming linear work.
+
+These are the operations empirically covered by
+[scripts/tests/test_compiled_collections.py](../scripts/tests/test_compiled_collections.py).
+Unlisted APIs (including channel I/O, additional substring/edit-distance APIs,
+and primitive-only externals inlined by the compiler), arbitrary user callbacks,
+and recursively composed Seq producers have no stack-safety claim here.
+StdLabels reexports the four labelled facades and inherits these same limits.
+The tests preserve `sys.getrecursionlimit()`; no recursion-limit increase is used.
