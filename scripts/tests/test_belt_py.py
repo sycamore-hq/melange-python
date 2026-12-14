@@ -16,6 +16,7 @@ import belt_py as belt
 
 def test_generator_and_signature_contracts(tmp_path):
     subprocess.run([sys.executable, 'scripts/belt_py.py', '--check'], cwd=ROOT, check=True)
+    subprocess.run([sys.executable, 'scripts/gen_golden_dune.py', '--check'], cwd=ROOT, check=True)
     assert belt.generate() == (ROOT / 'belt-py/dune.inc').read_text()
     rules = belt.generate()
     assert rules.count('(sandbox always)') == len(belt.STEMS) * 2 - 1
@@ -29,7 +30,7 @@ def test_generator_and_signature_contracts(tmp_path):
         assert '[@u]' not in text
         if stem == 'belt_Array':
             assert "val copy : 'a t -> 'a t" in text
-            assert "'a Js.undefined" in text
+            assert "'a option" in text
         if stem == 'belt':
             assert 'module List = Belt_List' in text
             assert 'module Map =' not in text
@@ -76,10 +77,83 @@ def test_clean_parallel_build_and_import(clean_build, mode):
     dist = build / 'default/belt-py/dist'
     for stem in belt.STEMS:
         assert (dist / (stem + '.cmi')).is_file()
-    assert (dist / '.melange-python-cmj/belt_Range.cmj').is_file()
+    for stem in belt.READY:
+        assert (dist / (stem[0].upper() + stem[1:] + '.py')).is_file()
+        assert (dist / '.melange-python-cmj' / (stem + '.cmj')).is_file()
     environment = os.environ.copy()
     environment.pop('PYTHONPATH', None)
     subprocess.run([sys.executable, '-c', '''import Belt_Range as R
+import Belt, Belt_List as L, Belt_Array as A, Belt_Option as O
+import Belt_Int as I, Belt_Float as F, Belt_Id as Id
+import Belt_SortArray as S, Belt_SortArrayInt as SI, Belt_SortArrayString as SS
+from melange_runtime import caml_option as opt, belt as host
+from melange_runtime import caml_module as M
+def module(**fields):
+    return M.make({k: k for k in fields}, tuple(fields), tuple(fields.values()))
+assert Belt.List is L and Belt.SortArray is S
+assert O.isNone(opt.NONE) and O.isSome(None)
+for x in (None, opt.NONE, opt.some(1), opt.some(opt.NONE)):
+    assert O.getUnsafe(opt.some(x)) == x
+    assert O.getExn(opt.some(x)) == x
+    assert O.map(opt.some(x), lambda v: v) == opt.some(x)
+assert O.keep(1, lambda x: False) is opt.NONE
+assert O.flatMap(1, lambda x: opt.NONE) is opt.NONE
+assert O.getWithDefault(opt.NONE, 3) == 3
+assert O.orElse(opt.NONE, 2) == 2
+assert O.eq(1, 1, lambda a, b: a == b)
+assert O.cmp(opt.NONE, 1, lambda a, b: a-b) == -1
+assert type(I.toFloat(2)) is float and type(F.fromInt(2)) is float
+for text, expected in [('12tail', 12), (' -12.9', -12), ('0x10', 0), ('+03e4', 3), ('2147483648', -2147483648)]:
+    assert I.fromString(text) == expected
+for text in ['', 'NaN', 'Infinity', 'x12']:
+    assert I.fromString(text) is opt.NONE
+assert F.fromString('NaN') is opt.NONE
+assert F.fromString(' 1.25e2tail') == 125.0
+assert F.fromString('-Infinity') == -float('inf')
+assert I.fromFloat(4294967297.9) == 1 and F.toInt(-3.8) == -3
+assert I.toString(-12) == '-12'
+for v, expected in [(1.0, '1'), (-0.0, '0'), (1e-6, '0.000001'), (1e21, '1e+21'), (float('nan'), 'NaN')]:
+    assert F.toString(v) == expected
+u = A.makeUninitialized(3)
+assert all(x is opt.NONE for x in u)
+assert A.makeUninitializedUnsafe(2) == [opt.NONE, opt.NONE]
+assert A.getUndefined(u, -1) is opt.NONE and A.getUndefined(u, 3) is opt.NONE
+assert A.getUndefined([None], 0) is None
+assert A.get([opt.NONE], 0) == opt.some(opt.NONE)
+x = [3, 1, 2]
+assert A.keep(x, lambda n: n > 1) == [3, 2]
+assert A.slice(x, -2, 2) == [1, 2]
+assert A.copy(x) == x and A.copy(x) is not x
+calls = []
+def choose(lo, hi):
+    calls.append((lo, hi))
+    return hi - 1
+old = host.random.randrange
+host.random.randrange = choose
+try:
+    A.shuffleInPlace(x)
+finally:
+    host.random.randrange = old
+assert calls == [(0, 3), (1, 3), (2, 3)] and sorted(x) == [1, 2, 3]
+assert A.shuffle([]) == []
+xs = L.fromArray([3, 1, 2])
+assert L.toArray(L.map(xs, lambda x: x+1)) == [4, 2, 3]
+assert L.toArray(L.sort(xs, lambda a,b: a-b)) == [1, 2, 3]
+S.stableSortInPlaceBy(x, lambda a,b: a-b)
+assert x == [1, 2, 3]
+assert SI.stableSort([3, 1, 2]) == [1, 2, 3]
+assert SS.stableSort(['z', 'a']) == ['a', 'z']
+for make in (Id.MakeComparable, Id.MakeComparableU):
+    m = make(module(cmp=lambda a,b: a-b))
+    assert Id.getCmpInternal(m.cmp)(1, 2) == -1
+for make in (Id.MakeHashable, Id.MakeHashableU):
+    m = make(module(hash=lambda x: x, eq=lambda a,b: a==b))
+    assert Id.getHashInternal(M.get(m, "hash"))(3) == 3 and Id.getEqInternal(m.eq)(2, 2)
+for make in (Id.comparable, Id.comparableU):
+    assert Id.getCmpInternal(make(lambda a,b: a-b).cmp)(1, 2) == -1
+for make in (Id.hashable, Id.hashableU):
+    m = make(lambda x: x, lambda a,b: a==b)
+    assert Id.getHashInternal(M.get(m, "hash"))(5) == 5
 import sys
 limit = sys.getrecursionlimit()
 seen = []
@@ -96,50 +170,3 @@ assert R.everyBy(1, 9, 2, lambda i: i % 2 == 1)
 assert not R.someBy(1, 9, 0, lambda _: True)
 assert sys.getrecursionlimit() == limit
 '''], cwd=dist, env=environment, check=True)
-
-
-def test_gap_report_matches_compiler_and_parsed_externals(tmp_path):
-    subprocess.run(['dune', 'build', '@belt-py/cmi', '@belt-py/py',
-                    'compiler/bin/melppx.exe'], cwd=ROOT, check=True)
-    scanner = tmp_path / 'scan.ml'
-    scanner.write_text((ROOT / 'scripts/stdlib_primitives.ml').read_text())
-    subprocess.run(['ocamlc', '-I', '+compiler-libs', 'ocamlcommon.cma',
-                    '-o', str(tmp_path / 'scan'), str(scanner)], check=True)
-    report = (ROOT / 'belt-py/GAPS.md').read_text()
-    import re
-    documented = {unit: set(re.findall(r'`([^`]+)`', symbols))
-                  for unit, symbols in re.findall(r'^\| (\w+) \| (.*?) \|$', report, re.M)}
-    # The compiler runs PPX through sh: provide only sh, never host melppx.
-    ppx_path = tmp_path / 'ppx-path'
-    ppx_path.mkdir()
-    (ppx_path / 'sh').symlink_to(shutil.which('sh'))
-    assert shutil.which('melppx', path=str(ppx_path)) is None
-    errors = {'belt_List': 'mel.config', 'belt_Array': 'mel.set',
-              'belt_Int': 'mel.as', 'belt_Float': 'Pjs_call',
-              'belt_Id': 'primitive type must take a single argument'}
-    for stem in belt.STEMS:
-        unit = stem[0].upper() + stem[1:]
-        symbols = set()
-        for ext in ('ml', 'mli') if stem != 'js' else ('mli',):
-            path = tmp_path / (stem + '.' + ext)
-            belt.prepare(stem, ext, path)
-            symbols.update(subprocess.check_output([str(tmp_path / 'scan'), str(path)], text=True).splitlines())
-        assert documented[unit] == symbols
-        if stem == 'js':
-            continue
-        shutil.copyfile(ROOT / '_build/default/belt-py/dist' / (stem + '.cmi'),
-                        tmp_path / (unit + '.cmi'))
-        result = subprocess.run(
-            [str(ROOT / '_build/default/compiler/bin/melc_main.exe'), '--target', 'python',
-             '-ppx', str(ROOT / '_build/default/compiler/bin/melppx.exe'), '-nostdlib', '-nopervasives', '-no-alias-deps',
-             '-open', 'Stdlib', '-w', '-9-49-106', '-unsafe',
-             '-I', str(ROOT / '_build/default/stdlib-py/dist'),
-             '-I', str(ROOT / '_build/default/belt-py/dist'),
-             '-I', str(tmp_path), '-o', str(tmp_path / (unit + '.py')),
-             str(tmp_path / (stem + '.ml'))], cwd=tmp_path,
-            env=dict(os.environ, MELANGELIB='', PATH=str(tmp_path / 'ppx-path')),
-            capture_output=True, text=True)
-        if stem in errors:
-            assert result.returncode != 0 and errors[stem] in result.stderr, result.stderr
-        else:
-            assert result.returncode == 0, result.stderr

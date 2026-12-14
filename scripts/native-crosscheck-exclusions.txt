@@ -10,3 +10,5 @@ ffi_getset | Python attribute operations have no native OCaml foreign symbols.
 py_value_error | Python FFI and Py.Exn are Python-only
 raw_expr | Python-only raw FFI
 raw_stmt | Python-only raw FFI
+
+belt_basic | Melange Belt library is absent from native OCaml 5.3.0.

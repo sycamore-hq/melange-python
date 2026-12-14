@@ -5,6 +5,7 @@
  (alias runtest)
  (targets (dir _at_exit_callback_exit_explicit))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_callback_exit_explicit)
@@ -118,6 +119,7 @@
  (alias runtest)
  (targets (dir _at_exit_callback_exit_normal))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_callback_exit_normal)
@@ -231,6 +233,7 @@
  (alias runtest)
  (targets (dir _at_exit_callback_failure_explicit))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_callback_failure_explicit)
@@ -344,6 +347,7 @@
  (alias runtest)
  (targets (dir _at_exit_callback_failure_normal))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_callback_failure_normal)
@@ -457,6 +461,7 @@
  (alias runtest)
  (targets (dir _at_exit_caught_failure))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_caught_failure)
@@ -570,6 +575,7 @@
  (alias runtest)
  (targets (dir _at_exit_deep_failure_caught_outer))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_deep_failure_caught_outer)
@@ -683,6 +689,7 @@
  (alias runtest)
  (targets (dir _at_exit_explicit))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_explicit)
@@ -796,6 +803,7 @@
  (alias runtest)
  (targets (dir _at_exit_failure_then_exit))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_failure_then_exit)
@@ -909,6 +917,7 @@
  (alias runtest)
  (targets (dir _at_exit_lazy_reentrant_failure))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_lazy_reentrant_failure)
@@ -1022,6 +1031,7 @@
  (alias runtest)
  (targets (dir _at_exit_main_failure))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_main_failure)
@@ -1135,6 +1145,7 @@
  (alias runtest)
  (targets (dir _at_exit_many))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_many)
@@ -1248,6 +1259,7 @@
  (alias runtest)
  (targets (dir _at_exit_many_reentrant_explicit))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_many_reentrant_explicit)
@@ -1361,6 +1373,7 @@
  (alias runtest)
  (targets (dir _at_exit_many_reentrant_normal))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_many_reentrant_normal)
@@ -1474,6 +1487,7 @@
  (alias runtest)
  (targets (dir _at_exit_normal))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_normal)
@@ -1587,6 +1601,7 @@
  (alias runtest)
  (targets (dir _at_exit_reentrant_caught_explicit))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_reentrant_caught_explicit)
@@ -1700,6 +1715,7 @@
  (alias runtest)
  (targets (dir _at_exit_reentrant_caught_normal))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_reentrant_caught_normal)
@@ -1813,6 +1829,7 @@
  (alias runtest)
  (targets (dir _at_exit_reentrant_failure))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_reentrant_failure)
@@ -1926,6 +1943,7 @@
  (alias runtest)
  (targets (dir _at_exit_reentrant_failure_override))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_reentrant_failure_override)
@@ -2039,6 +2057,7 @@
  (alias runtest)
  (targets (dir _at_exit_reentrant_inner_status))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_reentrant_inner_status)
@@ -2152,6 +2171,7 @@
  (alias runtest)
  (targets (dir _at_exit_reentrant_not_catchable))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_reentrant_not_catchable)
@@ -2265,6 +2285,7 @@
  (alias runtest)
  (targets (dir _at_exit_register_exit_explicit))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_register_exit_explicit)
@@ -2378,6 +2399,7 @@
  (alias runtest)
  (targets (dir _at_exit_register_exit_normal))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_register_exit_normal)
@@ -2491,6 +2513,7 @@
  (alias runtest)
  (targets (dir _at_exit_register_return))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_register_return)
@@ -2604,6 +2627,7 @@
  (alias runtest)
  (targets (dir _at_exit_two_failures))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree at_exit_two_failures)
@@ -2717,6 +2741,7 @@
  (alias runtest)
  (targets (dir _bank_records))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree bank_records)
@@ -2828,8 +2853,156 @@
 
 (rule
  (alias runtest)
+ (targets (dir _belt_basic))
+ (deps
+  (sandbox always)
+  (alias golden-deps)
+  ../../lib/py/Py.py
+  (source_tree belt_basic)
+  (glob_files ../../lib/py/*.cmi)
+  (glob_files ../../lib/py/*.cmj)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/*.cmj)
+  ../../stdlib-py/dist/Array.py
+  ../../stdlib-py/dist/.melange-python-cmj/array.cmj
+  ../../stdlib-py/dist/ArrayLabels.py
+  ../../stdlib-py/dist/.melange-python-cmj/arrayLabels.cmj
+  ../../stdlib-py/dist/Atomic.py
+  ../../stdlib-py/dist/.melange-python-cmj/atomic.cmj
+  ../../stdlib-py/dist/Bool.py
+  ../../stdlib-py/dist/.melange-python-cmj/bool.cmj
+  ../../stdlib-py/dist/Buffer.py
+  ../../stdlib-py/dist/.melange-python-cmj/buffer.cmj
+  ../../stdlib-py/dist/Bytes.py
+  ../../stdlib-py/dist/.melange-python-cmj/bytes.cmj
+  ../../stdlib-py/dist/BytesLabels.py
+  ../../stdlib-py/dist/.melange-python-cmj/bytesLabels.cmj
+  ../../stdlib-py/dist/CamlinternalAtomic.py
+  ../../stdlib-py/dist/.melange-python-cmj/camlinternalAtomic.cmj
+  ../../stdlib-py/dist/CamlinternalFormat.py
+  ../../stdlib-py/dist/.melange-python-cmj/camlinternalFormat.cmj
+  ../../stdlib-py/dist/CamlinternalFormatBasics.py
+  ../../stdlib-py/dist/.melange-python-cmj/camlinternalFormatBasics.cmj
+  ../../stdlib-py/dist/CamlinternalLazy.py
+  ../../stdlib-py/dist/.melange-python-cmj/camlinternalLazy.cmj
+  ../../stdlib-py/dist/Char.py
+  ../../stdlib-py/dist/.melange-python-cmj/char.cmj
+  ../../stdlib-py/dist/Domain.py
+  ../../stdlib-py/dist/.melange-python-cmj/domain.cmj
+  ../../stdlib-py/dist/Either.py
+  ../../stdlib-py/dist/.melange-python-cmj/either.cmj
+  ../../stdlib-py/dist/Float.py
+  ../../stdlib-py/dist/.melange-python-cmj/float.cmj
+  ../../stdlib-py/dist/Format.py
+  ../../stdlib-py/dist/.melange-python-cmj/format.cmj
+  ../../stdlib-py/dist/Fun.py
+  ../../stdlib-py/dist/.melange-python-cmj/fun.cmj
+  ../../stdlib-py/dist/Hashtbl.py
+  ../../stdlib-py/dist/.melange-python-cmj/hashtbl.cmj
+  ../../stdlib-py/dist/Int.py
+  ../../stdlib-py/dist/.melange-python-cmj/int.cmj
+  ../../stdlib-py/dist/Int32.py
+  ../../stdlib-py/dist/.melange-python-cmj/int32.cmj
+  ../../stdlib-py/dist/Int64.py
+  ../../stdlib-py/dist/.melange-python-cmj/int64.cmj
+  ../../stdlib-py/dist/Lazy.py
+  ../../stdlib-py/dist/.melange-python-cmj/lazy.cmj
+  ../../stdlib-py/dist/List.py
+  ../../stdlib-py/dist/.melange-python-cmj/list.cmj
+  ../../stdlib-py/dist/ListLabels.py
+  ../../stdlib-py/dist/.melange-python-cmj/listLabels.cmj
+  ../../stdlib-py/dist/Map.py
+  ../../stdlib-py/dist/.melange-python-cmj/map.cmj
+  ../../stdlib-py/dist/MoreLabels.py
+  ../../stdlib-py/dist/.melange-python-cmj/moreLabels.cmj
+  ../../stdlib-py/dist/Mutex.py
+  ../../stdlib-py/dist/.melange-python-cmj/mutex.cmj
+  ../../stdlib-py/dist/Option.py
+  ../../stdlib-py/dist/.melange-python-cmj/option.cmj
+  ../../stdlib-py/dist/Pair.py
+  ../../stdlib-py/dist/.melange-python-cmj/pair.cmj
+  ../../stdlib-py/dist/Printexc.py
+  ../../stdlib-py/dist/.melange-python-cmj/printexc.cmj
+  ../../stdlib-py/dist/Printf.py
+  ../../stdlib-py/dist/.melange-python-cmj/printf.cmj
+  ../../stdlib-py/dist/Queue.py
+  ../../stdlib-py/dist/.melange-python-cmj/queue.cmj
+  ../../stdlib-py/dist/Random.py
+  ../../stdlib-py/dist/.melange-python-cmj/random.cmj
+  ../../stdlib-py/dist/Result.py
+  ../../stdlib-py/dist/.melange-python-cmj/result.cmj
+  ../../stdlib-py/dist/Seq.py
+  ../../stdlib-py/dist/.melange-python-cmj/seq.cmj
+  ../../stdlib-py/dist/Set.py
+  ../../stdlib-py/dist/.melange-python-cmj/set.cmj
+  ../../stdlib-py/dist/Stack.py
+  ../../stdlib-py/dist/.melange-python-cmj/stack.cmj
+  ../../stdlib-py/dist/StdLabels.py
+  ../../stdlib-py/dist/.melange-python-cmj/stdLabels.cmj
+  ../../stdlib-py/dist/Std_exit.py
+  ../../stdlib-py/dist/.melange-python-cmj/std_exit.cmj
+  ../../stdlib-py/dist/Stdlib.py
+  ../../stdlib-py/dist/.melange-python-cmj/stdlib.cmj
+  ../../stdlib-py/dist/String.py
+  ../../stdlib-py/dist/.melange-python-cmj/string.cmj
+  ../../stdlib-py/dist/StringLabels.py
+  ../../stdlib-py/dist/.melange-python-cmj/stringLabels.cmj
+  ../../stdlib-py/dist/Sys.py
+  ../../stdlib-py/dist/.melange-python-cmj/sys.cmj
+  ../../stdlib-py/dist/Uchar.py
+  ../../stdlib-py/dist/.melange-python-cmj/uchar.cmj
+  ../../stdlib-py/dist/Unit.py
+  ../../stdlib-py/dist/.melange-python-cmj/unit.cmj
+  ../../belt-py/dist/belt.cmi
+  ../../belt-py/dist/Belt.py
+  ../../belt-py/dist/.melange-python-cmj/belt.cmj
+  ../../belt-py/dist/belt_List.cmi
+  ../../belt-py/dist/Belt_List.py
+  ../../belt-py/dist/.melange-python-cmj/belt_List.cmj
+  ../../belt-py/dist/belt_Array.cmi
+  ../../belt-py/dist/Belt_Array.py
+  ../../belt-py/dist/.melange-python-cmj/belt_Array.cmj
+  ../../belt-py/dist/belt_Option.cmi
+  ../../belt-py/dist/Belt_Option.py
+  ../../belt-py/dist/.melange-python-cmj/belt_Option.cmj
+  ../../belt-py/dist/belt_Int.cmi
+  ../../belt-py/dist/Belt_Int.py
+  ../../belt-py/dist/.melange-python-cmj/belt_Int.cmj
+  ../../belt-py/dist/belt_Float.cmi
+  ../../belt-py/dist/Belt_Float.py
+  ../../belt-py/dist/.melange-python-cmj/belt_Float.cmj
+  ../../belt-py/dist/belt_Id.cmi
+  ../../belt-py/dist/Belt_Id.py
+  ../../belt-py/dist/.melange-python-cmj/belt_Id.cmj
+  ../../belt-py/dist/belt_Range.cmi
+  ../../belt-py/dist/Belt_Range.py
+  ../../belt-py/dist/.melange-python-cmj/belt_Range.cmj
+  ../../belt-py/dist/belt_SortArray.cmi
+  ../../belt-py/dist/Belt_SortArray.py
+  ../../belt-py/dist/.melange-python-cmj/belt_SortArray.cmj
+  ../../belt-py/dist/belt_SortArrayInt.cmi
+  ../../belt-py/dist/Belt_SortArrayInt.py
+  ../../belt-py/dist/.melange-python-cmj/belt_SortArrayInt.cmj
+  ../../belt-py/dist/belt_SortArrayString.cmi
+  ../../belt-py/dist/Belt_SortArrayString.py
+  ../../belt-py/dist/.melange-python-cmj/belt_SortArrayString.cmj
+  ../../scripts/install-python-runtime.py
+  (source_tree ../../runtime/python/melange_runtime))
+ (action
+  (progn
+   (run python3 %{dep:../../scripts/install-python-runtime.py}
+    ../../runtime/python/melange_runtime _belt_basic)
+   (run python3 %{dep:run_case.py} --case belt_basic
+   --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
+   --melangelib "%{workspace_root}/lib/py:%{workspace_root}/stdlib-py/dist:%{workspace_root}/belt-py/dist"
+   --output _belt_basic))))
+
+(rule
+ (alias runtest)
  (targets (dir _bit_tricks))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree bit_tricks)
@@ -2943,6 +3116,7 @@
  (alias runtest)
  (targets (dir _bools))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree bools)
@@ -3056,6 +3230,7 @@
  (alias runtest)
  (targets (dir _bytes_ops))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree bytes_ops)
@@ -3169,6 +3344,7 @@
  (alias runtest)
  (targets (dir _calc_rpn))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree calc_rpn)
@@ -3282,6 +3458,7 @@
  (alias runtest)
  (targets (dir _closures))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree closures)
@@ -3395,6 +3572,7 @@
  (alias runtest)
  (targets (dir _closures_counter))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree closures_counter)
@@ -3508,6 +3686,7 @@
  (alias runtest)
  (targets (dir _collatz))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree collatz)
@@ -3621,6 +3800,7 @@
  (alias runtest)
  (targets (dir _compiled_prelude))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree compiled_prelude)
@@ -3734,6 +3914,7 @@
  (alias runtest)
  (targets (dir _exceptions))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree exceptions)
@@ -3847,6 +4028,7 @@
  (alias runtest)
  (targets (dir _exn_flow))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree exn_flow)
@@ -3960,6 +4142,7 @@
  (alias runtest)
  (targets (dir _exn_match))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree exn_match)
@@ -4073,6 +4256,7 @@
  (alias runtest)
  (targets (dir _ffi_getset))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree ffi_getset)
@@ -4186,6 +4370,7 @@
  (alias runtest)
  (targets (dir _ffi_math))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree ffi_math)
@@ -4299,6 +4484,7 @@
  (alias runtest)
  (targets (dir _ffi_send))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree ffi_send)
@@ -4412,6 +4598,7 @@
  (alias runtest)
  (targets (dir _fizzbuzz))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree fizzbuzz)
@@ -4525,6 +4712,7 @@
  (alias runtest)
  (targets (dir _floats))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree floats)
@@ -4638,6 +4826,7 @@
  (alias runtest)
  (targets (dir _for_loops))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree for_loops)
@@ -4751,6 +4940,7 @@
  (alias runtest)
  (targets (dir _format_basic))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree format_basic)
@@ -4864,6 +5054,7 @@
  (alias runtest)
  (targets (dir _hello))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree hello)
@@ -4977,6 +5168,7 @@
  (alias runtest)
  (targets (dir _higher_order))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree higher_order)
@@ -5090,6 +5282,7 @@
  (alias runtest)
  (targets (dir _if_value))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree if_value)
@@ -5203,6 +5396,7 @@
  (alias runtest)
  (targets (dir _int64_ops))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree int64_ops)
@@ -5316,6 +5510,7 @@
  (alias runtest)
  (targets (dir _int_bits))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree int_bits)
@@ -5429,6 +5624,7 @@
  (alias runtest)
  (targets (dir _int_divmod))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree int_divmod)
@@ -5542,6 +5738,7 @@
  (alias runtest)
  (targets (dir _int_divzero))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree int_divzero)
@@ -5655,6 +5852,7 @@
  (alias runtest)
  (targets (dir _int_modzero))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree int_modzero)
@@ -5768,6 +5966,7 @@
  (alias runtest)
  (targets (dir _int_wrap))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree int_wrap)
@@ -5881,6 +6080,7 @@
  (alias runtest)
  (targets (dir _io_order))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree io_order)
@@ -5994,6 +6194,7 @@
  (alias runtest)
  (targets (dir _lazy_shared_thunk))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree lazy_shared_thunk)
@@ -6107,6 +6308,7 @@
  (alias runtest)
  (targets (dir _lazy_structure))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree lazy_structure)
@@ -6220,6 +6422,7 @@
  (alias runtest)
  (targets (dir _let_seq))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree let_seq)
@@ -6333,6 +6536,7 @@
  (alias runtest)
  (targets (dir _list_ops))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree list_ops)
@@ -6446,6 +6650,7 @@
  (alias runtest)
  (targets (dir _lists))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree lists)
@@ -6559,6 +6764,7 @@
  (alias runtest)
  (targets (dir _match_exits))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree match_exits)
@@ -6672,6 +6878,7 @@
  (alias runtest)
  (targets (dir _mutual_data))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree mutual_data)
@@ -6785,6 +6992,7 @@
  (alias runtest)
  (targets (dir _mutual_tail_calls))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree mutual_tail_calls)
@@ -6898,6 +7106,7 @@
  (alias runtest)
  (targets (dir _nonlocal_mut))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree nonlocal_mut)
@@ -7011,6 +7220,7 @@
  (alias runtest)
  (targets (dir _normalized_calls))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree normalized_calls)
@@ -7124,6 +7334,7 @@
  (alias runtest)
  (targets (dir _number_formats))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree number_formats)
@@ -7237,6 +7448,7 @@
  (alias runtest)
  (targets (dir _option_chain))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree option_chain)
@@ -7350,6 +7562,7 @@
  (alias runtest)
  (targets (dir _options))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree options)
@@ -7463,6 +7676,7 @@
  (alias runtest)
  (targets (dir _packed_exception_slots))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree packed_exception_slots)
@@ -7576,6 +7790,7 @@
  (alias runtest)
  (targets (dir _packed_predefined_exception_slots))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree packed_predefined_exception_slots)
@@ -7689,6 +7904,7 @@
  (alias runtest)
  (targets (dir _partial_app))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree partial_app)
@@ -7802,6 +8018,7 @@
  (alias runtest)
  (targets (dir _physical_equal))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree physical_equal)
@@ -7915,6 +8132,7 @@
  (alias runtest)
  (targets (dir _poly_variants))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree poly_variants)
@@ -8028,6 +8246,7 @@
  (alias runtest)
  (targets (dir _polyvariant_physical_equal))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree polyvariant_physical_equal)
@@ -8141,6 +8360,7 @@
  (alias runtest)
  (targets (dir _printf_basic))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree printf_basic)
@@ -8254,6 +8474,7 @@
  (alias runtest)
  (targets (dir _py_value_error))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree py_value_error)
@@ -8367,6 +8588,7 @@
  (alias runtest)
  (targets (dir _raw_expr))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree raw_expr)
@@ -8480,6 +8702,7 @@
  (alias runtest)
  (targets (dir _raw_stmt))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree raw_stmt)
@@ -8593,6 +8816,7 @@
  (alias runtest)
  (targets (dir _records))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree records)
@@ -8706,6 +8930,7 @@
  (alias runtest)
  (targets (dir _refs_escape))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree refs_escape)
@@ -8819,6 +9044,7 @@
  (alias runtest)
  (targets (dir _reserved_names))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree reserved_names)
@@ -8932,6 +9158,7 @@
  (alias runtest)
  (targets (dir _stdlib_collections))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree stdlib_collections)
@@ -9045,6 +9272,7 @@
  (alias runtest)
  (targets (dir _stdlib_containers))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree stdlib_containers)
@@ -9158,6 +9386,7 @@
  (alias runtest)
  (targets (dir _stdlib_prelude))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree stdlib_prelude)
@@ -9271,6 +9500,7 @@
  (alias runtest)
  (targets (dir _string_builder))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree string_builder)
@@ -9384,6 +9614,7 @@
  (alias runtest)
  (targets (dir _string_match))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree string_match)
@@ -9497,6 +9728,7 @@
  (alias runtest)
  (targets (dir _strings))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree strings)
@@ -9610,6 +9842,7 @@
  (alias runtest)
  (targets (dir _structural_compare))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree structural_compare)
@@ -9723,6 +9956,7 @@
  (alias runtest)
  (targets (dir _sum_10k_tail))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree sum_10k_tail)
@@ -9836,6 +10070,7 @@
  (alias runtest)
  (targets (dir _tail_arguments))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree tail_arguments)
@@ -9949,6 +10184,7 @@
  (alias runtest)
  (targets (dir _tail_closure_capture))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree tail_closure_capture)
@@ -10062,6 +10298,7 @@
  (alias runtest)
  (targets (dir _tail_fact))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree tail_fact)
@@ -10175,6 +10412,7 @@
  (alias runtest)
  (targets (dir _tail_length))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree tail_length)
@@ -10288,6 +10526,7 @@
  (alias runtest)
  (targets (dir _tuples))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree tuples)
@@ -10401,6 +10640,7 @@
  (alias runtest)
  (targets (dir _uncaught_failure))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree uncaught_failure)
@@ -10514,6 +10754,7 @@
  (alias runtest)
  (targets (dir _uncaught_printer_fallback))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree uncaught_printer_fallback)
@@ -10627,6 +10868,7 @@
  (alias runtest)
  (targets (dir _uncaught_registered_printer))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree uncaught_registered_printer)
@@ -10740,6 +10982,7 @@
  (alias runtest)
  (targets (dir _variants))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree variants)
@@ -10853,6 +11096,7 @@
  (alias runtest)
  (targets (dir _while_ref))
  (deps
+  (sandbox always)
   (alias golden-deps)
   ../../lib/py/Py.py
   (source_tree while_ref)

@@ -420,3 +420,15 @@ integration remains excluded. No new runtime primitives were needed.
 NAT-814 review verification also covers encoded-byte default Format widths
 (two-, three- and four-byte UTF-8 text), matching OCaml 5.3.0, and mandatory
 compile sandboxes that isolate declared CMI inputs during parallel publication.
+
+## M6 Belt
+
+All eleven selected [Belt modules](../belt-py/README.md) compile and import:
+Belt, Belt_List, Belt_Array, Belt_Option, Belt_Int, Belt_Float, Belt_Id,
+Belt_Range, Belt_SortArray, Belt_SortArrayInt and Belt_SortArrayString.
+The [runtime gap record](../belt-py/GAPS.md) describes host replacements and
+limits. Options preserve the runtime NONE sentinel and nested Some boxes;
+Array undefined/uninitialized reads use that representation. The
+[belt_basic golden](../tests/golden/belt_basic/main.ml) exercises the dependency
+closure, Id functors and deep Range traversal. The larger upstream collection
+suite is assigned to NAT-825; other Belt families remain excluded.
