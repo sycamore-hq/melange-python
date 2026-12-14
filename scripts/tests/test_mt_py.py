@@ -147,11 +147,21 @@ def test_promise_apis_absent(dist, tmp_path, source, missing):
     assert missing in re.sub(r'\x1b\[[0-9;]*m', '', compiled.stderr)
 
 
-@pytest.mark.parametrize('sandbox', ['copy', 'symlink'])
+@pytest.mark.parametrize('sandbox', ['copy', 'symlink', None])
 def test_clean_target_only_build(tmp_path, sandbox):
     build = tmp_path / 'build'
-    subprocess.run(['dune', 'build', '-j', '1', '--cache', 'disabled', '--build-dir', str(build),
-                    '--sandbox', sandbox, '@tests/mt-py/py'], cwd=ROOT, check=True,
+    if sandbox == 'copy':
+        # Upstream's shared gen_traversal executable can hit ETXTBSY when
+        # copied/executed concurrently. Bootstrap the compiler serially; all
+        # Stdlib and Mt inputs below still start empty and compile in parallel.
+        subprocess.run(['dune', 'build', '-j', '1', '--cache', 'disabled',
+                        '--build-dir', str(build), '--sandbox', sandbox,
+                        'compiler/bin/melc_main.exe', 'compiler/bin/melppx.exe',
+                        '@compiler/project-libs'], cwd=ROOT, check=True,
+                       stdout=subprocess.DEVNULL)
+    subprocess.run(['dune', 'build', '-j', '8', '--cache', 'disabled', '--build-dir', str(build),
+                    *(['--sandbox', sandbox] if sandbox else []),
+                    '@tests/mt-py/py', '@stdlib-py/py'], cwd=ROOT, check=True,
                    stdout=subprocess.DEVNULL)
     dist = build / 'default/tests/mt-py/dist'
     for artifact in ['mt.cmi', 'Mt.py', '.melange-python-cmj/mt.cmj',

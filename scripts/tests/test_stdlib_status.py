@@ -28,7 +28,7 @@ def test_repository_inventory():
     (lambda text: text.replace('| List |', '| StaleModule |'), 'unknown'),
     (lambda text: text.replace(row('Marshal'), row('Marshal').rsplit('|', 2)[0] + '| |'), 'missing reason'),
     (lambda text: text.replace(row('Sys'), row('Sys').rsplit('|', 2)[0] + '| |'), 'missing reason'),
-    (lambda text: text.replace('| supported |', '| maybe |', 1), 'invalid status'),
+    (lambda text: text.replace('| compiled |', '| maybe |', 1), 'invalid status'),
     (lambda text: text.replace('| [NAT-812] |', '| [NAT-899] |', 1), 'invalid controlling issue'),
     (lambda text: text.replace(row('List'), row('List').replace('| yes |', '| no |')), 'exit selection'),
     (lambda text: text.replace(row('List'), row('List').replace('| compiled |', '| unsupported |').replace('| yes |', '| no |')), 'required M5'),

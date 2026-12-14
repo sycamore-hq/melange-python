@@ -68,8 +68,12 @@ Random's private seed digest avoids an excluded Digest import.
 CamlinternalOO's raw allocation also has a primitive branch, though the module
 remains excluded from M5. NAT-812 removes the M1/M2 compiler shims.
 
-The complete implementation target still waits for later M5 module ports;
-the prelude target is self-contained and runs with PYTHONPATH unset.
+All 45 selected units now compile with `@stdlib-py/py` and run with
+PYTHONPATH unset. `@stdlib-py/formatting` builds CamlinternalFormat, Printf
+and Format after the sequential Domain/Queue/Stack dependencies. Format boxes,
+custom printers and std_formatter exit flushing are compared with native OCaml
+5.3.0; Domain.at_exit forwards to Stdlib.at_exit and before_first_spawn only
+registers callbacks. Concurrent/native domain integration remains excluded.
 [PRIMITIVES.md](PRIMITIVES.md) lists every remaining external dispatch symbol
 by unit, including the precise new primitive contracts and downstream owners.
 NAT-805 owns the implementation-aware census; this source list conservatively
@@ -137,3 +141,17 @@ NAT-813 adds `@stdlib-py/containers` (Domain, Mutex, Random, Hashtbl, Map, Set,
 Queue, Stack, MoreLabels). Matching Python/CMI/CMJ artifacts are installed together.
 See the inventory's NAT-813 section for sequential limits and Random's native
 5.3.0 algorithm/seed-width contract. The primitive census now has no missing calls.
+
+NAT-814 review fixes require sandboxing for every Stdlib and consumer compile
+rule. This keeps `-I dist` limited to declared inputs during parallel builds;
+otherwise a compiler can observe an unrelated CMI while Dune publishes it.
+Both copy and symlink sandboxes are supported. Clean Mt/Stdlib regressions run
+with eight jobs, including the default sandbox selection.
+
+The Python-only Format override preserves the upstream license and uses byte
+length for default layout widths, matching OCaml 5.3.0. Explicit width callbacks
+remain available. UTF-8 two-, three- and four-byte wrapping cases are compared
+with native output. The JavaScript Format source is unchanged.
+The copy-sandbox test first builds the upstream compiler, PPX and compiler
+libraries with one job to avoid their shared executable ETXTBSY bootstrap race;
+Stdlib and Mt then build from empty targets with eight jobs in copy mode.

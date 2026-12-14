@@ -46,7 +46,7 @@ owns import verification; these test issues add no Stdlib source modules.
 | BytesLabels | [bytesLabels.ml](../compiler/jscomp/stdlib/bytesLabels.ml), [bytesLabels.mli](../compiler/jscomp/stdlib/bytesLabels.mli) | compiled | [NAT-811] | yes | Collection or labelled facade; verify common operations and document non-tail-recursive limits in NAT-811. |
 | Callback | [callback.ml](../compiler/jscomp/stdlib/callback.ml), [callback.mli](../compiler/jscomp/stdlib/callback.mli) | unsupported | [NAT-801] | no | Native C callback registration has no Python-target embedding contract. |
 | CamlinternalAtomic | [camlinternalAtomic.ml](../compiler/jscomp/stdlib/camlinternalAtomic.ml), [camlinternalAtomic.mli](../compiler/jscomp/stdlib/camlinternalAtomic.mli) | compiled | [NAT-812] | yes | Compile before Stdlib with -nopervasives; pin uses mutable v cells, %eq, %addint and %ignore. No JS config or domain-token primitive occurs in this module; no synchronization guarantees. |
-| CamlinternalFormat | [camlinternalFormat.cppo.ml](../compiler/jscomp/stdlib/camlinternalFormat.cppo.ml), [camlinternalFormat.mli](../compiler/jscomp/stdlib/camlinternalFormat.mli) | supported | [NAT-814] | yes | Formatting implementation; needs NAT-810 numeric text and NAT-809 channel output. |
+| CamlinternalFormat | [camlinternalFormat.cppo.ml](../compiler/jscomp/stdlib/camlinternalFormat.cppo.ml), [camlinternalFormat.mli](../compiler/jscomp/stdlib/camlinternalFormat.mli) | compiled | [NAT-814] | yes | Formatting implementation; needs NAT-810 numeric text and NAT-809 channel output. |
 | CamlinternalFormatBasics | [camlinternalFormatBasics.ml](../compiler/jscomp/stdlib/camlinternalFormatBasics.ml), [camlinternalFormatBasics.mli](../compiler/jscomp/stdlib/camlinternalFormatBasics.mli) | compiled | [NAT-812] | yes | Bootstrap format types required before Stdlib (-nopervasives); NAT-812 compiles them first. NAT-814 verifies their use by CamlinternalFormat/Printf/Format. |
 | CamlinternalLazy | [camlinternalLazy.ml](../compiler/jscomp/stdlib/camlinternalLazy.ml), [camlinternalLazy.mli](../compiler/jscomp/stdlib/camlinternalLazy.mli) | compiled | [NAT-812] | yes | Required by Lazy: adapt LAZY_DONE/VAL fields and uncurried casts to Python lazy representation; remove this file’s mel.config/mel.as forms. Replace Obj-based indirect with sequential identity; no Obj library dependency or concurrent forcing guarantee. |
 | CamlinternalMod | [camlinternalMod.cppo.ml](../compiler/jscomp/stdlib/camlinternalMod.cppo.ml), [camlinternalMod.cppo.mli](../compiler/jscomp/stdlib/camlinternalMod.cppo.mli) | unsupported | [NAT-801] | no | Recursive-module support uses Obj heap operations and CamlinternalOO dummy classes; outside the selected M5 library subset. |
@@ -60,7 +60,7 @@ owns import verification; these test issues add no Stdlib source modules.
 | Ephemeron | [ephemeron.ml](../compiler/jscomp/stdlib/ephemeron.ml), [ephemeron.mli](../compiler/jscomp/stdlib/ephemeron.mli) | unsupported | [NAT-801] | no | OCaml key/data GC reachability does not map to ordinary Python dictionaries. |
 | Filename | [filename.cppo.ml](../compiler/jscomp/stdlib/filename.cppo.ml), [filename.mli](../compiler/jscomp/stdlib/filename.mli) | unsupported | [NAT-801] | no | Platform paths and temporary files exceed the NAT-809 required system subset. |
 | Float | [float.cppo.ml](../compiler/jscomp/stdlib/float.cppo.ml), [float.cppo.mli](../compiler/jscomp/stdlib/float.cppo.mli) | compiled | [NAT-812] | yes | Required prelude; runtime dependencies land before compilation. |
-| Format | [format.ml](../compiler/jscomp/stdlib/format.ml), [format.mli](../compiler/jscomp/stdlib/format.mli) | partial | [NAT-814] | yes | Build after NAT-813 Domain/Queue/Stack: DLS.new_key/get/set, Domain.at_exit and top-level Domain.before_first_spawn must initialize safely in one domain. Selected formatter operations/vertical-box case; native/concurrent integration excluded. |
+| Format | [format.ml](../compiler/jscomp/stdlib/format.ml), [format.mli](../compiler/jscomp/stdlib/format.mli) | compiled | [NAT-814] | yes | Build after NAT-813 Domain/Queue/Stack: DLS.new_key/get/set, Domain.at_exit and top-level Domain.before_first_spawn must initialize safely in one domain. Selected formatter operations/vertical-box case; native/concurrent integration excluded. |
 | Fun | [fun.ml](../compiler/jscomp/stdlib/fun.ml), [fun.mli](../compiler/jscomp/stdlib/fun.mli) | compiled | [NAT-812] | yes | Compile after reduced bootstrap Printexc (without Printf/Buffer/Array dependency); preserve protect exception behavior. |
 | Gc | [gc.ml](../compiler/jscomp/stdlib/gc.ml), [gc.mli](../compiler/jscomp/stdlib/gc.mli) | unsupported | [NAT-801] | no | OCaml collector controls, statistics, alarms and finalizers cannot expose equivalent Python GC semantics. |
 | Hashtbl | [hashtbl.cppo.ml](../compiler/jscomp/stdlib/hashtbl.cppo.ml), [hashtbl.mli](../compiler/jscomp/stdlib/hashtbl.mli) | compiled | [NAT-813] | yes | Container or labelled facade; hashing needs NAT-807 and single-domain dependencies below. |
@@ -85,7 +85,7 @@ owns import verification; these test issues add no Stdlib source modules.
 | Parsing | [parsing.cppo.ml](../compiler/jscomp/stdlib/parsing.cppo.ml), [parsing.mli](../compiler/jscomp/stdlib/parsing.mli) | unsupported | [NAT-801] | no | Native parser-engine primitives are outside the selected Python runtime. |
 | Pqueue | [pqueue.ml](../compiler/jscomp/stdlib/pqueue.ml), [pqueue.mli](../compiler/jscomp/stdlib/pqueue.mli) | unsupported | [NAT-801] | no | Priority queues exceed the five selected NAT-813 containers; no M5 port/test owner. |
 | Printexc | [printexc.cppo.ml](../compiler/jscomp/stdlib/printexc.cppo.ml), [printexc.mli](../compiler/jscomp/stdlib/printexc.mli) | compiled | [NAT-812] | yes | Bootstrap names/printers and Fun.protect hooks: NAT-812 replaces Printf-based location/error text with direct Python/OCaml text, removes Array/Buffer trace-formatting paths, returns an empty opaque backtrace token and re-raises the same exception for raise_with_backtrace. Native trace introspection excluded; NAT-804 replaces JS forms. |
-| Printf | [printf.ml](../compiler/jscomp/stdlib/printf.ml), [printf.mli](../compiler/jscomp/stdlib/printf.mli) | supported | [NAT-814] | yes | Formatting implementation; needs NAT-810 numeric text and NAT-809 channel output. |
+| Printf | [printf.ml](../compiler/jscomp/stdlib/printf.ml), [printf.mli](../compiler/jscomp/stdlib/printf.mli) | compiled | [NAT-814] | yes | Formatting implementation; needs NAT-810 numeric text and NAT-809 channel output. |
 | Queue | [queue.ml](../compiler/jscomp/stdlib/queue.ml), [queue.mli](../compiler/jscomp/stdlib/queue.mli) | compiled | [NAT-813] | yes | Container or labelled facade; hashing needs NAT-807 and single-domain dependencies below. |
 | Random | [random.cppo.ml](../compiler/jscomp/stdlib/random.cppo.ml), [random.cppo.mli](../compiler/jscomp/stdlib/random.cppo.mli) | compiled | [NAT-813] | yes | Hashtbl dependency: Python override ports OCaml 5.3 L64X128 and two-suffix MD5 seed mixing without Digest/In_channel. State splitting supported; no cryptographic or cross-thread guarantee. See NAT-813 audit below. |
 | Repr | [repr.ml](../compiler/jscomp/stdlib/repr.ml), [repr.mli](../compiler/jscomp/stdlib/repr.mli) | unsupported | [NAT-801] | no | Comparison facade is outside the selected NAT-812 prelude list; equivalent selected operators live in Stdlib, with no separate M5 Repr port/test owner. |
@@ -406,3 +406,16 @@ int64_in_range, nativebits, nativeint and nativeint_in_range. Nativeint is signe
 32-bit: nativebits returns all low 32 draw bits, including the sign bit (it is
 not restricted to 31 nonnegative bits). This matches OCaml 5.3 random.ml's
 Nativeint.size=32 branch; bounded nativeint uses the native int32 algorithm.
+
+## NAT-814 formatting verification
+
+All 45 selected M5 units are compiled. `@stdlib-py/formatting` publishes
+CamlinternalFormat, Printf and Format with matching CMI and Python CMJ metadata.
+Native-comparable printf_basic and format_basic goldens cover conversions, custom
+printers, channels, continuation printers, boxes and process-exit flushing.
+Format uses the sequential Domain DLS implementation; native/concurrent domain
+integration remains excluded. No new runtime primitives were needed.
+
+NAT-814 review verification also covers encoded-byte default Format widths
+(two-, three- and four-byte UTF-8 text), matching OCaml 5.3.0, and mandatory
+compile sandboxes that isolate declared CMI inputs during parallel publication.

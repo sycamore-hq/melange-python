@@ -12,7 +12,8 @@ FLAGS = ['-D', 'MELANGE', '-D', 'MELANGE_RELEASE_BUILD', '-D', 'MELANGE_PYTHON',
 PRELUDE = set('CamlinternalFormatBasics CamlinternalAtomic Stdlib Std_exit Sys Atomic CamlinternalLazy Lazy Either Seq Printexc Fun Bool Char Uchar Int Int32 Int64 Unit Pair Option Result Float Array List Bytes String Buffer'.split())
 COLLECTIONS = set('Array ArrayLabels Bytes BytesLabels String StringLabels List ListLabels Buffer StdLabels'.split())
 CONTAINERS = set('Mutex Domain Random Hashtbl Map Set Queue Stack MoreLabels'.split())
-COMPILED = PRELUDE | COLLECTIONS | CONTAINERS
+FORMATTING = set('CamlinternalFormat Printf Format'.split())
+COMPILED = PRELUDE | COLLECTIONS | CONTAINERS | FORMATTING
 BOOTSTRAP = {'stdlib', 'camlinternalFormatBasics', 'camlinternalAtomic'}
 
 
@@ -147,7 +148,7 @@ def generate(package):
             copies = ''.join(f'(run cp dist/{d}.cmi _cmi_{stem}/)\n' for d in sorted(closure(stem)))
             rules.append(f'''(rule
  (targets (dir _cmi_{stem}))
- (deps {stem}.mli {local})
+ (deps (sandbox always) {stem}.mli {local})
  (action (progn
   (run mkdir -p _cmi_{stem})
   (run cp {stem}.mli _cmi_{stem}/)
@@ -176,7 +177,7 @@ def generate(package):
             # runtime/JS source ports are subsequent M5 issues.
             rules.append(f'''(rule
  (targets (dir _py_{stem}))
- (deps {stem}.ml {stem}.mli {' '.join(artifacts)} dist/melange_runtime)
+ (deps (sandbox always) {stem}.ml {stem}.mli {' '.join(artifacts)} dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_{stem})
   (run cp {stem}.ml {stem}.mli _py_{stem}/)
@@ -204,6 +205,7 @@ def generate(package):
     rules.append('(alias (name prelude) (deps ' + ' '.join(f'dist/{unit}.py dist/.melange-python-cmj/{unit[0].lower() + unit[1:]}.cmj' for unit in sorted(PRELUDE)) + '))\n')
     rules.append('(alias (name collections) (deps ' + ' '.join(f'dist/{unit}.py dist/{unit[0].lower() + unit[1:]}.cmi dist/.melange-python-cmj/{unit[0].lower() + unit[1:]}.cmj' for unit in sorted(COLLECTIONS)) + '))\n')
     rules.append('(alias (name containers) (deps ' + ' '.join(f'dist/{unit}.py dist/{unit[0].lower() + unit[1:]}.cmi dist/.melange-python-cmj/{unit[0].lower() + unit[1:]}.cmj' for unit in sorted(CONTAINERS)) + '))\n')
+    rules.append('(alias (name formatting) (deps ' + ' '.join(f'dist/{unit}.py dist/{unit[0].lower() + unit[1:]}.cmi dist/.melange-python-cmj/{unit[0].lower() + unit[1:]}.cmj' for unit in sorted(FORMATTING)) + '))\n')
     return '\n'.join(rules)
 
 
