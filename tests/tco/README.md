@@ -70,3 +70,8 @@ allocate fresh parameter and local cells on every iteration; this also lets a
 transition cross static-catch loops. Wrappers retain the original parameters
 and `_arity` metadata for external callers. This uses a constant number of
 Python frames, including when a saved closure starts another driver invocation.
+
+`positions/control_paths.ml` also runs `handler_self_deep` and
+`handler_mutual_deep`: self and mutual tail calls from `with` handlers complete
+100,000 transitions per invocation at the default Python recursion limit.
+The protected-body cases in that fixture separately require ordinary calls.

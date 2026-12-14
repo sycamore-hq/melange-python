@@ -40,7 +40,11 @@ caller's exception handler frame stays active. A tail call in the `with`
 handler branch can be converted if it inherits tail position. The Python IR
 pass permits handler conversion only without a `finally` suite. OCaml
 `try ... with` emits no such suite. [Protected-call tests](../tests/tco/positions/control_paths.ml)
-check the body restriction; [classification](../compiler/jscomp/core/py_tco_groups.ml)
+check the body restriction. The same fixture
+[checks handler tail calls](../tests/tco/positions/control_paths.ml) with
+`handler_self_deep` and `handler_mutual_deep`: self recursion and both entry
+points of a mutual cycle each run 100,000 handler transitions at the default
+recursion limit. [Classification](../compiler/jscomp/core/py_tco_groups.ml)
 and [rewriting](../compiler/jscomp/core/py_pass_tco.ml) define the handler rule.
 
 Non-tail calls such as `1 + f (n - 1)`, the left operand of `&&`/`||`, a

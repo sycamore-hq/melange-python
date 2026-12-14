@@ -32,6 +32,9 @@ Coverage:
 - `control_paths.ml`: self and mutual guarded or-pattern static exits and nested
   matches over 100,001 calls; ordinary calls inside try retain the caller's
   Failure handler at depth 100 and catch Stack_overflow at depth 100,000.
+  `handler_self_deep` and `handler_mutual_deep` call recursively from the
+  `with` branches for 100,000 transitions per invocation (both mutual entry
+  points), with the unchanged default recursion limit.
 
 The four eager-operand mutation regressions replace each mutual stop branch
 with its recursive edge and require the corresponding Mt probe to fail.
