@@ -1,8 +1,9 @@
   $ unset PYTHONPATH
+  $ cp ../../stdlib-py/dist/*.py .
 
 Unknown calls dispatch through Curry; a source export named curry stays safe.
 
-  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ export MELANGELIB="../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ cat > partial.ml <<'ML'
   > let curry a b c = a + b + c
   > let one f x = (Sys.opaque_identity f) x

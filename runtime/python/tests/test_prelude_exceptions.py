@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: MIT
+import gc
+import weakref
+import pytest
+from melange_runtime import caml_exceptions as exn
+from melange_runtime.caml_block import Block
+from melange_runtime.caml_option import NONE
+
+
+def test_slot_identity_and_lifetime():
+    first, second = exn.create("Local.E"), exn.create("Local.E")
+    value = exn.nullary(first)
+    assert exn.caml_exn_slot_name(value) == "Local.E"
+    assert exn.caml_exn_slot_id(value) == exn.constructor_id(first)
+    assert exn.constructor_id(first) < exn.constructor_id(second)
+    assert exn.caml_exn_slot_id(exn.Not_found) == -7
+    ref = weakref.ref(first)
+    del first, value
+    gc.collect()
+    assert ref() is None
+
+
+def test_payload_fields():
+    value = Block({"MEL_EXN_ID": exn.create("E"), "_1": 42,
+                   "_2": 'a\n"', "_3": 1.0, "_4": (1, 2)},
+                  tag=0, fields=("MEL_EXN_ID", "_1", "_2", "_3", "_4"))
+    assert exn.caml_exn_fields(value) == '(42, "a\\n\\"", 1., _)'
+    assert exn.caml_exn_fields(exn.Not_found) == ""
+
+
+def test_reduced_backtrace_contract():
+    exn.caml_record_backtrace(True)
+    assert exn.caml_backtrace_status()
+    token = exn.caml_get_exception_raw_backtrace()
+    assert token == ()
+    assert exn.caml_restore_raw_backtrace(exn.Not_found, token) is None
+    assert exn.caml_convert_raw_backtrace(token) == []
+    assert exn.caml_get_current_callstack(10) == ()
+    assert exn.caml_raw_backtrace_next_slot(0) is NONE
+    assert exn.caml_ml_debug_info_status() == 0
+    with pytest.raises(exn.CamlError):
+        exn.caml_raw_backtrace_slot(token, 0)
+    exn.caml_register_named_value("test", exn.Not_found)
+    assert exn._named_values.pop("test") is exn.Not_found
+    exn.caml_record_backtrace(False)

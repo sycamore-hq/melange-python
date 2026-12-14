@@ -52,7 +52,7 @@ def test_non_emitting_units_and_synthesized_calls():
         ('caml_sys_os_type', 'Sys'),
         ('caml_floatarray_create', 'Float'),
         ('caml_hash', 'Hashtbl'),
-        ('caml_exn_fields', 'Printexc'),
+        ('caml_exn_to_string', 'Printexc'),
         ('caml_format_float', 'CamlinternalFormat'),
         ('caml_random_seed_digest', 'Random'),
         ('caml_equal', 'Array'), ('caml_compare', 'Hashtbl'),
@@ -75,8 +75,8 @@ def test_non_emitting_units_and_synthesized_calls():
     # Exception-pattern conversion rewrites #extension_slot_eq to a real
     # caml_string_equal dispatch, beyond String's explicit external calls.
     assert set(rows['#extension_slot_eq'][1]) <= set(rows['caml_string_equal'][1])
-    assert {'Array', 'Printexc', 'String'} <= set(rows['caml_string_equal'][1])
-    assert len(rows) == 106
+    assert {'Array', 'String'} <= set(rows['caml_string_equal'][1])
+    assert len(rows) == 100
 
 
 def test_committed_report_check():
@@ -137,4 +137,5 @@ def test_runtime_module_ownership(monkeypatch):
     assert planned('caml_ml_output') == ('caml_io', 'NAT-809')
     text = (ROOT / 'docs/runtime-prims.md').read_text()
     exceptions = text.split('## caml_exceptions — NAT-812', 1)[1].split('## ', 1)[0]
-    assert '| `caml_ml_debug_info_status` | missing |' in exceptions
+    assert '| `caml_exn_slot_id` | implemented |' in exceptions
+    assert 'caml_ml_debug_info_status' not in exceptions  # reduced bootstrap API

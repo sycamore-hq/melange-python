@@ -1,3 +1,5 @@
+  $ cp ../../stdlib-py/dist/*.py .
+
 # SPDX-License-Identifier: MIT
 
 The Dune-built output root runs with no PYTHONPATH and matches native OCaml.

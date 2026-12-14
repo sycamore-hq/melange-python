@@ -27,9 +27,11 @@ def test_predefined(name):
 
 
 def test_generative_ids():
-    assert exn.create('Test.Unique') == 'Test.Unique/1'
-    assert exn.create('Test.Unique') == 'Test.Unique/2'
-    assert exn.create('Test.Other') == 'Test.Other/1'
+    first = exn.create('Test.Unique')
+    second = exn.create('Test.Unique')
+    other = exn.create('Test.Other')
+    assert first != second != other
+    assert exn.constructor_id(first) < exn.constructor_id(second) < exn.constructor_id(other)
 
 
 def test_recursion_error():

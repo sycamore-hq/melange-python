@@ -275,7 +275,7 @@ let after_parsing_impl ppf fname (ast : Parsetree.structure) =
         in
         let iterator = {Tast_iterator.default_iterator with structure_item} in
         iterator.structure iterator typedtree;
-        Py_js_ffi_shim.preserve_stdlib_primitives typedtree)
+        typedtree)
       else typedtree
     in
     let typedtree = if !Js_config.emit_target = Python then typedtree

@@ -1,9 +1,11 @@
+  $ cp ../../stdlib-py/dist/*.py .
+
 SPDX-License-Identifier: MIT
 
 Independent-review regressions: declaration identity, signature publication,
 uncurried provenance, and diagnostics for syntax arriving after the PPX.
 
-  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ export MELANGELIB="../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ reject () { melpy --color never --target python --ppx melppx -I . -c "$1" > diagnostic 2>&1; test "$?" -eq 2 && grep '^File ' diagnostic && grep '^Error: not supported for --target python:' diagnostic; }
 
   $ cat > probe.ml <<'ML'

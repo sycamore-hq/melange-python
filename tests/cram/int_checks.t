@@ -1,8 +1,9 @@
   $ unset PYTHONPATH
+  $ cp ../../stdlib-py/dist/*.py .
 
 Integer division honors the real command-line check flag. The default is checked.
 
-  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ export MELANGELIB="../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ cat > ints.ml <<'ML'
   > external opaque : 'a -> 'a = "%opaque"
   > let quotient = opaque 1 / opaque 0

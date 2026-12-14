@@ -1,9 +1,11 @@
+  $ cp ../../stdlib-py/dist/*.py .
+
 SPDX-License-Identifier: MIT
 
 Every major ADR 0004 rejection family is checked before optimization, including
 unused declarations. Require exit 2, a location and the exact diagnostic body.
 
-  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ export MELANGELIB="../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ reject () { melpy --color never --target python --ppx melppx -I . -c "$1" > diagnostic 2>&1; code=$?; test "$code" -eq 2 && grep '^File ' diagnostic && grep '^Error: not supported for --target python:' diagnostic; }
 
   $ cat > probe.ml <<'ML'

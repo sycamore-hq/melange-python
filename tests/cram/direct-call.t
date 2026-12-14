@@ -1,8 +1,9 @@
   $ unset PYTHONPATH
+  $ cp ../../stdlib-py/dist/*.py .
 
 A saturated two-argument call uses the exported Python identifier directly.
 
-  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ export MELANGELIB="../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ cat > direct.ml <<'ML'
   > let f x y = print_endline "called"; x + y
   > let result = f 1 2

@@ -65,6 +65,7 @@ let rec no_side_effects (lam : Lam.t) : bool =
           | ("caml_create_bytes" | "caml_bytes_create" | "caml_string_repeat"), _
             when !Js_config.emit_target = Python ->
               false
+          | "caml_register_named_value", _ when !Js_config.emit_target = Python -> false
           | ( ( "caml_register_named_value"
               (* register to c runtime does not make sense  in ocaml *)
               | "caml_int64_float_of_bits"

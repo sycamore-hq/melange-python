@@ -1,9 +1,10 @@
   $ unset PYTHONPATH
+  $ cp ../../stdlib-py/dist/*.py .
 
 Self tail calls disappear from the emitted loop. Protected calls still execute
 inside their try block, where exceptions from the recursive call are caught.
 
-  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ export MELANGELIB="../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ cat > tail.ml <<'ML'
   > (* SPDX-License-Identifier: MIT *)
   > let rec count n acc = if n = 0 then acc else count (n - 1) (acc + 1)

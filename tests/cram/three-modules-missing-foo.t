@@ -1,9 +1,11 @@
+  $ cp ../../stdlib-py/dist/*.py .
+
 # SPDX-License-Identifier: MIT
 
 A fresh source copy with Foo removed must fail in the compiler, rather than
 reuse an interface or generated Python file from a previous build.
 
-  $ export MELANGELIB="$PWD/../../compiler/jscomp/stdlib/.stdlib.objs/melange:$PWD/../../compiler/jscomp/runtime/.js.objs/melange"
+  $ export MELANGELIB="$PWD/../../stdlib-py/dist:$PWD/../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ cp -R ../packages/three_modules broken
   $ rm broken/foo.ml broken/dune.inc
   $ rm -rf broken/dist broken/_py_*

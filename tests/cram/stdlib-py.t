@@ -1,3 +1,5 @@
+  $ cp ../../stdlib-py/dist/*.py .
+
 SPDX-License-Identifier: MIT
 
 The explicit include directory selects the independent Python interfaces.

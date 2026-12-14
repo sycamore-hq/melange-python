@@ -1,6 +1,8 @@
+  $ cp ../../stdlib-py/dist/*.py .
+
 An empty compilation unit is a Python module that exits 0.
 
-  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ export MELANGELIB="../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ touch empty.ml
   $ melpy --target python -o empty.py empty.ml
   $ python3 empty.py

@@ -266,10 +266,9 @@ def test_exported_exception_constructor_slots(name):
 
 def test_predefined_exported_slot_order_and_alias():
     from melange_runtime import caml_exceptions as exn
-    from melange_runtime.shim import Stdlib
     for name in exn._predefined_values:
         assert isinstance(exn.builtin_id(name), exn._ExnId)
-    assert isinstance(Stdlib._exit_id, exn._ExnId)
+    assert isinstance(exn.create("Stdlib.Exit"), exn._ExnId)
     first = exn.builtin_id("Not_found")
     second = exn.create("Test.AfterBuiltin")
     assert c.caml_compare((first,),(second,)) < 0

@@ -59,7 +59,7 @@ def caml_sys_time(_unit=None):
 
 def caml_sys_exit(code):
     caml_io.flush_all()
-    # Also flush shim output, which uses the host streams directly.
+    # Also flush output written directly to the host streams.
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.flush()

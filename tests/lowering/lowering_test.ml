@@ -7,7 +7,7 @@ let str s = Lam.const (Lam.Constant.Const_string { s; unicode = false })
 let condition = Ident.create_local "condition"
 let yes = Lam.var condition
 let log args =
-  Lam.prim ~primitive:(Lam_primitive.Pccall { prim_name = "log" })
+  Lam.prim ~primitive:(Lam_primitive.Pccall { prim_name = "caml_print_endline" })
     ~args ~loc:Location.none
 let say s = log [str s]
 let seq a b = Lam.seq a b
@@ -24,11 +24,11 @@ let () =
       check "unused pure binding" (lower C.Return (unused (str "dead")) =
                                    [Py.Return (Py.Str "result")]);
       check "unused effectful binding" (lower C.Return (unused (say "once")) =
-        [Py.Expr (Py.Runtime ("print_endline", [Py.Str "once"]));
+        [Py.Expr (Py.Runtime ("caml_io.caml_print_endline", [Py.Str "once"]));
          Py.Return (Py.Str "result")]);
       check "used binding snapshots rhs" (lower C.Return
         (Lam.let_ kind x (say "once") (Lam.var x)) =
-        [Py.Assign (name, Py.Runtime ("print_endline", [Py.Str "once"]));
+        [Py.Assign (name, Py.Runtime ("caml_io.caml_print_endline", [Py.Str "once"]));
          Py.Return (Py.Name name)]))
     [Lam_compat.Strict; Lam_compat.StrictOpt; Lam_compat.Alias];
   check "mutable binding" (lower C.Return
@@ -50,7 +50,7 @@ let () =
        [Py.If (_, body, orelse)] -> body <> [] && (k = C.Discard || orelse <> []) | _ -> false))
     [C.Return; C.Assign "out"; C.Declare "out"; C.Discard];
   check "sequence preserves result" (lower C.Return (seq (say "first") conditional) =
-    Py.Expr (Py.Runtime ("print_endline", [Py.Str "first"])) :: lower C.Return conditional);
+    Py.Expr (Py.Runtime ("caml_io.caml_print_endline", [Py.Str "first"])) :: lower C.Return conditional);
   check "nested condition" (match value (branch effectful conditional (str "no")) with
     [Py.If _], Py.IfExp {test = Py.Name _; _} -> true | _ -> false);
   (* Probe the argument list directly: frontend optimization can remove these
@@ -69,7 +69,7 @@ let () =
     [str "first"; effectful] with [Py.If _], Py.Str "first" :: _ -> true | _ -> false);
   List.iter (fun kind -> check "top-level Single retains effects"
       (C.lower_group (ctx ()) (Lam_group.Single (kind, x, say "top")) =
-       [Py.Assign (name, Py.Runtime ("print_endline", [Py.Str "top"]))]))
+       [Py.Assign (name, Py.Runtime ("caml_io.caml_print_endline", [Py.Str "top"]))]))
     [Lam_group.Strict; Lam_group.StrictOpt; Lam_group.Alias; Lam_group.Variable];
   check "top-level Nop retains branch effects"
     (match C.lower_group (ctx ()) (Lam_group.Nop effectful) with
@@ -269,7 +269,7 @@ let () =
      Lam.mutlet x (int 0) (Lam.assign x (int 1))];
   check "unused mutable binding retained"
     (lower C.Discard (Lam.mutlet x (say "init") unit) =
-     [Py.Assign (C.py_ident x, Py.Runtime ("print_endline", [Py.Str "init"]))]);
+     [Py.Assign (C.py_ident x, Py.Runtime ("caml_io.caml_print_endline", [Py.Str "init"]))]);
   let range = Ident.create_local "range" in
   let context = C.create_context ~exports:[range] () in
   let program = List.concat_map (C.lower_group context)
@@ -347,7 +347,7 @@ let () =
     let program = lower C.Discard body in
     run_python (Py_pass_scope.apply
       ([Py.Assign ("captures", Py.List []);
-        Py.Assign ("print_endline", Py.Attr (Py.Name "captures", "append"))] @ program))
+        Py.Set (Py.TargetAttr (Py.Name "caml_io", "caml_print_endline"), Py.Attr (Py.Name "captures", "append"))] @ program))
       assertions "" in
   capture (Lam.for_ i (int 0) (int 4) Asttypes.Upto
     (Lam.let_ Lam_compat.Strict local (Lam.var i)
@@ -382,7 +382,7 @@ let () =
   let program = lower C.Discard body in
   run_python (Py_pass_scope.apply
     ([Py.Assign ("captures", Py.List []);
-      Py.Assign ("print_endline", Py.Attr (Py.Name "captures", "append"))] @ program))
+      Py.Set (Py.TargetAttr (Py.Name "caml_io", "caml_print_endline"), Py.Attr (Py.Name "captures", "append"))] @ program))
     "captures[0]()\nassert captures[1]() == 10\nassert captures[3]() == 1\ncaptures[2]()\nassert captures[3]() == 11\n" "";
   print_endline "Unit parameters, call order and shared loop cells passed"
 
@@ -636,7 +636,7 @@ let () =
     (rejects (fun () -> C.const (Lam.Constant.Const_block
       (0, Blk_record_ext {fields=[|"MEL_EXN_ID"|];exn=false}, []))));
   execute (prim (Pcreate_extension "Lowering.Fresh") [])
-    "assert result == 'Lowering.Fresh/1'\n";
+    "assert result.startswith('Lowering.Fresh/')\n";
   let id = Ident.create_local "caught" in
   let raised = prim Praise [extension] in
   List.iter (fun k ->
@@ -956,34 +956,6 @@ let () =
     (Py_pass_tco.apply ~recursive:context.recursive_functions program <> program);
   print_endline "Only Recursive bindings are eligible for self TCO"
 
-let () =
-  let field name = Lam.prim
-      ~primitive:(Lam_primitive.Pfield (0, Fld_module {name}))
-      ~args:[Lam.global_module ~dynamic_import:false (Ident.create_persistent "Stdlib")]
-      ~loc:Location.none in
-  List.iter (fun (source, target) ->
-    check ("Stdlib field " ^ source)
-      (value (field source) =
-       ([Py.ImportFrom {module_ = "melange_runtime.shim";
-          names = [("Stdlib", Some "_mel_stdlib")]}],
-        Py.Attr (Py.Name "_mel_stdlib", target))))
-    ["abs", "abs"; "@", "append"; "Exit", "_exit_id";
-     "max_int", "max_int"; "min_int", "min_int"; "ignore", "ignore"];
-  check "predefined exception path preserved"
-    (value (field "Not_found") =
-      ([], Py.Runtime ("caml_exceptions.builtin_id", [Py.Str "Not_found"])));
-  check "unsupported Stdlib fails closed"
-    (try ignore (value (field "read_line")); false with Location.Error _ -> true);
-  let pre, expression = value (field "abs") in
-  run_python (Py_pass_scope.apply
-    (Py.Assign ("Stdlib", Py.Int 99) :: pre @
-     [Py.Assign ("answer", Py.Call (expression, [Py.Int (-5)]))]))
-    "assert Stdlib == 99\nassert answer == 5\n" "";
-  let alias = Ident.create_local "_mel_stdlib" in
-  let names = Py_ident.create ~exports:[alias] in
-  check "shim alias cannot be a source export"
-    (Py_ident.name names alias <> "_mel_stdlib")
-
 
 let () =
   let saved = !Js_config.emit_target in
@@ -995,7 +967,7 @@ let () =
     List.iter (fun name ->
       check ("Python runtime exception effects: " ^ name)
         (not (Lam_analysis.no_side_effects (call name))))
-      ["caml_make_vect"; "caml_array_make"; "caml_array_create_float";
+      ["caml_register_named_value"; "caml_make_vect"; "caml_array_make"; "caml_array_create_float";
        "caml_array_sub"; "caml_array_append"; "caml_array_concat";
        "caml_array_blit"; "caml_array_fill"; "caml_array_get"; "caml_array_set";
        "caml_array_dup"; "caml_floatarray_create"; "caml_floatarray_make";

@@ -1,7 +1,8 @@
 Python FFI declarations and target provenance (SPDX-License-Identifier: MIT).
 
   $ unset PYTHONPATH
-  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ cp ../../stdlib-py/dist/*.py .
+  $ export MELANGELIB="../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ cat > bindings.ml <<'ML'
   > (* SPDX-License-Identifier: MIT *)
   > type obj
@@ -416,8 +417,7 @@ as-ppx inherits and checks the target for both interfaces and implementations.
   Error: PPX target mismatch: --target js conflicts with compiler target python
   [2]
 
-Only authenticated Stdlib declarations retain M2 compatibility, including
-reexports through a separately compiled interface.
+Compiled Stdlib declarations can be reexported through a separate interface.
 
   $ cat > standard.mli <<'ML'
   > (* SPDX-License-Identifier: MIT *)
@@ -431,7 +431,8 @@ reexports through a separately compiled interface.
   > let () = print_endline (string_of_bool (Standard.nan <> Standard.nan))
   > ML
   $ melpy --target python -I . -o standard_use.py standard_use.ml
-  $ printf '%s\n' '# SPDX-License-Identifier: MIT' > Standard.py
+  $ printf '%s\n' 'include Stdlib' > standard.ml
+  $ melpy --target python -I . -o Standard.py standard.ml
   $ python3 standard_use.py
   authenticated Stdlib
   true

@@ -342,8 +342,6 @@ let render (program : Py.program) =
   let futures, program = List.partition (function
     | Py.ImportFrom {module_ = "__future__"; _} -> true | _ -> false) program in
   List.iter (dump_stmt buf 0) futures;
-  if uses_runtime "print_endline" program then
-    Buffer.add_string buf "from melange_runtime.stdio import print_endline\n\n";
   if uses_runtime "caml_exceptions" program then
     Buffer.add_string buf "from melange_runtime import caml_exceptions\n\n";
   if uses_runtime "caml_int32" program then
@@ -361,7 +359,7 @@ let render (program : Py.program) =
   List.iter (fun name ->
     if uses_runtime name program then
       Buffer.add_string buf ("from melange_runtime import " ^ name ^ "\n\n"))
-    ["caml_io"; "caml_sys"; "caml_array"; "caml_int64"; "caml_compare"; "caml_hash"; "caml_ffi"; "caml_module"; "caml_float"; "caml_string"; "caml_bytes"; "caml_format"];
+    ["caml_lazy"; "caml_io"; "caml_sys"; "caml_array"; "caml_int64"; "caml_compare"; "caml_hash"; "caml_ffi"; "caml_module"; "caml_float"; "caml_string"; "caml_bytes"; "caml_format"];
   if uses_runtime "curry" program then
     Buffer.add_string buf "from melange_runtime import curry\n\n";
   dump_block buf 0 program;

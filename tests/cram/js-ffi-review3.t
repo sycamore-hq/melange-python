@@ -1,9 +1,11 @@
+  $ cp ../../stdlib-py/dist/*.py .
+
 SPDX-License-Identifier: MIT
 
 Round-3 regressions: constrained abstract parameters, imported class signatures,
 and artifact publication after target validation.
 
-  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ export MELANGELIB="../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ reject () { melpy --color never --target python --ppx melppx -I . -c "$1" > diagnostic 2>&1; test "$?" -eq 2 && grep '^File ' diagnostic && grep '^Error: not supported for --target python:' diagnostic; }
 
   $ cat > f.mli <<'ML'

@@ -1,8 +1,10 @@
+  $ cp ../../stdlib-py/dist/*.py .
+
 SPDX-License-Identifier: MIT
 
 An unknown runtime primitive fails with a located error.
 
-  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ export MELANGELIB="../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ printf 'external missing : int -> int = "caml_nat808_unsupported"\nlet value = missing 1\n' > unsupported.ml
   $ melpy --target python -o unsupported.py unsupported.ml
   File "unsupported.ml", line 2, characters 12-21:

@@ -1,8 +1,9 @@
   $ unset PYTHONPATH
+  $ cp ../../stdlib-py/dist/*.py .
 
 Export names are stable, and sanitized exports do not overwrite one another.
 
-  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ export MELANGELIB="../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ cat > names.ml <<'ML'
   > let __debug__ = Sys.opaque_identity "debug export"
   > let __debug___ = Sys.opaque_identity "literal debug export"

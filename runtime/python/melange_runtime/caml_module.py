@@ -22,9 +22,6 @@ def get(module, name):
 def import_unit(name, package):
     """Use the same sibling-first import rule as generated eager imports."""
     from importlib import import_module
-    if name == 'Stdlib':
-        from .shim import Stdlib
-        return Stdlib
     return import_module('.' + name, package) if package else import_module(name)
 
 
@@ -105,8 +102,6 @@ def _plan(module, spec, plans):
 
 
 def _additive(module, spec, plans):
-    if isinstance(module, ModuleType) and module.__name__ == 'melange_runtime.shim.Stdlib':
-        return True
     key = _spec_key(module, spec)
     namespace = vars(module)
     if not isinstance(module, _Module):
@@ -132,10 +127,6 @@ def _additive(module, spec, plans):
 
 
 def _complete(module, spec, pending, memo, plans):
-    # The temporary prelude implements a supported subset of the real Stdlib
-    # signature. Keep that deliberate lookup boundary until M5 replaces it.
-    if isinstance(module, ModuleType) and module.__name__ == 'melange_runtime.shim.Stdlib':
-        return module
     signature = _spec_key(module, spec)
     key = (id(module), signature)
     if key in memo:

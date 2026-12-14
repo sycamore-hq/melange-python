@@ -3,8 +3,8 @@
 
 Run `opam exec --switch=melange-python -- dune build @stdlib-py/cmi`.
 The 45 selected units come from the M5 exit column in
-[the inventory](../docs/STDLIB_STATUS.md). This builds signatures only; no row
-is marked compiled and no runnable Python Stdlib is promised yet.
+[the inventory](../docs/STDLIB_STATUS.md). This builds signatures. Build the runnable prelude and bootstrap collections
+with `dune build @stdlib-py/prelude`; artifacts live in `stdlib-py/dist`.
 
 Regenerate with `python3 scripts/gen_py_rules.py stdlib-py --stdlib`; use
 `--check` to verify the committed rules. Run these commands under the pinned
@@ -66,9 +66,10 @@ tests require every external dispatch name to start with % or caml_.
 Printexc and Random raw code use explicit exception/entropy primitives;
 Random's private seed digest avoids an excluded Digest import.
 CamlinternalOO's raw allocation also has a primitive branch, though the module
-remains excluded from M5. These changes do not remove the M1/M2 compiler shim.
+remains excluded from M5. NAT-812 removes the M1/M2 compiler shims.
 
-The complete implementation target still waits for M5 runtime ports.
+The complete implementation target still waits for later M5 module ports;
+the prelude target is self-contained and runs with PYTHONPATH unset.
 [PRIMITIVES.md](PRIMITIVES.md) lists every remaining external dispatch symbol
 by unit, including the precise new primitive contracts and downstream owners.
 NAT-805 owns the implementation-aware census; this source list conservatively
@@ -96,3 +97,8 @@ The census retains both raw Lambda names and runtime Pccall dispatch names
 introduced by Lam_convert (including specialized comparisons and exception
 slot equality). Summary counts deduplicate names across arities; mixed support
 outcomes count as missing while keeping each outcome and its callers visible.
+
+NAT-812 supplies sequential Lazy, exception printers, and Fun.protect. Printexc
+exposes a reduced bootstrap signature: native trace formatting is unavailable;
+raw backtraces are empty opaque tokens. Collection bootstrap artifacts exist,
+while NAT-811 owns their full verification. Stdlib aliases load lazily.

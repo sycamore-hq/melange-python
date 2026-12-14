@@ -121,11 +121,10 @@ let js_type env path =
 let lid_name lid = String.concat ~sep:"." (Longident.flatten lid)
 
 let check_value ~check_ffi ~loc name (desc : Types.value_description) =
-  if not (Py_js_ffi_shim.is_stdlib_primitive desc) then (
-    if js_uid desc.val_uid then reject ~loc name;
-    match desc.val_kind with
-    | Val_prim p -> check ~loc p.prim_name; check_ffi ~loc p.prim_attrs
-    | _ -> ())
+  if js_uid desc.val_uid then reject ~loc name;
+  match desc.val_kind with
+  | Val_prim p -> check ~loc p.prim_name; check_ffi ~loc p.prim_attrs
+  | _ -> ()
 
 let check_type_expr ~loc env ty =
   let seen = Hashtbl.create 16 and expanded_paths = Hashtbl.create 16 in
@@ -170,14 +169,12 @@ let rec check_module_type ?(seen = []) ~check_ffi ~loc env = function
             ~f:(check_module_type ~seen ~check_ffi ~loc env)
         | _ ->
             let decl = Env.find_module path env in
-            if not (Py_js_ffi_shim.is_stdlib_module decl) then
-              check_module_type ~seen ~check_ffi ~loc env decl.md_type
+            check_module_type ~seen ~check_ffi ~loc env decl.md_type
         with Not_found | Env.Error _ -> ())
 and check_signature ?(seen = []) ~check_ffi ~loc env sg =
   List.iter sg ~f:(function
     | Types.Sig_value (id, desc, _) ->
-        if not (Py_js_ffi_shim.is_stdlib_signature_value (Ident.name id) desc) then
-          check_value ~check_ffi ~loc (Ident.name id) desc;
+        check_value ~check_ffi ~loc (Ident.name id) desc;
         check_type_expr ~loc env desc.val_type
     | Sig_type (_, decl, _, _) ->
         if js_uid decl.type_uid then
@@ -187,9 +184,8 @@ and check_signature ?(seen = []) ~check_ffi ~loc env sg =
     | Sig_typext (_, ext, _, _) ->
         let it = declaration_iterator ~loc env in
         it.it_extension_constructor it ext
-    | Sig_module (id, _, decl, _, _) ->
-        if not (Py_js_ffi_shim.is_stdlib_signature_module (Ident.name id) decl) then
-          check_module_type ~seen ~check_ffi ~loc env decl.md_type
+    | Sig_module (_, _, decl, _, _) ->
+        check_module_type ~seen ~check_ffi ~loc env decl.md_type
     | Sig_modtype (_, decl, _) -> Option.iter decl.mtd_type ~f:(check_module_type ~seen ~check_ffi ~loc env)
     | Sig_class (_, decl, _, _) ->
         let it = declaration_iterator ~loc env in

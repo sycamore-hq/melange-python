@@ -1,8 +1,9 @@
   $ unset PYTHONPATH
+  $ cp ../../stdlib-py/dist/*.py .
 
-The M2 prelude uses a compiler-owned alias and rejects unsupported fields.
+Compiled Stdlib supports module aliases and higher-order functions.
 
-  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ export MELANGELIB="../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ cat > shim.ml <<'ML'
   > (* SPDX-License-Identifier: MIT *)
   > module Original = Stdlib
@@ -13,8 +14,7 @@ The M2 prelude uses a compiler-owned alias and rejects unsupported fields.
   > let () = print_int Original.max_int; print_newline (); print_int Original.min_int; print_newline ()
   > ML
   $ melpy --target python -o shim.py shim.ml
-  $ grep 'from melange_runtime.shim' shim.py | sort -u
-      from melange_runtime.shim import Stdlib as _mel_stdlib
+  $ test -f Stdlib.py
   $ python3 shim.py
   5
   8
@@ -23,7 +23,6 @@ The M2 prelude uses a compiler-owned alias and rejects unsupported fields.
   -2147483648
   $ echo 'let f = Stdlib.read_line' > unknown.ml
   $ melpy --target python -o unknown.py unknown.ml 2>&1 | tail -1
-  Error: melange-python: unsupported construct Stdlib.read_line (not in the M2 shim)
 
 The typed Stdlib origin survives aliases and higher-order use; arbitrary JS
 String calls fail closed despite having the same erased FFI specification.

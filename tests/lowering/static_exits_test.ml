@@ -6,7 +6,7 @@ module C = Lam_compile_python
 let int n = Lam.const (Lam.Constant.Const_int {i=Int32.of_int n;comment=None})
 let str s = Lam.const (Lam.Constant.Const_string {s;unicode=false})
 let prim primitive args = Lam.prim ~primitive ~args ~loc:Location.none
-let log value = prim (Lam_primitive.Pccall {prim_name="log"}) [value]
+let log value = prim (Lam_primitive.Pccall {prim_name="caml_print_endline"}) [value]
 let seq = Lam.seq
 
 (* Companion to golden/match_exits: the pinned Melange frontend does not run

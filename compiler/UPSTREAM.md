@@ -116,7 +116,8 @@ Stdlib and JS runtime, never an installed Melange package.
 - `jscomp/core/lam_compile_python.ml`
 - `jscomp/core/py.ml`
 - `jscomp/core/py_dump.ml`
-- `jscomp/core/py_js_ffi_shim.ml`
+- `jscomp/core/py_dispatch_primitive.ml`
+- `jscomp/core/raw_target.ml`
 - `jscomp/core/py_pass_scope.ml`
 - `jscomp/core/py_pass_tco.ml`
 - `jscomp/dune`
@@ -431,11 +432,9 @@ without a second PPX invocation. It rejects wrong-target unused declarations bef
 NAT-795 independent-review corrections remove erased-shape shim exemptions from
 `jscomp/core/js_implementation.cppo.ml` and reject all legacy JS serialized FFI
 payloads (including object creation and inline constants) before unused source
-externals disappear. `py_js_ffi_shim.ml` authenticates print_endline, nan, and
-string_of_int against canonical Stdlib declaration UIDs before replacing them
-with compiler-owned primitives; `lam_compile_python.ml` lowers those primitives
-instead of recognizing arbitrary console/NaN shapes. This works through module
-aliases and separately compiled interfaces that retain the canonical UID.
+externals disappear. NAT-812 removes the temporary Stdlib primitive
+authentication and rewriting now that Python compilations use their own
+compiled Stdlib signatures and implementations.
 
 `py_ffi_type_check.cppo.ml` finalizes Python primitive specifications from
 resolved declaration types, including aliases and shadowed unit.
@@ -661,3 +660,12 @@ The existing lam_convert.cppo.ml upstream modification also sequences Python
 operands before pre-folded word/int size, Max_wosize and Cygwin constants;
 JavaScript conversion retains its existing behavior. SIGIO is preferred over
 SIGPOLL on hosts where they alias, so the added -29 mapping round-trips.
+
+
+NAT-812 compiles the Python prelude and bootstrap collection closure. The
+Python lowerer supports lazy forcing, recursive lazy cells and computed field
+writes used by tail-modulo-constructor code. The dispatcher supplies lazy and
+reduced exception/backtrace primitives and uses structural min/max. Python
+Stdlib field loads use ordinary compiled module imports and lazy aliases.
+The obsolete primitive rewriting file is deleted. All shared-driver changes
+remain gated on the Python target; the upstream JavaScript sources are unchanged.

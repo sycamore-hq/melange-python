@@ -318,7 +318,8 @@ external float_of_bits : int64 -> float
 let infinity = 0x1p2047
 let neg_infinity = -0x1p2047
 #ifdef MELANGE_PYTHON
-let nan = 0. /. 0.
+external python_float_of_string : string -> float = "caml_float_of_string"
+let nan = python_float_of_string "nan"
 #else
 external nan : float = "NaN"
   [@@mel.scope "Number"]

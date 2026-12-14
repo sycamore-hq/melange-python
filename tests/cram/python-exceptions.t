@@ -1,9 +1,11 @@
+  $ cp ../../stdlib-py/dist/*.py .
+
 # SPDX-License-Identifier: MIT
 
 Compile the public library as a separately installed dependency. Runtime imports
 use the installed local runtime with no PYTHONPATH.
 
-  $ export MELANGELIB="../../lib/py:../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ export MELANGELIB="../../lib/py:../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ cp ../../lib/py/Py.py .
   $ cat > Foreign.py <<'PY'
   > def value_error(x): return int(x)
@@ -194,10 +196,11 @@ Compile without the authentic py library on its search path.
   > external parse : string -> int = "int" [@@py.module "builtins"]
   > let () = try ignore (parse "x") with Exn.Error _ -> print_endline "caught"
   > ML
-  $ export MELANGELIB="$(pwd)/../../compiler/jscomp/stdlib/.stdlib.objs/melange:$(pwd)/../../compiler/jscomp/runtime/.js.objs/melange"
+  $ export MELANGELIB="$(pwd)/../../stdlib-py/dist:$(pwd)/../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ (cd unrelated && melpy --target python -ppx melppx -o Py.py py.ml)
   $ env -u PYTHONPATH python3 -m py_compile unrelated/Py.py
   $ cp -RL melange_runtime unrelated/
+  $ cp ../../stdlib-py/dist/*.py unrelated/
   $ env -u PYTHONPATH python3 unrelated/Py.py
   Fatal error: exception Py.Exn.Error(ValueError: invalid literal for int() with base 10: 'x')
   [2]
