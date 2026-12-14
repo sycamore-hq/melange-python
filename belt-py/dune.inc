@@ -100,7 +100,7 @@
   (run mkdir -p _cmi_belt)
   (run cp belt.mli _cmi_belt/)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_belt/belt.cmi _cmi_belt/belt.mli)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_belt/belt.cmi _cmi_belt/belt.mli)))))
 (subdir dist (rule (target belt.cmi) (action (copy %{dep:../_cmi_belt/belt.cmi} %{target}))))
 
 (rule (targets (dir _cmi_belt_List))
@@ -109,7 +109,7 @@
   (run mkdir -p _cmi_belt_List)
   (run cp belt_List.mli _cmi_belt_List/)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_belt_List/belt_List.cmi _cmi_belt_List/belt_List.mli)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_belt_List/belt_List.cmi _cmi_belt_List/belt_List.mli)))))
 (subdir dist (rule (target belt_List.cmi) (action (copy %{dep:../_cmi_belt_List/belt_List.cmi} %{target}))))
 
 (rule (targets (dir _cmi_belt_Array))
@@ -118,7 +118,7 @@
   (run mkdir -p _cmi_belt_Array)
   (run cp belt_Array.mli _cmi_belt_Array/)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_belt_Array/belt_Array.cmi _cmi_belt_Array/belt_Array.mli)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_belt_Array/belt_Array.cmi _cmi_belt_Array/belt_Array.mli)))))
 (subdir dist (rule (target belt_Array.cmi) (action (copy %{dep:../_cmi_belt_Array/belt_Array.cmi} %{target}))))
 
 (rule (targets (dir _cmi_belt_Option))
@@ -127,7 +127,7 @@
   (run mkdir -p _cmi_belt_Option)
   (run cp belt_Option.mli _cmi_belt_Option/)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_belt_Option/belt_Option.cmi _cmi_belt_Option/belt_Option.mli)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_belt_Option/belt_Option.cmi _cmi_belt_Option/belt_Option.mli)))))
 (subdir dist (rule (target belt_Option.cmi) (action (copy %{dep:../_cmi_belt_Option/belt_Option.cmi} %{target}))))
 
 (rule (targets (dir _cmi_belt_Int))
@@ -136,7 +136,7 @@
   (run mkdir -p _cmi_belt_Int)
   (run cp belt_Int.mli _cmi_belt_Int/)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_belt_Int/belt_Int.cmi _cmi_belt_Int/belt_Int.mli)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_belt_Int/belt_Int.cmi _cmi_belt_Int/belt_Int.mli)))))
 (subdir dist (rule (target belt_Int.cmi) (action (copy %{dep:../_cmi_belt_Int/belt_Int.cmi} %{target}))))
 
 (rule (targets (dir _cmi_belt_Float))
@@ -145,7 +145,7 @@
   (run mkdir -p _cmi_belt_Float)
   (run cp belt_Float.mli _cmi_belt_Float/)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_belt_Float/belt_Float.cmi _cmi_belt_Float/belt_Float.mli)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_belt_Float/belt_Float.cmi _cmi_belt_Float/belt_Float.mli)))))
 (subdir dist (rule (target belt_Float.cmi) (action (copy %{dep:../_cmi_belt_Float/belt_Float.cmi} %{target}))))
 
 (rule (targets (dir _cmi_belt_Id))
@@ -154,7 +154,7 @@
   (run mkdir -p _cmi_belt_Id)
   (run cp belt_Id.mli _cmi_belt_Id/)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_belt_Id/belt_Id.cmi _cmi_belt_Id/belt_Id.mli)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_belt_Id/belt_Id.cmi _cmi_belt_Id/belt_Id.mli)))))
 (subdir dist (rule (target belt_Id.cmi) (action (copy %{dep:../_cmi_belt_Id/belt_Id.cmi} %{target}))))
 
 (rule (targets (dir _cmi_belt_Range))
@@ -163,7 +163,7 @@
   (run mkdir -p _cmi_belt_Range)
   (run cp belt_Range.mli _cmi_belt_Range/)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_belt_Range/belt_Range.cmi _cmi_belt_Range/belt_Range.mli)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_belt_Range/belt_Range.cmi _cmi_belt_Range/belt_Range.mli)))))
 (subdir dist (rule (target belt_Range.cmi) (action (copy %{dep:../_cmi_belt_Range/belt_Range.cmi} %{target}))))
 
 (rule (targets (dir _cmi_belt_SortArray))
@@ -172,7 +172,7 @@
   (run mkdir -p _cmi_belt_SortArray)
   (run cp belt_SortArray.mli _cmi_belt_SortArray/)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_belt_SortArray/belt_SortArray.cmi _cmi_belt_SortArray/belt_SortArray.mli)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_belt_SortArray/belt_SortArray.cmi _cmi_belt_SortArray/belt_SortArray.mli)))))
 (subdir dist (rule (target belt_SortArray.cmi) (action (copy %{dep:../_cmi_belt_SortArray/belt_SortArray.cmi} %{target}))))
 
 (rule (targets (dir _cmi_belt_SortArrayInt))
@@ -181,7 +181,7 @@
   (run mkdir -p _cmi_belt_SortArrayInt)
   (run cp belt_SortArrayInt.mli _cmi_belt_SortArrayInt/)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_belt_SortArrayInt/belt_SortArrayInt.cmi _cmi_belt_SortArrayInt/belt_SortArrayInt.mli)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_belt_SortArrayInt/belt_SortArrayInt.cmi _cmi_belt_SortArrayInt/belt_SortArrayInt.mli)))))
 (subdir dist (rule (target belt_SortArrayInt.cmi) (action (copy %{dep:../_cmi_belt_SortArrayInt/belt_SortArrayInt.cmi} %{target}))))
 
 (rule (targets (dir _cmi_belt_SortArrayString))
@@ -190,7 +190,7 @@
   (run mkdir -p _cmi_belt_SortArrayString)
   (run cp belt_SortArrayString.mli _cmi_belt_SortArrayString/)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_belt_SortArrayString/belt_SortArrayString.cmi _cmi_belt_SortArrayString/belt_SortArrayString.mli)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_belt_SortArrayString/belt_SortArrayString.cmi _cmi_belt_SortArrayString/belt_SortArrayString.mli)))))
 (subdir dist (rule (target belt_SortArrayString.cmi) (action (copy %{dep:../_cmi_belt_SortArrayString/belt_SortArrayString.cmi} %{target}))))
 
 (rule (targets (dir _cmi_js))
@@ -199,7 +199,7 @@
   (run mkdir -p _cmi_js)
   (run cp js.mli _cmi_js/)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_js/js.cmi _cmi_js/js.mli)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -c -o _cmi_js/js.cmi _cmi_js/js.mli)))))
 (subdir dist (rule (target js.cmi) (action (copy %{dep:../_cmi_js/js.cmi} %{target}))))
 
 (rule (targets (dir _py_belt))
@@ -209,7 +209,7 @@
   (run cp belt.ml belt.mli _py_belt/)
   (run cp dist/belt.cmi _py_belt/Belt.cmi)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -mel-no-check-div-by-zero -mel-cross-module-opt -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -I _py_belt -o _py_belt/Belt.py _py_belt/belt.ml)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -mel-no-check-div-by-zero -mel-cross-module-opt -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -I _py_belt -o _py_belt/Belt.py _py_belt/belt.ml)))))
 (subdir dist (rule (target Belt.py) (action (copy %{dep:../_py_belt/Belt.py} %{target}))))
 (subdir dist/.melange-python-cmj (rule (target belt.cmj) (action (copy %{dep:../../_py_belt/.melange-python-cmj/belt.cmj} %{target}))))
 
@@ -220,7 +220,7 @@
   (run cp belt_List.ml belt_List.mli _py_belt_List/)
   (run cp dist/belt_List.cmi _py_belt_List/Belt_List.cmi)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -mel-no-check-div-by-zero -mel-cross-module-opt -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -I _py_belt_List -o _py_belt_List/Belt_List.py _py_belt_List/belt_List.ml)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -mel-no-check-div-by-zero -mel-cross-module-opt -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -I _py_belt_List -o _py_belt_List/Belt_List.py _py_belt_List/belt_List.ml)))))
 (subdir dist (rule (target Belt_List.py) (action (copy %{dep:../_py_belt_List/Belt_List.py} %{target}))))
 (subdir dist/.melange-python-cmj (rule (target belt_List.cmj) (action (copy %{dep:../../_py_belt_List/.melange-python-cmj/belt_List.cmj} %{target}))))
 
@@ -231,7 +231,7 @@
   (run cp belt_Array.ml belt_Array.mli _py_belt_Array/)
   (run cp dist/belt_Array.cmi _py_belt_Array/Belt_Array.cmi)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -mel-no-check-div-by-zero -mel-cross-module-opt -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -I _py_belt_Array -o _py_belt_Array/Belt_Array.py _py_belt_Array/belt_Array.ml)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -mel-no-check-div-by-zero -mel-cross-module-opt -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -I _py_belt_Array -o _py_belt_Array/Belt_Array.py _py_belt_Array/belt_Array.ml)))))
 (subdir dist (rule (target Belt_Array.py) (action (copy %{dep:../_py_belt_Array/Belt_Array.py} %{target}))))
 (subdir dist/.melange-python-cmj (rule (target belt_Array.cmj) (action (copy %{dep:../../_py_belt_Array/.melange-python-cmj/belt_Array.cmj} %{target}))))
 
@@ -242,7 +242,7 @@
   (run cp belt_Option.ml belt_Option.mli _py_belt_Option/)
   (run cp dist/belt_Option.cmi _py_belt_Option/Belt_Option.cmi)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -mel-no-check-div-by-zero -mel-cross-module-opt -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -I _py_belt_Option -o _py_belt_Option/Belt_Option.py _py_belt_Option/belt_Option.ml)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -mel-no-check-div-by-zero -mel-cross-module-opt -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -I _py_belt_Option -o _py_belt_Option/Belt_Option.py _py_belt_Option/belt_Option.ml)))))
 (subdir dist (rule (target Belt_Option.py) (action (copy %{dep:../_py_belt_Option/Belt_Option.py} %{target}))))
 (subdir dist/.melange-python-cmj (rule (target belt_Option.cmj) (action (copy %{dep:../../_py_belt_Option/.melange-python-cmj/belt_Option.cmj} %{target}))))
 
@@ -253,7 +253,7 @@
   (run cp belt_Int.ml belt_Int.mli _py_belt_Int/)
   (run cp dist/belt_Int.cmi _py_belt_Int/Belt_Int.cmi)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -mel-no-check-div-by-zero -mel-cross-module-opt -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -I _py_belt_Int -o _py_belt_Int/Belt_Int.py _py_belt_Int/belt_Int.ml)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -mel-no-check-div-by-zero -mel-cross-module-opt -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -I _py_belt_Int -o _py_belt_Int/Belt_Int.py _py_belt_Int/belt_Int.ml)))))
 (subdir dist (rule (target Belt_Int.py) (action (copy %{dep:../_py_belt_Int/Belt_Int.py} %{target}))))
 (subdir dist/.melange-python-cmj (rule (target belt_Int.cmj) (action (copy %{dep:../../_py_belt_Int/.melange-python-cmj/belt_Int.cmj} %{target}))))
 
@@ -264,7 +264,7 @@
   (run cp belt_Float.ml belt_Float.mli _py_belt_Float/)
   (run cp dist/belt_Float.cmi _py_belt_Float/Belt_Float.cmi)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -mel-no-check-div-by-zero -mel-cross-module-opt -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -I _py_belt_Float -o _py_belt_Float/Belt_Float.py _py_belt_Float/belt_Float.ml)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -mel-no-check-div-by-zero -mel-cross-module-opt -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -I _py_belt_Float -o _py_belt_Float/Belt_Float.py _py_belt_Float/belt_Float.ml)))))
 (subdir dist (rule (target Belt_Float.py) (action (copy %{dep:../_py_belt_Float/Belt_Float.py} %{target}))))
 (subdir dist/.melange-python-cmj (rule (target belt_Float.cmj) (action (copy %{dep:../../_py_belt_Float/.melange-python-cmj/belt_Float.cmj} %{target}))))
 
@@ -275,7 +275,7 @@
   (run cp belt_Id.ml belt_Id.mli _py_belt_Id/)
   (run cp dist/belt_Id.cmi _py_belt_Id/Belt_Id.cmi)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -mel-no-check-div-by-zero -mel-cross-module-opt -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -I _py_belt_Id -o _py_belt_Id/Belt_Id.py _py_belt_Id/belt_Id.ml)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -mel-no-check-div-by-zero -mel-cross-module-opt -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -I _py_belt_Id -o _py_belt_Id/Belt_Id.py _py_belt_Id/belt_Id.ml)))))
 (subdir dist (rule (target Belt_Id.py) (action (copy %{dep:../_py_belt_Id/Belt_Id.py} %{target}))))
 (subdir dist/.melange-python-cmj (rule (target belt_Id.cmj) (action (copy %{dep:../../_py_belt_Id/.melange-python-cmj/belt_Id.cmj} %{target}))))
 
@@ -286,7 +286,7 @@
   (run cp belt_Range.ml belt_Range.mli _py_belt_Range/)
   (run cp dist/belt_Range.cmi _py_belt_Range/Belt_Range.cmi)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -mel-no-check-div-by-zero -mel-cross-module-opt -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -I _py_belt_Range -o _py_belt_Range/Belt_Range.py _py_belt_Range/belt_Range.ml)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -mel-no-check-div-by-zero -mel-cross-module-opt -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -I _py_belt_Range -o _py_belt_Range/Belt_Range.py _py_belt_Range/belt_Range.ml)))))
 (subdir dist (rule (target Belt_Range.py) (action (copy %{dep:../_py_belt_Range/Belt_Range.py} %{target}))))
 (subdir dist/.melange-python-cmj (rule (target belt_Range.cmj) (action (copy %{dep:../../_py_belt_Range/.melange-python-cmj/belt_Range.cmj} %{target}))))
 
@@ -297,7 +297,7 @@
   (run cp belt_SortArray.ml belt_SortArray.mli _py_belt_SortArray/)
   (run cp dist/belt_SortArray.cmi _py_belt_SortArray/Belt_SortArray.cmi)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -mel-no-check-div-by-zero -mel-cross-module-opt -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -I _py_belt_SortArray -o _py_belt_SortArray/Belt_SortArray.py _py_belt_SortArray/belt_SortArray.ml)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -mel-no-check-div-by-zero -mel-cross-module-opt -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -I _py_belt_SortArray -o _py_belt_SortArray/Belt_SortArray.py _py_belt_SortArray/belt_SortArray.ml)))))
 (subdir dist (rule (target Belt_SortArray.py) (action (copy %{dep:../_py_belt_SortArray/Belt_SortArray.py} %{target}))))
 (subdir dist/.melange-python-cmj (rule (target belt_SortArray.cmj) (action (copy %{dep:../../_py_belt_SortArray/.melange-python-cmj/belt_SortArray.cmj} %{target}))))
 
@@ -308,7 +308,7 @@
   (run cp belt_SortArrayInt.ml belt_SortArrayInt.mli _py_belt_SortArrayInt/)
   (run cp dist/belt_SortArrayInt.cmi _py_belt_SortArrayInt/Belt_SortArrayInt.cmi)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -mel-no-check-div-by-zero -mel-cross-module-opt -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -I _py_belt_SortArrayInt -o _py_belt_SortArrayInt/Belt_SortArrayInt.py _py_belt_SortArrayInt/belt_SortArrayInt.ml)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -mel-no-check-div-by-zero -mel-cross-module-opt -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -I _py_belt_SortArrayInt -o _py_belt_SortArrayInt/Belt_SortArrayInt.py _py_belt_SortArrayInt/belt_SortArrayInt.ml)))))
 (subdir dist (rule (target Belt_SortArrayInt.py) (action (copy %{dep:../_py_belt_SortArrayInt/Belt_SortArrayInt.py} %{target}))))
 (subdir dist/.melange-python-cmj (rule (target belt_SortArrayInt.cmj) (action (copy %{dep:../../_py_belt_SortArrayInt/.melange-python-cmj/belt_SortArrayInt.cmj} %{target}))))
 
@@ -319,7 +319,7 @@
   (run cp belt_SortArrayString.ml belt_SortArrayString.mli _py_belt_SortArrayString/)
   (run cp dist/belt_SortArrayString.cmi _py_belt_SortArrayString/Belt_SortArrayString.cmi)
   (setenv MELANGELIB ""
-   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{bin:melppx} -mel-no-check-div-by-zero -mel-cross-module-opt -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -I _py_belt_SortArrayString -o _py_belt_SortArrayString/Belt_SortArrayString.py _py_belt_SortArrayString/belt_SortArrayString.ml)))))
+   (run %{exe:../compiler/bin/melc_main.exe} --target python -ppx %{exe:../compiler/bin/melppx.exe} -mel-no-check-div-by-zero -mel-cross-module-opt -nostdlib -nopervasives -no-alias-deps -open Stdlib -w -9-49-106 -unsafe -I ../stdlib-py/dist -I dist -I _py_belt_SortArrayString -o _py_belt_SortArrayString/Belt_SortArrayString.py _py_belt_SortArrayString/belt_SortArrayString.ml)))))
 (subdir dist (rule (target Belt_SortArrayString.py) (action (copy %{dep:../_py_belt_SortArrayString/Belt_SortArrayString.py} %{target}))))
 (subdir dist/.melange-python-cmj (rule (target belt_SortArrayString.cmj) (action (copy %{dep:../../_py_belt_SortArrayString/.melange-python-cmj/belt_SortArrayString.cmj} %{target}))))
 
@@ -419,6 +419,8 @@
   (deps (source_tree ../../runtime/python/melange_runtime))
   (action (run python3 %{dep:../../scripts/install-python-runtime.py} ../../runtime/python/melange_runtime .))))
 (subdir dist/.melange-python-cmj (alias (name default)))
+
+(subdir dist (alias (name default) (deps belt.cmi belt_List.cmi belt_Array.cmi belt_Option.cmi belt_Int.cmi belt_Float.cmi belt_Id.cmi belt_Range.cmi belt_SortArray.cmi belt_SortArrayInt.cmi belt_SortArrayString.cmi js.cmi)))
 
 (alias (name cmi) (deps dist/belt.cmi dist/belt_List.cmi dist/belt_Array.cmi dist/belt_Option.cmi dist/belt_Int.cmi dist/belt_Float.cmi dist/belt_Id.cmi dist/belt_Range.cmi dist/belt_SortArray.cmi dist/belt_SortArrayInt.cmi dist/belt_SortArrayString.cmi dist/js.cmi))
 

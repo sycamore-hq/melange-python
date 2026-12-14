@@ -20,6 +20,8 @@ def test_generator_and_signature_contracts(tmp_path):
     rules = belt.generate()
     assert rules.count('(sandbox always)') == len(belt.STEMS) * 2 - 1
     assert 'node_modules' not in rules
+    assert '%{bin:melppx}' not in rules
+    assert rules.count('%{exe:../compiler/bin/melppx.exe}') == len(belt.STEMS) * 2 - 1
     for stem in belt.STEMS:
         target = tmp_path / (stem + '.mli')
         belt.prepare(stem, 'mli', target)
@@ -67,7 +69,8 @@ def test_clean_parallel_build_and_import(clean_build, mode):
                     'compiler/bin/melc_main.exe', 'compiler/bin/melppx.exe',
                     '@compiler/project-libs'], cwd=ROOT, check=True, capture_output=True, text=True)
     result = subprocess.run(['dune', 'build', '--build-dir', str(build), '--sandbox=' + mode,
-                    '--cache=disabled', '-j8', '@belt-py/cmi', '@belt-py/py'], cwd=ROOT,
+                    '--cache=disabled', '-j8', '@belt-py/default',
+                    '@@belt-py/dist/default', '@belt-py/cmi', '@belt-py/py'], cwd=ROOT,
                    capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     dist = build / 'default/belt-py/dist'
@@ -94,7 +97,8 @@ assert sys.getrecursionlimit() == limit
 
 
 def test_gap_report_matches_compiler_and_parsed_externals(tmp_path):
-    subprocess.run(['dune', 'build', '@belt-py/cmi', '@belt-py/py'], cwd=ROOT, check=True)
+    subprocess.run(['dune', 'build', '@belt-py/cmi', '@belt-py/py',
+                    'compiler/bin/melppx.exe'], cwd=ROOT, check=True)
     scanner = tmp_path / 'scan.ml'
     scanner.write_text((ROOT / 'scripts/stdlib_primitives.ml').read_text())
     subprocess.run(['ocamlc', '-I', '+compiler-libs', 'ocamlcommon.cma',
@@ -103,8 +107,13 @@ def test_gap_report_matches_compiler_and_parsed_externals(tmp_path):
     import re
     documented = {unit: set(re.findall(r'`([^`]+)`', symbols))
                   for unit, symbols in re.findall(r'^\| (\w+) \| (.*?) \|$', report, re.M)}
-    errors = {'belt_List': 'mel.config', 'belt_Array': 'Pjs_call',
-              'belt_Int': 'Pjs_call', 'belt_Float': 'Pjs_call',
+    # The compiler runs PPX through sh: provide only sh, never host melppx.
+    ppx_path = tmp_path / 'ppx-path'
+    ppx_path.mkdir()
+    (ppx_path / 'sh').symlink_to(shutil.which('sh'))
+    assert shutil.which('melppx', path=str(ppx_path)) is None
+    errors = {'belt_List': 'mel.config', 'belt_Array': 'mel.set',
+              'belt_Int': 'mel.as', 'belt_Float': 'Pjs_call',
               'belt_Id': 'primitive type must take a single argument'}
     for stem in belt.STEMS:
         unit = stem[0].upper() + stem[1:]
@@ -120,13 +129,14 @@ def test_gap_report_matches_compiler_and_parsed_externals(tmp_path):
                         tmp_path / (unit + '.cmi'))
         result = subprocess.run(
             [str(ROOT / '_build/default/compiler/bin/melc_main.exe'), '--target', 'python',
-             '-ppx', 'melppx', '-nostdlib', '-nopervasives', '-no-alias-deps',
+             '-ppx', str(ROOT / '_build/default/compiler/bin/melppx.exe'), '-nostdlib', '-nopervasives', '-no-alias-deps',
              '-open', 'Stdlib', '-w', '-9-49-106', '-unsafe',
              '-I', str(ROOT / '_build/default/stdlib-py/dist'),
              '-I', str(ROOT / '_build/default/belt-py/dist'),
              '-I', str(tmp_path), '-o', str(tmp_path / (unit + '.py')),
              str(tmp_path / (stem + '.ml'))], cwd=tmp_path,
-            env=dict(os.environ, MELANGELIB=''), capture_output=True, text=True)
+            env=dict(os.environ, MELANGELIB='', PATH=str(tmp_path / 'ppx-path')),
+            capture_output=True, text=True)
         if stem in errors:
             assert result.returncode != 0 and errors[stem] in result.stderr, result.stderr
         else:

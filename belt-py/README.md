@@ -18,7 +18,7 @@ Other implementation targets are available for diagnosis, but remain outside
 this alias until NAT-824 resolves [the recorded gaps](GAPS.md).
 
 The source is the pinned `compiler/belt/dune`: ordinary Belt sources use
-`melppx`, `-unsafe`, `-mel-no-check-div-by-zero`, and
+the checkout-built `compiler/bin/melppx.exe`, `-unsafe`, `-mel-no-check-div-by-zero`, and
 `-mel-cross-module-opt`. Python disables cross-module inlining and writes
 metadata exclusively to `dist/.melange-python-cmj/`. No upstream Belt build
 outputs or installed JS CMIs/CMJs participate. Every compile rule uses
@@ -50,3 +50,8 @@ the upstream OCaml library notice). New tools and docs are MIT.
 rejection, all selected signatures and clean eight-job copy/symlink builds,
 then imports and exercises Range with PYTHONPATH unset. Temporary build trees
 are owned and removed by pytest. The compiler bootstrap runs serially first.
+
+Recursive `@belt-py/default` and the dist default alias build only the selected
+interfaces. Blocked implementation targets stay opt-in; `@belt-py/py` builds
+the runnable selection. The hidden metadata directory has an explicit empty
+default alias.

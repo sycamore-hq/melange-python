@@ -94,7 +94,7 @@ def generate():
   (run mkdir -p _cmi_{stem})
   (run cp {stem}.mli _cmi_{stem}/)
   (setenv MELANGELIB ""
-   (run %{{exe:../compiler/bin/melc_main.exe}} --target python -ppx %{{bin:melppx}} {flags} -I ../stdlib-py/dist -I dist -c -o _cmi_{stem}/{stem}.cmi _cmi_{stem}/{stem}.mli)))))
+   (run %{{exe:../compiler/bin/melc_main.exe}} --target python -ppx %{{exe:../compiler/bin/melppx.exe}} {flags} -I ../stdlib-py/dist -I dist -c -o _cmi_{stem}/{stem}.cmi _cmi_{stem}/{stem}.mli)))))
 (subdir dist (rule (target {stem}.cmi) (action (copy %{{dep:../_cmi_{stem}/{stem}.cmi}} %{{target}}))))''')
         std_artifacts = ' '.join(f'../stdlib-py/dist/{s[0].upper() + s[1:]}.py ../stdlib-py/dist/.melange-python-cmj/{s}.cmj' for s in std)
         for stem in STEMS:
@@ -111,7 +111,7 @@ def generate():
   (run cp {stem}.ml {stem}.mli _py_{stem}/)
   (run cp dist/{stem}.cmi _py_{stem}/{unit}.cmi)
   (setenv MELANGELIB ""
-   (run %{{exe:../compiler/bin/melc_main.exe}} --target python -ppx %{{bin:melppx}} -mel-no-check-div-by-zero -mel-cross-module-opt {flags} -I ../stdlib-py/dist -I dist -I _py_{stem} -o _py_{stem}/{unit}.py _py_{stem}/{stem}.ml)))))
+   (run %{{exe:../compiler/bin/melc_main.exe}} --target python -ppx %{{exe:../compiler/bin/melppx.exe}} -mel-no-check-div-by-zero -mel-cross-module-opt {flags} -I ../stdlib-py/dist -I dist -I _py_{stem} -o _py_{stem}/{unit}.py _py_{stem}/{stem}.ml)))))
 (subdir dist (rule (target {unit}.py) (action (copy %{{dep:../_py_{stem}/{unit}.py}} %{{target}}))))
 (subdir dist/.melange-python-cmj (rule (target {stem}.cmj) (action (copy %{{dep:../../_py_{stem}/.melange-python-cmj/{stem}.cmj}} %{{target}}))))''')
         # Make the ready output tree independently importable with PYTHONPATH unset.
@@ -124,6 +124,7 @@ def generate():
   (deps (source_tree ../../runtime/python/melange_runtime))
   (action (run python3 %{dep:../../scripts/install-python-runtime.py} ../../runtime/python/melange_runtime .))))
 (subdir dist/.melange-python-cmj (alias (name default)))''')
+        rules.append('(subdir dist (alias (name default) (deps ' + ' '.join(f'{s}.cmi' for s in STEMS) + ')))')
         rules.append('(alias (name cmi) (deps ' + ' '.join(f'dist/{s}.cmi' for s in STEMS) + '))')
         rules.append('(alias (name py) (deps dist/melange_runtime ' + ' '.join(f'dist/{s[0].upper() + s[1:]}.py' for s in std) + ' ' + ' '.join(f'dist/{s[0].upper() + s[1:]}.py dist/.melange-python-cmj/{s}.cmj' for s in READY) + '))')
     return '\n\n'.join(rules) + '\n'
