@@ -173,7 +173,7 @@ let maybe_loop fresh name params body =
          for ALL iteration locals and parameters, including shared nonlocal
          mutable bindings. Returning a tagged next-argument tuple also crosses
          arbitrary static-catch loops without an ambiguous Python continue. *)
-      let step = fresh "_tco_step" and result = fresh "_tco_result" in
+      let step = fresh "_mel_py_tco_step" and result = fresh "_mel_py_tco_result" in
       let finish value = [Py.Return (Py.Tuple [Py.Bool false; value])] in
       let recur args =
         [Py.Return (Py.Tuple [Py.Bool true; Py.Tuple args])] in
@@ -230,12 +230,15 @@ let rec map_stmt recursive fresh = function
    return crosses static-exit loops without targeting their continue. Wrappers
    retain source arity and remain valid as exports and higher-order values. *)
 let mutual_loop fresh members =
+  (* Raw code may define ordinary Python names that the IR collector cannot
+     see. Use the same reserved namespace as lowering, in addition to IR
+     freshness, for every binding visible from an iteration body. *)
   let width = List.fold_left (fun n (_, ps, _) -> max n (List.length ps)) 0 members in
   let pad args = args @ List.init (width - List.length args) (fun _ -> Py.Unit) in
-  let driver = fresh "_tco_dispatch" in
-  let state = fresh "_tco_state" and result = fresh "_tco_result" in
-  let slots = List.init width (fun _ -> fresh "_tco_arg") in
-  let steps = List.map (fun _ -> fresh "_tco_step") members in
+  let driver = fresh "_mel_py_tco_dispatch" in
+  let state = fresh "_mel_py_tco_state" and result = fresh "_mel_py_tco_result" in
+  let slots = List.init width (fun _ -> fresh "_mel_py_tco_arg") in
+  let steps = List.map (fun _ -> fresh "_mel_py_tco_step") members in
   let finish value = [Py.Return (Py.Tuple [Py.Bool false; value])] in
   let dispatch name args =
     let rec find i = function

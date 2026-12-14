@@ -23,7 +23,7 @@ The same program is native-crosschecked in golden/mutual_tail_calls.
   >     depths = set()
   >     calls = [0]
   >     def profile(frame, event, arg):
-  >         if event == 'call' and frame.f_code.co_name.startswith('_tco_step'):
+  >         if event == 'call' and frame.f_code.co_name.startswith('_mel_py_tco_step'):
   >             depth = 0
   >             while frame:
   >                 depth += 1
@@ -44,3 +44,11 @@ The same program is native-crosschecked in golden/mutual_tail_calls.
   > PY
   mutual tail calls: OK
   constant frame depth and callable arities: OK
+
+Raw Python owns ordinary names, including the old TCO helper spellings.
+
+  $ cp ../tco/raw_names.ml raw_names.ml
+  $ melpy --target python -ppx melppx -o raw_names.py raw_names.ml
+  $ python3 raw_names.py
+  42
+  raw names inside mutual steps: OK
