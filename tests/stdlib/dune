@@ -10,3 +10,14 @@
     (run env -u PYTHONPATH python3 dist/Array_test.py)
     (run env -u PYTHONPATH python3 dist/String_test.py)
     (run env -u PYTHONPATH python3 dist/Hashtbl_test.py))))
+
+; All inputs are declared so Cram works in copy and symlink sandboxes.
+(cram
+ (applies_to import_all)
+ (deps
+  ../../scripts/check-stdlib-status.py
+  ../../docs/STDLIB_STATUS.md
+  (source_tree ../../compiler/jscomp/stdlib)
+  (alias ../../stdlib-py/formatting)
+  (glob_files ../../stdlib-py/dist/*.py)
+  ../../stdlib-py/dist/melange_runtime))

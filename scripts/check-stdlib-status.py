@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Validate the pinned upstream module inventory and planned M5 import set."""
+"""Validate the pinned upstream module inventory and final M5 import set."""
 from collections import Counter
 from pathlib import Path
+import argparse
+import os
 import re
+import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = Path('compiler/jscomp/stdlib')
-STATUSES = {'supported', 'partial', 'stub', 'unsupported', 'compiled'}
+STATUSES = {'unsupported', 'compiled'}
 ISSUES = {801, *range(803, 818)}
 EXCLUSIONS = {'Unix', 'Str', 'Dynlink', 'Thread', 'Condition', 'Semaphore', 'Effect'}
 REQUIRED = set('Stdlib Lazy CamlinternalLazy Atomic CamlinternalAtomic Fun Bool Char Uchar Int Float Option Result Either Unit Pair Seq List Array String Bytes Buffer Hashtbl Map Set Queue Stack Random CamlinternalFormatBasics CamlinternalFormat Printf Format'.split())
@@ -18,6 +21,9 @@ def discover(root):
     modules = {}
     for path in sorted((root / SOURCE).iterdir()):
         if path.is_file() and path.suffix in {'.ml', '.mli'}:
+            # Dune materializes preprocessed siblings beside pinned .cppo sources.
+            if path.with_suffix('.cppo' + path.suffix).is_file():
+                continue
             stem = path.name.split('.')[0]
             name = stem[0].upper() + stem[1:]
             modules.setdefault(name, set()).add(path.name)
@@ -46,7 +52,7 @@ def table(document, heading, width):
     return rows
 
 
-def validate(root, document):
+def compiled_modules(root, document):
     modules = discover(root)
     rows = table(document, '## Source modules', 6)
     counts = Counter(row[0] for row in rows)
@@ -62,7 +68,7 @@ def validate(root, document):
             raise ValueError(f"{name}: missing Linear link definition")
         if not reason.strip(' `-'):
             raise ValueError(f'{name}: missing reason')
-        if exit_check not in {'yes', 'no'} or (exit_check == 'yes') != (status != 'unsupported'):
+        if exit_check not in {'yes', 'no'} or (exit_check == 'yes') != (status == 'compiled'):
             raise ValueError(f'{name}: invalid M5 exit selection')
         if name in REQUIRED and exit_check != 'yes':
             raise ValueError(f'{name}: required M5 exit module omitted')
@@ -70,6 +76,12 @@ def validate(root, document):
         targets = re.findall(r'\]\(([^)]+)\)', sources)
         if set(targets) != expected or len(targets) != len(expected):
             raise ValueError(f'{name}: source files differ from disk')
+    return sorted(row[0] for row in rows if row[2] == 'compiled')
+
+
+def validate(root, document):
+    compiled_modules(root, document)
+    rows = table(document, '## Source modules', 6)
     excluded = table(document, '## Libraries absent from the selected directory', 4)
     if Counter(row[0] for row in excluded) != Counter(EXCLUSIONS):
         raise ValueError('missing/duplicate/unknown out-of-tree exclusion')
@@ -96,13 +108,73 @@ def check_issue(issue, name):
         raise ValueError(f'{name}: invalid controlling issue')
 
 
+def check_outputs(modules, dist):
+    outputs = {path.stem for path in dist.glob('*.py') if path.name != '__init__.py'}
+    if outputs != set(modules):
+        raise ValueError(f'compiled outputs: missing={sorted(set(modules)-outputs)}, '
+                         f'unexpected={sorted(outputs-set(modules))}')
+
+
+def verify_imports(modules, dist):
+    """Check fresh interpreters and both deterministic orders without ambient paths."""
+    check_outputs(modules, dist)
+    code = """
+import importlib
+from pathlib import Path
+import sys
+import types
+sys.path.insert(0, sys.argv[1])
+for name in sys.argv[2:]:
+    module = importlib.import_module(name)
+    assert isinstance(module, types.ModuleType), name
+    assert Path(module.__file__).resolve() == (Path(sys.argv[1]) / (name + '.py')).resolve(), name
+    exports = getattr(module, '__all__', [])
+    if hasattr(module, '__melange_compiled__'):
+        from melange_runtime.caml_exceptions import COMPILED_MODULE_MARKER
+        assert module.__melange_compiled__ is COMPILED_MODULE_MARKER, name
+    else:
+        assert exports, name + ': empty stub'
+    for export in exports:
+        getattr(module, export)
+    assert any(not key.startswith('__') for key in vars(module)), name + ': empty stub'
+"""
+    env = dict(os.environ)
+    env.pop('PYTHONPATH', None)
+    for names in [[name] for name in modules] + [modules, list(reversed(modules))]:
+        run = subprocess.run([sys.executable, '-I', '-B', '-c', code,
+                              str(dist.resolve()), *names], env=env,
+                             text=True, capture_output=True)
+        if run.returncode or run.stderr or run.stdout:
+            raise ValueError(f'import {names}: exit={run.returncode} '
+                             f'stdout={run.stdout!r} stderr={run.stderr!r}')
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--imports', action='store_true', help='print sorted compiled units')
+    parser.add_argument('--dist', type=Path, help='require exact compiled Python output coverage')
+    parser.add_argument('--verify-imports', action='store_true', help='also import in fresh interpreters')
+    args = parser.parse_args()
+    if args.verify_imports and args.dist is None:
+        parser.error('--verify-imports requires --dist')
     try:
-        count = validate(ROOT, (ROOT / 'docs/STDLIB_STATUS.md').read_text())
+        document = (ROOT / 'docs/STDLIB_STATUS.md').read_text()
+        modules = compiled_modules(ROOT, document)
+        if args.dist is not None:
+            check_outputs(modules, args.dist)
+        if args.verify_imports:
+            verify_imports(modules, args.dist)
+        if args.imports:
+            print(f'Compiled Stdlib modules: {len(modules)}')
+            print(' '.join(modules))
+            if args.verify_imports:
+                print('Imports passed: fresh interpreters, sorted and reverse order; no output')
+        else:
+            count = validate(ROOT, document)
+            print(f'Stdlib status: {count} source modules covered exactly once; M5 selection valid')
     except (OSError, ValueError) as error:
         print(f'Stdlib status: {error}', file=sys.stderr)
         return 1
-    print(f'Stdlib status: {count} source modules covered exactly once; M5 selection valid')
     return 0
 
 

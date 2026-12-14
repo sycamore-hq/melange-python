@@ -2,7 +2,12 @@
 # Ported Stdlib tests
 
 Run `opam exec --switch=melange-python -- dune test tests/stdlib`.
-The recursive `@runtest` alias (and `make test`) includes all four suites.
+The recursive `@runtest` alias (and `make test`) includes all four suites and
+`import_all.t`. The Cram test derives all 45 imports from `docs/STDLIB_STATUS.md`,
+requires exact coverage of `stdlib-py/dist/*.py` (apart from `__init__.py`),
+and checks fresh interpreters plus sorted/reverse import orders. It rejects
+empty modules and any import output, with PYTHONPATH unset and isolated Python.
+Its manifest, checker, source inventory and built output are explicit Dune inputs.
 The generated dist tree uses tests/mt-py/Mt and stdlib-py/dist, including
 matching hidden CMJs. Execution unsets PYTHONPATH; no recursion limit is changed.
 Regenerate rules with `python3 scripts/gen_py_rules.py --mt-library tests/stdlib`

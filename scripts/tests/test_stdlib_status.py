@@ -46,7 +46,7 @@ def test_rejects_invalid_manifest(mutation, match):
 def test_discovers_new_modules_and_pairs_cppos(tmp_path):
     source = tmp_path / checker.SOURCE
     source.mkdir(parents=True)
-    for filename in ('newUnit.cppo.ml', 'newUnit.mli', 'interface_only.mli', 'dune'):
+    for filename in ('newUnit.cppo.ml', 'newUnit.ml', 'newUnit.mli', 'interface_only.mli', 'dune'):
         (source / filename).touch()
     assert checker.discover(tmp_path) == {
         'NewUnit': {'newUnit.cppo.ml', 'newUnit.mli'},
@@ -60,3 +60,47 @@ def test_empty_tree_is_rejected(tmp_path):
     (tmp_path / checker.SOURCE).mkdir(parents=True)
     with pytest.raises(ValueError, match='empty source'):
         checker.validate(tmp_path, DOCUMENT)
+
+
+@pytest.mark.parametrize('status', ['supported', 'partial', 'stub', 'unknown'])
+def test_rejects_uncompiled_exit_row(status):
+    document = DOCUMENT.replace(row('List'), row('List').replace('| compiled |', f'| {status} |'))
+    with pytest.raises(ValueError, match='invalid status'):
+        checker.compiled_modules(ROOT, document)
+
+
+def test_generated_imports_follow_manifest(tmp_path):
+    modules = checker.compiled_modules(ROOT, DOCUMENT)
+    assert modules == sorted(set(modules))
+    assert len(modules) == 45
+    assert modules == sorted(r[0] for r in checker.table(DOCUMENT, '## Source modules', 6)
+                             if r[2] == 'compiled')
+    for name in modules:
+        (tmp_path / (name + '.py')).touch()
+    (tmp_path / '__init__.py').touch()
+    checker.check_outputs(modules, tmp_path)
+    (tmp_path / 'List.py').unlink()
+    with pytest.raises(ValueError, match="missing=.*List"):
+        checker.check_outputs(modules, tmp_path)
+    (tmp_path / 'List.py').touch()
+    (tmp_path / 'Stale.py').touch()
+    with pytest.raises(ValueError, match="unexpected=.*Stale"):
+        checker.check_outputs(modules, tmp_path)
+
+
+@pytest.mark.parametrize('body', ['', 'pass', 'print("noise")', 'raise RuntimeError("broken")'])
+def test_import_probe_rejects_stubs_output_and_exceptions(tmp_path, body):
+    (tmp_path / 'Probe.py').write_text(body)
+    with pytest.raises(ValueError, match='import'):
+        checker.verify_imports(['Probe'], tmp_path)
+
+
+def test_rejects_compiled_row_outside_exit_selection():
+    document = DOCUMENT.replace(row('Arg'), row('Arg').replace('| unsupported |', '| compiled |'))
+    with pytest.raises(ValueError, match='exit selection'):
+        checker.compiled_modules(ROOT, document)
+
+
+def test_import_probe_accepts_real_exports(tmp_path):
+    (tmp_path / 'Probe.py').write_text('__all__ = ["value"]\nvalue = 42\n')
+    checker.verify_imports(['Probe'], tmp_path)

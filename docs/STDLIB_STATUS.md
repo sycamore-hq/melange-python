@@ -1,12 +1,12 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Python Stdlib status
 
-The NAT-812 prelude and its bootstrap dependency closure are compiled for Python.
-NAT-804 removes JavaScript fragments from both preprocessed source kinds; its
-[primitive handoff](../stdlib-py/PRIMITIVES.md) records remaining runtime calls.
-NAT-803 adds an isolated [interface bootstrap](../stdlib-py/README.md) for all
-45 selected units. NAT-812 replaces the temporary prelude shims with compiled implementations.
-Interface builds alone do not mark a module compiled.
+All 45 selected M5 units are compiled for Python, including the prelude,
+collections, containers and formatting modules. The isolated
+[build](../stdlib-py/README.md) publishes matching interfaces, Python modules
+and CMJ metadata. NAT-804 removes JavaScript fragments from both preprocessed
+source kinds; its [primitive handoff](../stdlib-py/PRIMITIVES.md) records runtime
+calls. Interface builds alone do not mark a module compiled.
 
 The selected source directory is [compiler/jscomp/stdlib/](../compiler/jscomp/stdlib/),
 pinned to Melange `ddc1436070616766f45e5000b7822c7156c36515` (7.0.1-53) with
@@ -16,15 +16,14 @@ to one compilation unit: pair implementation and interface, strip `.cppo`,
 and capitalize the first character only. Generated build files, Dune rules and
 the alias-expansion AWK script are not additional source modules.
 
-`supported` means planned compiled support for the selected API; `partial`
-means compiled with the stated limits; `stub` means compiled dependency support
-with only the stated sequential/system behavior; `unsupported` means no selected
-Python module. The NAT-812 prelude is marked `compiled`. The remaining implementation issues
-must update successful rows to `compiled`, preserving the documented limits,
-before NAT-817 generates its import list. The exit column identifies **every**
-planned import, including internal dependencies and stubs. NAT-817 defines no
-separate fixed list: it imports all compiled modules and runs List, Array,
-String and Hashtbl tests in the same CI run.
+`compiled` means that the selected Python API is built with the documented
+limits; `unsupported` means no selected Python module. These are the only final
+M5 statuses. Every exit `yes` row is compiled, and every `no` row is unsupported.
+The exit column includes internal dependencies and modules with limited
+sequential/system behavior. NAT-817 derives its sorted import list directly
+from this table, checks exact coverage of the built output, and imports each
+module in a fresh interpreter and in both sorted and reverse order. The same
+Dune test run executes List, Array, String and Hashtbl tests.
 
 NAT-803 owns the separate Dune/interface build for the selected subset; NAT-804
 owns replacement of used JS fragments; NAT-805 owns the generated primitive
@@ -34,7 +33,7 @@ owns import verification; these test issues add no Stdlib source modules.
 
 ## Source modules
 
-| Module | Source file(s) | Planned M5 status | Controlling issue | M5 exit (NAT-817) | Rationale / limits |
+| Module | Source file(s) | Final M5 status | Controlling issue | M5 exit (NAT-817) | Rationale / limits |
 | --- | --- | --- | --- | --- | --- |
 | Arg | [arg.ml](../compiler/jscomp/stdlib/arg.ml), [arg.mli](../compiler/jscomp/stdlib/arg.mli) | unsupported | [NAT-801] | no | Command-line parser is outside the selected M5 subset; no port/test owner. |
 | Array | [array.cppo.ml](../compiler/jscomp/stdlib/array.cppo.ml), [array.mli](../compiler/jscomp/stdlib/array.mli) | compiled | [NAT-811] | yes | NAT-812 compiles this prerequisite early for the prelude/Float dependency closure (order below); NAT-811 owns the complete API/collection verification and recursion limits. |
@@ -112,7 +111,7 @@ compiler-libs subtree supplies the compiler frontend, not these runtime library
 implementations. These libraries have no implementation in the selected Stdlib
 directory or elsewhere in this pinned source tree.
 
-| Library | Planned M5 status | Controlling issue | Reason |
+| Library | Final M5 status | Controlling issue | Reason |
 | --- | --- | --- | --- |
 | Unix | unsupported | [NAT-801] | OS descriptors, processes and sockets require separate bindings; explicitly outside release scope. |
 | Str | unsupported | [NAT-801] | OCaml regex-engine primitives are unimplemented; Python regex semantics are not a drop-in replacement. |

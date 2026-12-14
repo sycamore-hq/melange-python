@@ -6,6 +6,7 @@ also executes every compiled port on that interpreter.
 """
 import hashlib
 import os
+import importlib.util
 from pathlib import Path
 import re
 import shutil
@@ -16,6 +17,10 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 UPSTREAM_SHA256 = {'list': 'fe8f48df4b93be692212eb6039b70dc960004014d2b0df976ca7ea941ddd1843', 'array': 'd89879c04c38019e7787c6745671634bba790cfa0866a63aa5e53b6534c953cf', 'string': 'a3efb585fd2a17527fcd577e807e18b566bfe4bfef0616f96ad9d364c638f5e0', 'hashtbl': '7c4aeb08ac635d99b9a7f90b904e7cb9832680c7d453a5020157bab4f7b4e6bc'}
+spec = importlib.util.spec_from_file_location('stdlib_status', ROOT / 'scripts/check-stdlib-status.py')
+checker = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(checker)
+
 EXPECTED = {
     'List_test': ['length', 'length2', 'long_length', 'sort'],
     'Array_test': ['init', 'toList', 'concat', 'make', 'sub', 'blit',
@@ -94,11 +99,14 @@ def test_generated_rules_current():
 def test_clean_target_only_build(tmp_path, sandbox):
     build = tmp_path / 'build'
     try:
-        run = subprocess.run(['dune', 'test', '-j', '1', '--cache', 'disabled',
+        run = subprocess.run(['dune', 'runtest', '--force', '--display', 'verbose', '-j', '1', '--cache', 'disabled',
                         '--build-dir', str(build), '--sandbox', sandbox,
                         'tests/stdlib'], cwd=ROOT, env=clean_env(), text=True,
                        capture_output=True)
         assert run.returncode == 0, run.stdout + run.stderr
+        stdlib = build / 'default/stdlib-py/dist'
+        modules = checker.compiled_modules(ROOT, (ROOT / 'docs/STDLIB_STATUS.md').read_text())
+        checker.verify_imports(modules, stdlib)
         dist = build / 'default/tests/stdlib/dist'
         for artifact in ['mt.cmi', 'Mt.py', '.melange-python-cmj/mt.cmj',
                          '.melange-python-cmj/list.cmj',
