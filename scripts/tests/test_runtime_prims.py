@@ -76,7 +76,8 @@ def test_non_emitting_units_and_synthesized_calls():
     # caml_string_equal dispatch, beyond String's explicit external calls.
     assert set(rows['#extension_slot_eq'][1]) <= set(rows['caml_string_equal'][1])
     assert {'Array', 'String'} <= set(rows['caml_string_equal'][1])
-    assert len(rows) == 103
+    assert len(rows) == 104
+    assert all(status == "implemented" for status, _ in rows.values())
 
 
 def test_committed_report_check():

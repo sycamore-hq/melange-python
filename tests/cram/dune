@@ -1,6 +1,25 @@
 (cram
  (deps
   (alias ../mt-py/py) (glob_files ../mt-py/dist/*.py) ../mt-py/dist/mt.cmi ../mt-py/dist/.melange-python-cmj/mt.cmj
+  (alias ../../stdlib-py/containers)
+  ../../stdlib-py/dist/Mutex.py
+  ../../stdlib-py/dist/.melange-python-cmj/mutex.cmj
+  ../../stdlib-py/dist/Domain.py
+  ../../stdlib-py/dist/.melange-python-cmj/domain.cmj
+  ../../stdlib-py/dist/Random.py
+  ../../stdlib-py/dist/.melange-python-cmj/random.cmj
+  ../../stdlib-py/dist/Hashtbl.py
+  ../../stdlib-py/dist/.melange-python-cmj/hashtbl.cmj
+  ../../stdlib-py/dist/Map.py
+  ../../stdlib-py/dist/.melange-python-cmj/map.cmj
+  ../../stdlib-py/dist/Set.py
+  ../../stdlib-py/dist/.melange-python-cmj/set.cmj
+  ../../stdlib-py/dist/Queue.py
+  ../../stdlib-py/dist/.melange-python-cmj/queue.cmj
+  ../../stdlib-py/dist/Stack.py
+  ../../stdlib-py/dist/.melange-python-cmj/stack.cmj
+  ../../stdlib-py/dist/MoreLabels.py
+  ../../stdlib-py/dist/.melange-python-cmj/moreLabels.cmj
   ../../stdlib-py/dist/ArrayLabels.py
   ../../stdlib-py/dist/.melange-python-cmj/arrayLabels.cmj
   ../../stdlib-py/dist/BytesLabels.py

@@ -108,7 +108,7 @@ def render(rows, units):
                     'caml_int32': 'NAT-808', 'caml_int64': 'NAT-808',
                     'caml_array': 'NAT-808', 'caml_sys': 'NAT-809',
                     'caml_io': 'NAT-809', 'caml_float': 'NAT-810',
-                    'caml_format': 'NAT-810',
+                    'caml_format': 'NAT-810', 'caml_random': 'NAT-813',
                 }.get(module, 'NAT-812')
             else:
                 module, issue = 'inline Python', 'NAT-812'

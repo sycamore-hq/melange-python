@@ -20,7 +20,8 @@ New runtime contracts:
 - caml_exn_fields: format exception payload fields for Printexc's default printer.
 - caml_sys_random_seed: acquire non-cryptographic initialization entropy.
 - caml_random_seed_digest: MD5 of OCaml bytes, return its 16 raw bytes as an
-  OCaml string; retain Random.full_init's upstream seed mixing.
+  OCaml string (UTF-8/surrogateescape). Python Random uses OCaml 5.3.0's
+  two-suffix byte seed mixing and L64X128; it does not import Digest.
 - caml_sys_os_type / caml_sys_getenv_opt: Python platform/environment values,
   with an absent environment variable represented as OCaml None.
 - caml_lazy_force / caml_lazy_force_val / caml_lazy_is_val: use the Python lazy
@@ -56,7 +57,7 @@ The table is a conservative complete declaration handoff to those issues.
 | Lazy | `%lazy_force`, `caml_lazy_from_fun` |
 | Mutex | `%reraise` |
 | Printexc | `%raise_with_backtrace`, `caml_backtrace_status`, `caml_exn_slot_id`, `caml_exn_slot_name`, `caml_exn_to_string`, `caml_get_exception_raw_backtrace`, `caml_record_backtrace`, `caml_register_named_value` |
-| Random | `caml_random_seed_digest`, `caml_sys_random_seed` |
+| Random | `%identity`, `caml_random_seed_digest`, `caml_sys_random_seed` |
 | Stdlib | `%absfloat`, `%addfloat`, `%addint`, `%andint`, `%apply`, `%asrint`, `%boolnot`, `%bs_max`, `%bs_min`, `%bs_ref_field0`, `%bs_ref_setfield0`, `%bytes_length`, `%bytes_to_string`, `%compare`, `%decr`, `%divfloat`, `%divint`, `%eq`, `%equal`, `%field0`, `%field1`, `%floatofint`, `%greaterequal`, `%greaterthan`, `%identity`, `%ignore`, `%incr`, `%intoffloat`, `%lessequal`, `%lessthan`, `%loc_FILE`, `%loc_FUNCTION`, `%loc_LINE`, `%loc_LOC`, `%loc_MODULE`, `%loc_POS`, `%lslint`, `%lsrint`, `%makemutable`, `%modint`, `%mulfloat`, `%mulint`, `%negfloat`, `%negint`, `%noteq`, `%notequal`, `%orint`, `%predint`, `%raise`, `%raise_notrace`, `%revapply`, `%sequand`, `%sequor`, `%string_length`, `%string_safe_get`, `%subfloat`, `%subint`, `%succint`, `%xorint`, `caml_acos_float`, `caml_acosh_float`, `caml_asin_float`, `caml_asinh_float`, `caml_atan2_float`, `caml_atan_float`, `caml_atanh_float`, `caml_blit_bytes`, `caml_ceil_float`, `caml_classify_float`, `caml_copysign_float`, `caml_cos_float`, `caml_cosh_float`, `caml_create_bytes`, `caml_exp_float`, `caml_expm1_float`, `caml_float_of_string`, `caml_floor_float`, `caml_fmod_float`, `caml_format_float`, `caml_frexp_float`, `caml_hypot_float`, `caml_input_value`, `caml_int_of_string`, `caml_ldexp_float`, `caml_log10_float`, `caml_log1p_float`, `caml_log_float`, `caml_ml_channel_size`, `caml_ml_channel_size_64`, `caml_ml_close_channel`, `caml_ml_flush`, `caml_ml_input`, `caml_ml_input_char`, `caml_ml_input_int`, `caml_ml_input_scan_line`, `caml_ml_open_descriptor_in`, `caml_ml_open_descriptor_out`, `caml_ml_out_channels_list`, `caml_ml_output`, `caml_ml_output_bytes`, `caml_ml_output_char`, `caml_ml_output_int`, `caml_ml_pos_in`, `caml_ml_pos_in_64`, `caml_ml_pos_out`, `caml_ml_pos_out_64`, `caml_ml_seek_in`, `caml_ml_seek_in_64`, `caml_ml_seek_out`, `caml_ml_seek_out_64`, `caml_ml_set_binary_mode`, `caml_ml_set_channel_name`, `caml_modf_float`, `caml_output_value`, `caml_power_float`, `caml_prerr_endline`, `caml_print_endline`, `caml_register_named_value`, `caml_sin_float`, `caml_sinh_float`, `caml_sqrt_float`, `caml_string_concat`, `caml_string_of_int`, `caml_sys_do_at_exit`, `caml_sys_exit`, `caml_sys_exit_with_callbacks`, `caml_sys_open`, `caml_tan_float`, `caml_tanh_float` |
 | String | `%caml_string_get16`, `%caml_string_get32`, `%caml_string_get64`, `%string_length`, `%string_safe_get`, `%string_unsafe_get`, `caml_blit_string`, `caml_string_equal`, `caml_string_hash` |
 | StringLabels | `%string_length`, `%string_safe_get`, `%string_unsafe_get`, `caml_blit_string` |
@@ -66,3 +67,9 @@ The table is a conservative complete declaration handoff to those issues.
 NAT-811: `overrides/list.ml` changes only init to an accumulator/reverse loop;
 it adds no externals. All ten collection/labelled modules have zero missing
 runtime dispatch entries in the generated census.
+
+NAT-813 Round 2 exposes int/int32/int64 range APIs and 32-bit nativeint draws,
+bounds and ranges. The only additional external is `%identity` for conversions
+between identical int32/nativeint runtime representations; no new Pccall is
+introduced. Nativebits includes the sign bit, matching OCaml 5.3's 32-bit branch.
+Hashtbl startup randomization uses existing Sys.getenv_opt/String.contains operations.

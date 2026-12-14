@@ -46,6 +46,14 @@ let flip_ongoing_traversal h =
 (* To pick random seeds if requested *)
 
 let randomized_default =
+#ifdef MELANGE_PYTHON
+  let params =
+    match Sys.getenv_opt "OCAMLRUNPARAM" with
+    | Some params -> params
+    | None -> (match Sys.getenv_opt "CAMLRUNPARAM" with
+               | Some params -> params | None -> "") in
+  String.contains params 'R'
+#else
 #ifdef MELANGE
 false
 #else
@@ -53,6 +61,7 @@ false
     try Sys.getenv "OCAMLRUNPARAM" with Not_found ->
     try Sys.getenv "CAMLRUNPARAM" with Not_found -> "" in
   String.contains params 'R'
+#endif
 #endif
 
 let randomized = Atomic.make randomized_default

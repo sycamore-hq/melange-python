@@ -48,6 +48,13 @@ let check_constant ~loc ~kind (const : Parsetree.constant) =
        affect int ranges *)
     try ignore (Int32.of_string s)
     with _ -> Location.prerr_warning loc Mel_integer_literal_overflow)
+  | Pconst_integer (s, Some 'n') when !Js_config.emit_target = Python ->
+    (* Match Int32 literal parsing, including unsigned hexadecimal bit patterns.
+       The host nativeint may be 64-bit; Python's nativeint is always 32-bit. *)
+    (try ignore (Int32.of_string s)
+     with Failure _ ->
+       Location.raise_errorf ~loc
+         "Nativeint literal exceeds the signed 32-bit Python target range.")
   | Pconst_integer (_, Some 'n') ->
     Location.raise_errorf ~loc
       "`nativeint' is not currently supported in Melange. The `n' suffix \
@@ -120,7 +127,10 @@ let emit_external_warnings_on_structure, emit_external_warnings_on_signature =
             ->
               if
                 List.mem op ~set:Melange_ffi.External_ffi_types.Literals.infix_ops
-              then print_unprocessed_alert ~loc
+              then print_unprocessed_alert ~loc;
+              (* Validate Python application arguments too. Preserve the JS
+                 warning traversal and diagnostics exactly as upstream. *)
+              if !Js_config.emit_target = Python then super.expr self a
           | _ -> super.expr self a);
       value_description = (fun self v ->
           match v with

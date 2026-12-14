@@ -161,6 +161,18 @@ module State : sig
   val copy : t -> t
   (** Return a copy of the given state. *)
 
+#ifdef MELANGE_PYTHON
+  val int_in_range : t -> min:int -> max:int -> int
+  val int32_in_range : t -> min:int32 -> max:int32 -> int32
+  val int64_in_range : t -> min:int64 -> max:int64 -> int64
+  val nativebits : t -> nativeint
+  val nativeint : t -> nativeint -> nativeint
+  val nativeint_in_range : t -> min:nativeint -> max:nativeint -> nativeint
+  val full_init : t -> int array -> unit
+  val split : t -> t
+  val to_binary_string : t -> string
+  val of_binary_string : string -> t
+#endif
   val bits : t -> int
   val int : t -> int -> int
   val full_int : t -> int -> int
@@ -245,4 +257,14 @@ val split : unit -> State.t
     (The state of the domain-local generator is modified.)
     See {!Random.State.split}.
     @since 5.0 *)
+#endif
+
+#ifdef MELANGE_PYTHON
+val int_in_range : min:int -> max:int -> int
+val int32_in_range : min:int32 -> max:int32 -> int32
+val int64_in_range : min:int64 -> max:int64 -> int64
+val nativebits : unit -> nativeint
+val nativeint : nativeint -> nativeint
+val nativeint_in_range : min:nativeint -> max:nativeint -> nativeint
+val split : unit -> State.t
 #endif

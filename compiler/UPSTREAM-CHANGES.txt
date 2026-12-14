@@ -122,3 +122,9 @@ jscomp/core/raw_target.ml
 
 # NAT-812: compiled Python prelude, lazy lowering and shim removal; existing
 # modified-file entries above cover the shared driver and Stdlib branch.
+
+jscomp/stdlib/random.cppo.mli
+
+jscomp/stdlib/hashtbl.cppo.ml
+
+jscomp/core/mel_ast_invariant.cppo.ml

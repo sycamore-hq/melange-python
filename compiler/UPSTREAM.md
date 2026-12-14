@@ -689,3 +689,33 @@ NAT-812 Round 6 broadens the Python module-scope entry guard to Exception while
 handling failures only under __main__; imported units rethrow unchanged. This
 uses the already listed Python lowerer and retains module-scope exports. The
 runtime no longer installs a process-wide excepthook. JS output is unchanged.
+
+NAT-813 adds Python-only caml_random_seed_digest dispatch/imports in the already
+listed Python compiler files and exposes split, state full_init and binary
+serialization only under MELANGE_PYTHON in random.cppo.mli. No JavaScript branch
+changes. stdlib-py/overrides/random.ml ports OCaml 5.3.0 stdlib/random.ml and
+runtime/prng.c (https://github.com/ocaml/ocaml/blob/5.3.0/runtime/prng.c), preserving
+the LGPL-2.1+ notices and linking exception; arrays replace Bigarray and Int64
+operations implement L64X128. The private MIT Python helper hashes raw bytes.
+
+NAT-813 Round 2 implements equivalent native environment-flag initialization with
+Sys.getenv_opt in hashtbl.cppo.ml for MELANGE_PYTHON; JavaScript still selects false. The Python
+Random interface adds the existing range functions and explicit 32-bit nativeint
+APIs. Its override uses OCaml 5.3's Nativeint.size=32 branch through identity
+conversions between identical Python int32/nativeint representations.
+
+NAT-813 Round 3 makes mel_ast_invariant.cppo.ml accept Python nativeint literals
+using Int32.of_string validation (signed decimal bounds and 32-bit nondecimal
+bit patterns). Python application arguments are traversed for validation even
+for unqualified function applications. JavaScript keeps its existing nativeint
+suffix diagnostic and warning traversal. Existing file copyright/license headers
+are preserved.
+
+The existing Python-target AST mapper in js_implementation.cppo.ml normalizes
+validated nativeint expressions and patterns to signed decimal before typing.
+This prevents host-width pattern ordering from misclassifying 0xffffffffn (-1).
+
+NAT-813 Round 4 reports nativeint normalization overflow as a located compiler
+error, including literal expressions in attribute payloads skipped by the
+invariant visitor. The expression/pattern source location is passed explicitly;
+JavaScript continues to bypass Python nativeint normalization.
