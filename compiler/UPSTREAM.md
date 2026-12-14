@@ -703,3 +703,14 @@ Sys.getenv_opt in hashtbl.cppo.ml for MELANGE_PYTHON; JavaScript still selects f
 Random interface adds the existing range functions and explicit 32-bit nativeint
 APIs. Its override uses OCaml 5.3's Nativeint.size=32 branch through identity
 conversions between identical Python int32/nativeint representations.
+
+NAT-813 Round 3 makes mel_ast_invariant.cppo.ml accept Python nativeint literals
+using Int32.of_string validation (signed decimal bounds and 32-bit nondecimal
+bit patterns). Python application arguments are traversed for validation even
+for unqualified function applications. JavaScript keeps its existing nativeint
+suffix diagnostic and warning traversal. Existing file copyright/license headers
+are preserved.
+
+The existing Python-target AST mapper in js_implementation.cppo.ml normalizes
+validated nativeint expressions and patterns to signed decimal before typing.
+This prevents host-width pattern ordering from misclassifying 0xffffffffn (-1).

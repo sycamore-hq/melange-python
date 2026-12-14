@@ -218,3 +218,69 @@ let () =
                     '--target', 'python', '-I', str(dist), '-o', 'Main.py', 'main.ml'],
                    cwd=tmp_path, env=dict(os.environ, MELANGELIB=str(dist)), check=True)
     assert run(dist, f'import runpy; runpy.run_path({str(tmp_path / "Main.py")!r})') == expected
+
+
+def compile_consumer(dist, tmp_path, code, target='python'):
+    (tmp_path/'main.ml').write_text(code)
+    return subprocess.run([str(ROOT/'_build/default/compiler/bin/melc_main.exe'),
+        '--target', target, '-I', str(dist), '-o', 'Main.'+('py' if target=='python' else 'js'),
+        'main.ml'], cwd=tmp_path, env=dict(os.environ, MELANGELIB=str(dist)),
+        text=True, capture_output=True)
+
+
+def test_direct_nativeint_literals_patterns_and_random(dist, tmp_path):
+    code = '''
+let ten = 10n
+let lower = -2147483648n
+let upper = 2147483647n
+let sample () = Random.nativeint 10n
+let invalid () = Random.nativeint 0n
+let reversed s = Random.State.nativeint_in_range s ~min:5n ~max:4n
+let classify x = match x with
+  | 10n -> 1 | -2147483648n -> 2 | 2147483647n -> 3
+  | 0xffffffffn -> 4 | _ -> 0
+let identity x = x
+let () =
+  assert (Int64.of_nativeint ten = 10L);
+  assert (Int64.of_nativeint lower = -2147483648L);
+  assert (Int64.of_nativeint upper = 2147483647L);
+  assert (Int64.of_nativeint 10n = 10L);
+  assert (Int64.of_nativeint (-2147483648n) = -2147483648L);
+  assert (Int64.of_nativeint 2147483647n = 2147483647L);
+  assert (Int64.of_nativeint 0xffffffffn = -1L);
+  assert (Int64.of_nativeint (-0xffffffffn) = 1L);
+  assert (Int64.of_nativeint (identity 0x80000000n) = -2147483648L);
+  assert (classify 10n = 1 && classify (-2147483648n) = 2
+          && classify 2147483647n = 3 && classify (-1n) = 4);
+  let x = Int64.of_nativeint (sample ()) in assert (x >= 0L && x < 10L);
+  (try ignore (invalid ()); assert false with Invalid_argument _ -> ());
+  let s = Random.State.make [|1;2;3|] in
+  (try ignore (reversed s); assert false with Invalid_argument _ -> ());
+  assert (Int64.of_nativeint (Random.State.nativeint s 1n) = 0L);
+  assert (Int64.of_nativeint (Random.nativeint_in_range ~min:5n ~max:5n) = 5L);
+  print_endline "direct nativeint literals passed"
+'''
+    result = compile_consumer(dist, tmp_path, code)
+    assert result.returncode == 0, result.stderr
+    assert run(dist, f'import runpy; runpy.run_path({str(tmp_path/"Main.py")!r})') == 'direct nativeint literals passed\n'
+
+
+@pytest.mark.parametrize('literal', ['2147483648', '-2147483649', '4294967295', '0x1_0000_0000'])
+@pytest.mark.parametrize('context', ['let value = {}', 'let id x = x\nlet value = id {}',
+                                      'let classify x = match x with {} -> true | _ -> false'])
+def test_nativeint_literal_overflow_rejected(dist, tmp_path, literal, context):
+    # Apply the same 32-bit parsing policy in expressions, patterns, and local
+    # application arguments (the latter previously escaped invariant traversal).
+    result = compile_consumer(dist, tmp_path, context.format(literal+'n'))
+    assert result.returncode != 0, result.stdout
+    assert 'Nativeint literal exceeds the signed 32-bit Python target range.' in result.stderr
+
+
+
+@pytest.mark.parametrize('code', ['let value = 10n',
+    'let classify x = match x with 10n -> true | _ -> false',
+    'let sample () = Random.nativeint 10n'])
+def test_js_nativeint_suffix_diagnostic_preserved(dist, tmp_path, code):
+    result = compile_consumer(dist, tmp_path, code, target='js')
+    assert result.returncode != 0
+    assert "The `n' suffix cannot be used." in ' '.join(result.stderr.split())

@@ -126,3 +126,5 @@ jscomp/core/raw_target.ml
 jscomp/stdlib/random.cppo.mli
 
 jscomp/stdlib/hashtbl.cppo.ml
+
+jscomp/core/mel_ast_invariant.cppo.ml
