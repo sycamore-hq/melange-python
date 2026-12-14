@@ -107,6 +107,7 @@ let runtime ~loc name args =
   | "caml_sys_read_directory" -> "caml_sys.caml_sys_read_directory"
   | "caml_sys_system_command" -> "caml_sys.caml_sys_system_command"
   | "caml_sys_os_type" -> "caml_sys.caml_sys_os_type"
+  | "caml_random_seed_digest" -> "caml_random.caml_random_seed_digest"
   | "caml_sys_random_seed" -> "caml_sys.caml_sys_random_seed"
   | "caml_ml_runtime_warnings_enabled" -> "caml_sys.caml_ml_runtime_warnings_enabled"
   | "caml_ml_enable_runtime_warnings" -> "caml_sys.caml_ml_enable_runtime_warnings"

@@ -161,6 +161,12 @@ module State : sig
   val copy : t -> t
   (** Return a copy of the given state. *)
 
+#ifdef MELANGE_PYTHON
+  val full_init : t -> int array -> unit
+  val split : t -> t
+  val to_binary_string : t -> string
+  val of_binary_string : string -> t
+#endif
   val bits : t -> int
   val int : t -> int -> int
   val full_int : t -> int -> int
@@ -245,4 +251,8 @@ val split : unit -> State.t
     (The state of the domain-local generator is modified.)
     See {!Random.State.split}.
     @since 5.0 *)
+#endif
+
+#ifdef MELANGE_PYTHON
+val split : unit -> State.t
 #endif

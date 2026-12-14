@@ -20,7 +20,8 @@ New runtime contracts:
 - caml_exn_fields: format exception payload fields for Printexc's default printer.
 - caml_sys_random_seed: acquire non-cryptographic initialization entropy.
 - caml_random_seed_digest: MD5 of OCaml bytes, return its 16 raw bytes as an
-  OCaml string; retain Random.full_init's upstream seed mixing.
+  OCaml string (UTF-8/surrogateescape). Python Random uses OCaml 5.3.0's
+  two-suffix byte seed mixing and L64X128; it does not import Digest.
 - caml_sys_os_type / caml_sys_getenv_opt: Python platform/environment values,
   with an absent environment variable represented as OCaml None.
 - caml_lazy_force / caml_lazy_force_val / caml_lazy_is_val: use the Python lazy

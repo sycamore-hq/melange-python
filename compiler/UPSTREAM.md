@@ -689,3 +689,11 @@ NAT-812 Round 6 broadens the Python module-scope entry guard to Exception while
 handling failures only under __main__; imported units rethrow unchanged. This
 uses the already listed Python lowerer and retains module-scope exports. The
 runtime no longer installs a process-wide excepthook. JS output is unchanged.
+
+NAT-813 adds Python-only caml_random_seed_digest dispatch/imports in the already
+listed Python compiler files and exposes split, state full_init and binary
+serialization only under MELANGE_PYTHON in random.cppo.mli. No JavaScript branch
+changes. stdlib-py/overrides/random.ml ports OCaml 5.3.0 stdlib/random.ml and
+runtime/prng.c (https://github.com/ocaml/ocaml/blob/5.3.0/runtime/prng.c), preserving
+the LGPL-2.1+ notices and linking exception; arrays replace Bigarray and Int64
+operations implement L64X128. The private MIT Python helper hashes raw bytes.

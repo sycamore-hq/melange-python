@@ -132,3 +132,8 @@ Consumer rule generators copy their Python outputs and Python CMJs together.
 The Python-only List override makes init use a left-to-right accumulator loop;
 ListLabels delegates to List. See the [stack audit](../docs/STDLIB_STATUS.md#nat-811-collection-build-and-stack-audit)
 for the remaining non-tail-recursive operations. The recursion limit is unchanged.
+
+NAT-813 adds `@stdlib-py/containers` (Domain, Mutex, Random, Hashtbl, Map, Set,
+Queue, Stack, MoreLabels). Matching Python/CMI/CMJ artifacts are installed together.
+See the inventory's NAT-813 section for sequential limits and Random's native
+5.3.0 algorithm/seed-width contract. The primitive census now has no missing calls.
