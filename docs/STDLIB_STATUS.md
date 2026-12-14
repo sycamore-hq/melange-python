@@ -310,10 +310,10 @@ last element; absent membership queries, all-true `for_all`, all-false `exists`,
 and equal lists force full scans. Physical association probes reuse the last
 key object. Sequence probes consume their producers completely.
 
-| List / ListLabels operation | Measured size/result | Remaining stack behavior before M6 |
+| List / ListLabels operation | Measured size/result | Stack behavior after NAT-819 |
 | --- | --- | --- |
-| `concat_map` | 100 singleton results succeed; 3,000 raise `RecursionError` | Mutually recursive emitted helpers consume stack per outer element. Native OCaml 5.3.0 completes 3,000. |
-| `mem`, `memq`, `mem_assoc`, `mem_assq`, `for_all`, `for_all2`, `exists`, `exists2`, `equal` | Full scans of 100 succeed; 3,000 raise `RecursionError` | Recursive calls inside short-circuit expressions are not self-tail loops. Early termination can still complete on large lists. Native OCaml completes these full scans. |
+| `concat_map` | 100 and 3,000 singleton results succeed | NAT-819 dispatches the mutually recursive helpers without growing the stack. |
+| `mem`, `memq`, `mem_assoc`, `mem_assq`, `for_all`, `for_all2`, `exists`, `exists2`, `equal` | Full scans of 100 and 3,000 succeed | NAT-819 preserves tail positions in Boolean right operands, enabling the self-tail loops. Early termination also completes on large lists. |
 | `fold_right`, `fold_right2`, `combine`, `split`, `split_map`, `remove_assoc`, `remove_assq`, `flatten` / `concat` | 100 succeeds; 3,000 raises `RecursionError` | Linear non-tail depth. Flatten/concat count outer singleton lists; removals scan for an absent key. |
 | `merge` | Interleaved lists of 100 each succeed; 3,000 each raise `RecursionError` | Linear in merged prefix. |
 | All other public List operations listed below | 100 and 3,000 complete | This result covers the stated probe inputs and callbacks, not arbitrary callback stack use. |
@@ -324,10 +324,12 @@ The other measured List/ListLabels operations are:
 `append`, `assoc`, `assoc_opt`, `assq`, `assq_opt`, `compare`, `compare_length_with`, `compare_lengths`, `cons`, `drop`, `drop_while`, `fast_sort`, `filter`, `filter_map`, `filter_mapi`, `filteri`, `find`, `find_all`, `find_index`, `find_map`, `find_mapi`, `find_opt`, `fold_left`, `fold_left2`, `fold_left_map`, `hd`, `init`, `is_empty`, `iter`, `iter2`, `iteri`, `length`, `map`, `map2`, `mapi`, `nth`, `nth_opt`, `of_seq`, `partition`, `partition_map`, `rev`, `rev_append`, `rev_map`, `rev_map2`, `singleton`, `sort`, `sort_uniq`, `stable_sort`, `take`, `take_while`, `tl`, `to_seq`.
 
 List sorting uses logarithmic divide depth with looped internal merges, unlike
-public `merge`. `compare` completes a full equal-list traversal even though
-`equal` overflows. Tail-mod-cons `map`, `mapi`, `map2`, filters, `take` and
-`take_while` complete their probes; that does not imply the mutually recursive
-`concat_map` is stack safe. M6 NAT-818 through NAT-821 own mutual/general TCO.
+public `merge`. Both `compare` and `equal` complete full equal-list traversals
+at 3,000 elements. The nine short-circuit scans listed in the table and the
+mutually recursive `concat_map` also complete their 3,000-element probes after
+NAT-819. Tail-mod-cons `map`, `mapi`, `map2`, filters, `take` and `take_while`
+complete their probes too. These results cover the stated inputs and callbacks;
+the non-tail operations listed in the table still consume linear stack depth.
 The exact overflow threshold depends on caller frames; these measurements do
 not assert a universal 1,000-element cutoff.
 

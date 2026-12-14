@@ -1,0 +1,7 @@
+; SPDX-License-Identifier: MIT
+(rule
+ (alias runtest)
+ (deps (source_tree ../../runtime/python))
+ (action
+  (setenv PYTHONPATH %{workspace_root}/runtime/python
+   (run %{exe:../../compiler/python-tests/dispatch_test.exe}))))

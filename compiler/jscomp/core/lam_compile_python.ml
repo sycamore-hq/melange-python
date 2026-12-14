@@ -126,7 +126,7 @@ type scope = { mutable locals : string list; mutable writes : string list }
 type static_exit = { exit_id : int; flag : string; params : string list }
 
 type context = { mutable next_temp : int; mutable python_imports : (string * string) list; names : Py_ident.t;
-  mutable recursive_functions : string list; mutable current_self : Ident.t option;
+  mutable recursive_functions : string list; mutable current_self : Ident.t option; mutable mutual_members : Ident.t list;
   mutable modules : (string * string) list; mutable module_fields : (string * Py_ident.t) list;
   mutable exits : static_exit list; mutable scopes : scope list; mutable arities : (Ident.t * int) list }
 let new_scope () = { locals = []; writes = [] }
@@ -146,7 +146,7 @@ let rec contains_function = function
       !found
 
 let create_context ?(exports = []) () =
-  { next_temp = 0; python_imports = []; modules = []; module_fields = []; names = Py_ident.create ~exports; scopes = [new_scope ()]; arities = []; recursive_functions = []; current_self = None; exits = [] }
+  { next_temp = 0; python_imports = []; modules = []; module_fields = []; names = Py_ident.create ~exports; scopes = [new_scope ()]; arities = []; recursive_functions = []; current_self = None; mutual_members = []; exits = [] }
 
 let binding_name ctx id = Py_ident.name ctx.names id
 
@@ -377,6 +377,11 @@ let propagate exits =
 
 let rec lower ctx k lam =
   match lam with
+  | Lam.Lprim {primitive = (Psequand | Psequor) as primitive; args = [a; b]; _} ->
+      (* Preserve the surrounding continuation on Boolean right operands. *)
+      lower ctx k (match primitive with
+        | Psequand -> Lam.if_ a b (Lam.const Lam.Constant.Const_js_false)
+        | _ -> Lam.if_ a (Lam.const Lam.Constant.Const_js_true) b)
   | Lam.Lmutlet (id, rhs, body) ->
       declare ctx (binding_name ctx id);
       let pre = lower ctx (Declare (binding_name ctx id)) rhs in
@@ -499,11 +504,12 @@ and lower_expr ctx lam =
       let full = match arity with
         | Some n -> n = List.length ap_args
         | None -> ap_info.ap_status = Lam.App_infer_full in
-      (* A Recursive self binding is immutable. Keep its identity visible to
-         TCO even when argument lowering introduces setup statements. Other
+      (* Recursive self and classified mutual bindings are immutable. Keep
+         their identities visible when arguments introduce setup. Other
          callees still need the normal snapshot-before-arguments semantics. *)
       let pre, exprs = match ap_func, ctx.current_self with
-        | Lam.Lvar id, Some self when full && Ident.same id self ->
+        | Lam.Lvar id, Some self when full && (Ident.same id self ||
+            List.exists ctx.mutual_members ~f:(Ident.same id)) ->
             let pre, args = lower_args ctx ap_args in
             pre, Py.Name (binding_name ctx id) :: args
         | _ -> lower_args ctx (ap_func :: ap_args) in
@@ -1083,6 +1089,10 @@ let render ~typing_env ~signature ~exports ~dependencies ~required_globals group
     List.map fields ~f:(fun (_, export, _, _) -> export) in
   dump_groups groups;
   let ctx = create_context ~exports () in
+  ctx.mutual_members <- List.concat_map tco_groups ~f:(fun group ->
+    if Py_tco_groups.eligible group then
+      List.map group.members ~f:(fun member -> member.Py_tco_groups.id)
+    else []);
   ctx.python_imports <- Py_compile_external_call.imports groups;
   let program = List.concat (List.map groups ~f:(lower_group ctx)) in
   let root_scope = List.map fields ~f:(fun (id, export, _, _) ->
@@ -1189,6 +1199,10 @@ let render ~typing_env ~signature ~exports ~dependencies ~required_globals group
            Py.Raise {exc = None; cause = None}],
           [Py.Raise {exc = None; cause = None}])]}];
         orelse = None; finalbody = None}] in
+  let mutual = List.filter_map tco_groups ~f:(fun group ->
+    if Py_tco_groups.eligible group then
+      Some (List.map group.members ~f:(fun member -> binding_name ctx member.Py_tco_groups.id))
+    else None) in
+  let program = Py_pass_tco.apply ~mutual ~recursive:ctx.recursive_functions program in
   let program = Py_pass_scope.apply program in
-  let program = Py_pass_tco.apply ~recursive:ctx.recursive_functions program in
   Py_dump.render program
