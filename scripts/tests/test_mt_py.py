@@ -46,13 +46,25 @@ def run_case(dist, tmp_path, source):
     ('StrictNeq (r,ref 1)', True), ('StrictNeq (r,r)', False),
     ('Ok true', True), ('Ok false', False),
     ('Approx (1.,1. +. 1e-8)', True), ('Approx (1.,1. +. 5e-7)', False),
-    ('Approx (nan,nan)', False), ('Approx (infinity,infinity)', False),
+    ('Approx (nan,nan)', True), ('Approx (infinity,infinity)', True),
     ('Approx (infinity,neg_infinity)', False),
+    ('Approx (neg_infinity,neg_infinity)', True),
+    ('Approx (-0.,0.)', True), ('Approx (nan,1.)', False),
+    ('ApproxThreshold (0.,1.,1.)', True),
+    ('ApproxThreshold (-1.,1.,1.)', True),
+    ('ApproxThreshold (nan,1.,2.)', False),
+    ('ApproxThreshold (0.125,1.,1. +. 0.125)', False),
+    ('ApproxThreshold (0.125,1.,1. +. 0.0625)', True),
+    ('ApproxThreshold (0.125,1.,1. +. 0.25)', False),
+    ('ApproxThreshold (0.,-0.,0.)', True),
+    ('ApproxThreshold (-1.,nan,nan)', True),
+    ('ApproxThreshold (1.,neg_infinity,neg_infinity)', True),
+    ('ApproxThreshold (1.,infinity,neg_infinity)', False),
     ('ApproxThreshold (0.1,1.,1.01)', True),
     ('ApproxThreshold (0.1,0.,0.1)', False),
-    ('ApproxThreshold (nan,1.,1.)', False),
+    ('ApproxThreshold (nan,1.,1.)', True),
     ('ApproxThreshold (1.,nan,1.)', False),
-    ('ApproxThreshold (1.,infinity,infinity)', False),
+    ('ApproxThreshold (1.,infinity,infinity)', True),
     ('ThrowAny (fun () -> failwith "raised")', True),
     ('ThrowAny (fun () -> ())', False), ('Fail ()', False),
     ('FailWith "reason"', False),
@@ -148,3 +160,13 @@ def test_clean_target_only_build(tmp_path, sandbox):
     env = dict(os.environ)
     env.pop('PYTHONPATH', None)
     subprocess.run([sys.executable, '-c', 'import Mt'], cwd=dist, env=env, check=True)
+
+
+def test_approx_equality_fallback_reproducer(dist, tmp_path):
+    run = run_case(dist, tmp_path, '''let () = Mt.from_pair_suites "repro" [
+ "inf", (fun () -> Mt.Approx (infinity, infinity));
+ "zero", (fun () -> Mt.ApproxThreshold (0., 1., 1.));
+ "negative", (fun () -> Mt.ApproxThreshold (-1., 1., 1.))]
+''')
+    assert run.returncode == 0, run.stderr
+    assert run.stdout == 'PASS inf\nPASS zero\nPASS negative\n'

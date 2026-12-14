@@ -22,14 +22,19 @@ external abs_float : float -> float = "abs" [@@py.module "builtins"]
 let result passed a b = if passed then None else Some (repr a ^ " vs " ^ repr b)
 let throws fn = try fn (); false with _ -> true
 
+(* Upstream falls back to deep equality when tolerance fails. Float.equal
+   includes equal infinities and two NaNs, unlike structural float (=). *)
+let close_enough threshold a b =
+  Float.equal a b || abs_float (a -. b) < threshold
+
 let check = function
   | Eq (a, b) -> result (a = b) a b
   | Neq (a, b) -> result (a <> b) a b
   | StrictEq (a, b) -> result (a == b) a b
   | StrictNeq (a, b) -> result (a != b) a b
   | Ok b -> result b b true
-  | Approx (a, b) -> result (abs_float (a -. b) < 0.0000001) a b
-  | ApproxThreshold (t, a, b) -> result (abs_float (a -. b) < t) a b
+  | Approx (a, b) -> result (close_enough 0.0000001 a b) a b
+  | ApproxThreshold (t, a, b) -> result (close_enough t a b) a b
   | ThrowAny fn -> if throws fn then None else Some "returned normally vs exception"
   | Fail () -> Some "failed vs success"
   | FailWith msg -> Some (msg ^ " vs success")
