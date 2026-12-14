@@ -1,9 +1,13 @@
+  $ cp ../../stdlib-py/dist/*.py .
+  $ mkdir -p .melange-python-cmj
+  $ cp ../../stdlib-py/dist/.melange-python-cmj/*.cmj .melange-python-cmj/
+
 # SPDX-License-Identifier: MIT
 
 Foreign arguments are positional, optional payloads lose exactly one box, and
 separate interfaces retain provenance and arity.
 
-  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ export MELANGELIB="../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ cat > FfiSupport.py <<'PY'
   > from melange_runtime import caml_option
   > calls = []

@@ -1,5 +1,8 @@
 <!-- SPDX-License-Identifier: MIT -->
-# Temporary M2 Stdlib prelude
+# Historical M2 Stdlib prelude
+
+NAT-812 removed this shim. Current builds use the compiled Python Stdlib;
+see [stdlib-py](../stdlib-py/README.md). The notes below describe the old bootstrap.
 
 NAT-779 supplies `melange_runtime.shim.Stdlib`. **NAT-812 (M5.10 Compile the
 prelude modules and delete the M2 shim)** removes it when Stdlib is compiled.

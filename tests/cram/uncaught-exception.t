@@ -1,9 +1,12 @@
   $ unset PYTHONPATH
+  $ cp ../../stdlib-py/dist/*.py .
+  $ mkdir -p .melange-python-cmj
+  $ cp ../../stdlib-py/dist/.melange-python-cmj/*.cmj .melange-python-cmj/
 
 Uncaught CamlError values are fatal only at the program entry point. Exact
 stderr comparisons below also reject every Python traceback line.
 
-  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ export MELANGELIB="../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ cat > failing.ml <<'ML'
   > (* SPDX-License-Identifier: MIT *)
   > let () = failwith "boom"
@@ -96,7 +99,7 @@ Use runpy with a supplied runtime helper to trigger each outside the OCaml FFI.
 
   $ python3 - <<'PY'
   > import runpy
-  > from melange_runtime.shim import Stdlib
+  > import Stdlib
   > for error in (KeyboardInterrupt(), SystemExit(9), ValueError('bug')):
   >     def broken(*args):
   >         raise error

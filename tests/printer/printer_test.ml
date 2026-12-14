@@ -357,7 +357,7 @@ let () =
       (LShift, "<<");
       (RShift, ">>");
     ];
-  let runtime = Runtime ("print_endline", []) in
+  let runtime = Runtime ("caml_io.caml_print_endline", []) in
   let wrapped =
     [
       Attr (runtime, "x");
@@ -385,7 +385,7 @@ let () =
   in
   List.iter
     (fun e ->
-      if not (Py_dump.uses_runtime "print_endline" [ Expr e ]) then
+      if not (Py_dump.uses_runtime "caml_io" [ Expr e ]) then
         failwith "missed runtime in expression")
     wrapped;
   let statements =
@@ -445,14 +445,14 @@ let () =
   in
   List.iter
     (fun stmt ->
-      if not (Py_dump.uses_runtime "print_endline" [ stmt ]) then
+      if not (Py_dump.uses_runtime "caml_io" [ stmt ]) then
         failwith "missed runtime in statement";
       ())
     statements;
   fixture "runtime import from loop test"
     [ While { test = runtime; body = [] } ]
-    "from melange_runtime.stdio import print_endline\n\n\
-     while print_endline():\n\
+    "from melange_runtime import caml_io\n\n\
+     while caml_io.caml_print_endline():\n\
     \    pass\n";
   let scoped =
     Py_pass_scope.apply

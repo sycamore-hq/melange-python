@@ -58,7 +58,8 @@ external force : 'a t -> 'a = "%lazy_force"
 let force_val = CamlinternalLazy.force_val
 (* let force_val l = CamlinternalLazy.force_gen ~only_val:true l *)
 
-let from_fun f = lazy (f ())
+external make_from_fun : (unit -> 'a) -> 'a t = "caml_lazy_from_fun"
+let from_fun f = make_from_fun f
 
 let from_val v = lazy v
 

@@ -57,14 +57,94 @@ def caml_sys_time(_unit=None):
     return time.process_time()
 
 
-def caml_sys_exit(code):
+class _ReentrantExit(BaseException):
+    """Private process control; OCaml exception handlers must never catch it."""
+
+    def __init__(self, code):
+        self.code = code
+
+
+_exit_drain_active = False
+_exit_drain_depth = 0
+_MAX_DIRECT_REENTRANT_EXIT = 32
+
+
+def exit_with_callbacks(callback, code):
+    if _exit_drain_depth >= _MAX_DIRECT_REENTRANT_EXIT:
+        raise _ReentrantExit(code)
+    from .curry import _1
+    _1(callback, None)
+    caml_sys_exit(code)
+
+
+def do_at_exit(callbacks, domain_callback):
+    """Preserve bounded direct handlers; trampoline deeper reentrant exits."""
+    global _exit_drain_active, _exit_drain_depth
+    from .caml_option import NONE, val_from_option
+    from .curry import _1
+
+    def snapshot():
+        live = callbacks["contents"]
+        # Discard completed prefixes without losing registrations that a
+        # returning callback added outside an earlier drain snapshot.
+        while live != 0 and live["hd"]["contents"] is NONE:
+            live = live["tl"]
+        callbacks["contents"] = live
+        return live
+
+    snapshots = []
+    pending_exit = None
+    _exit_drain_depth += 1
+    depth = _exit_drain_depth
+    _exit_drain_active = True
+    try:
+        try:
+            _1(domain_callback, None)
+        except _ReentrantExit as request:
+            if depth != _MAX_DIRECT_REENTRANT_EXIT:
+                raise
+            pending_exit = request.code
+        snapshots.append(snapshot())
+        while snapshots:
+            current = snapshots[-1]
+            if current == 0:
+                snapshots.pop()
+                continue
+            snapshots[-1] = current["tl"]
+            slot = current["hd"]
+            callback = slot["contents"]
+            slot["contents"] = NONE
+            if callback is NONE:
+                continue
+            try:
+                _1(val_from_option(callback), None)
+            except _ReentrantExit as request:
+                if depth != _MAX_DIRECT_REENTRANT_EXIT:
+                    raise
+                pending_exit = request.code
+                snapshots.append(snapshot())
+    finally:
+        _exit_drain_depth -= 1
+        _exit_drain_active = _exit_drain_depth > 0
+    if pending_exit is not None:
+        caml_sys_exit(pending_exit)
+    flush_exit_streams()
+
+
+def flush_exit_streams():
     caml_io.flush_all()
-    # Also flush shim output, which uses the host streams directly.
+    # Also flush output written directly to the host streams.
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.flush()
         except (OSError, ValueError):
             pass
+
+
+def caml_sys_exit(code):
+    from . import caml_exceptions
+    caml_exceptions._shutdown_finished = True
+    flush_exit_streams()
     sys.exit(code)
 
 

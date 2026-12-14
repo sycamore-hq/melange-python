@@ -14,7 +14,17 @@ installer = Path("../../../scripts/install-python-runtime.py").resolve()
 
 compiler = str(Path(sys.argv[1]).resolve())
 
+stdlib = Path(os.environ["MELANGELIB"].split(os.pathsep)[0])
+
+
 def run(*args):
+    for module in stdlib.glob("*.py"):
+        if not Path(module.name).exists():
+            shutil.copyfile(module, module.name)
+    metadata = Path(".melange-python-cmj")
+    metadata.mkdir(exist_ok=True)
+    for cmj in (stdlib / ".melange-python-cmj").glob("*.cmj"):
+        shutil.copyfile(cmj, metadata / cmj.name)
     return subprocess.check_output(args, text=True)
 
 for unit in ('b', 'a'):
@@ -33,6 +43,8 @@ for unit in ('b', 'a'):
     shutil.copyfile(unit + '.ml', 'package_parent/pkg/' + unit + '.ml')
     run(compiler, '--target', 'python', '-I', 'package_parent/pkg',
         'package_parent/pkg/' + unit + '.ml')
+for module in stdlib.glob('*.py'):
+    shutil.copyfile(module, Path('package_parent/pkg') / module.name)
 package_parent = Path('package_parent').resolve()
 assert (package_parent / 'pkg/__init__.py').is_file()
 assert (package_parent / 'pkg/A.py').is_file() and (package_parent / 'pkg/B.py').is_file()
@@ -91,7 +103,7 @@ source = Path('Edge.py').read_text()
 imports = [alias.name for node in ast.walk(ast.parse(source))
            if isinstance(node, ast.Import) for alias in node.names]
 # Keyword paths use importlib rather than syntactically invalid imports.
-assert imports == ['B', 'C', 'D', 'Exception'], source
+assert imports == ['B', 'C', 'D', 'Exception', 'Stdlib'], source
 assert 'import B as _mel_unit_B' in source, source
 assert 'import Exception as _mel_unit_Exception' in source, source
 assert run(sys.executable, 'Edge.py') == 'B initialized\n58\ncaught\n'

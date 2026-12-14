@@ -110,9 +110,6 @@ def render(rows, units):
                     'caml_io': 'NAT-809', 'caml_float': 'NAT-810',
                     'caml_format': 'NAT-810',
                 }.get(module, 'NAT-812')
-            elif '_mel_stdlib.' in target:
-                module, issue = 'shim.Stdlib', 'NAT-812'
-                target = target.replace('_mel_stdlib.', 'melange_runtime.shim.Stdlib.')
             else:
                 module, issue = 'inline Python', 'NAT-812'
         # Actual lowering expressions include the exact runtime symbol (or

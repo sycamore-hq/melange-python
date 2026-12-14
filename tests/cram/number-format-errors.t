@@ -1,9 +1,13 @@
+  $ cp ../../stdlib-py/dist/*.py .
+  $ mkdir -p .melange-python-cmj
+  $ cp ../../stdlib-py/dist/.melange-python-cmj/*.cmj .melange-python-cmj/
+
 SPDX-License-Identifier: MIT
 
 Malformed float formats raise an OCaml exception through compiled code.
 These unchecked C printf formats must not be executed by the native runtime.
 
-  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ export MELANGELIB="../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ cat > invalid_format.ml <<'ML'
   > (* SPDX-License-Identifier: MIT *)
   > external format : string -> float -> string = "caml_format_float"

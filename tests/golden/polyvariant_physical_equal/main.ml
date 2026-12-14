@@ -1,9 +1,10 @@
 (* SPDX-License-Identifier: MIT *)
-let a = Sys.opaque_identity (Obj.repr `TagaByhPYOm)
-let b = Sys.opaque_identity (Obj.repr `TageaMIUBgY)
-let same_a = Sys.opaque_identity (Obj.repr `TagaByhPYOm)
-let other = Sys.opaque_identity (Obj.repr `Other)
-let text = Sys.opaque_identity (Obj.repr "TagaByhPYOm")
+external repr : 'a -> 'b = "%identity"
+let a = Sys.opaque_identity (repr `TagaByhPYOm)
+let b = Sys.opaque_identity (repr `TageaMIUBgY)
+let same_a = Sys.opaque_identity (repr `TagaByhPYOm)
+let other = Sys.opaque_identity (repr `Other)
+let text = Sys.opaque_identity (repr "TagaByhPYOm")
 let () =
   if a == b then print_endline "equal";
   if a != b then print_endline "unequal";

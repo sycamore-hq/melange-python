@@ -162,7 +162,6 @@ let encoded_unit_alias name =
 
 let module_name ctx id =
   let name = Ident.name id in
-  if name = "Stdlib" then "_mel_stdlib" else
   match List.assoc_opt name ctx.modules with
   | Some alias -> alias
   | None ->
@@ -515,10 +514,7 @@ and lower_expr ctx lam =
   | Lam.Lvar id | Lam.Lmutvar id -> ([], Py.Name (binding_name ctx id))
   | Lam.Lglobal_module {id; dynamic_import = false} ->
       let name = module_name ctx id in
-      let pre = if Ident.name id = "Stdlib" then
-        [Py.ImportFrom {module_ = "melange_runtime.shim";
-          names = [("Stdlib", Some "_mel_stdlib")]}] else [] in
-      (pre, Py.Name name)
+      ([], Py.Name name)
   | Lam.Lglobal_module _ -> unsupported lam
   | Lam.Lconst constant -> ([], const constant)
   | Lam.Lmutlet (id, rhs, body) ->
@@ -650,13 +646,15 @@ and lower_recursive ctx bindings =
   List.iter bindings ~f:(fun (id, rhs) ->
     match rhs with
     | Lam.Lfunction _ -> declare ctx (binding_name ctx id); remember_arity ctx id rhs
+    | Lam.Lprim {primitive = Pmakeblock (_, Blk_record fields, _); _}
+      when fields = [|"LAZY_DONE"; "VAL"|] -> declare ctx (binding_name ctx id)
     | _ -> unsupported_at (find_loc rhs) "Lletrec non-function binding");
   List.concat_map bindings ~f:(fun (id, rhs) -> match rhs with
     | Lam.Lfunction fn ->
         let name = binding_name ctx id in
         ctx.recursive_functions <- name :: ctx.recursive_functions;
         lower_function ~self:id ctx name fn
-    | _ -> assert false)
+    | rhs -> lower ctx (Declare (binding_name ctx id)) rhs)
 
 and lower_args ctx args =
   match args with
@@ -842,6 +840,9 @@ and lower_prim ctx ~loc primitive args =
          && String.equal name "Py.Exn.Error" then
         ([], Py.Attr (Py.Name "caml_exceptions", "PY_EXN_ERROR_ID"))
       else ([], Py.Runtime ("caml_exceptions.create", [Py.Str name]))
+  | Lam_primitive.Plazyforce ->
+      let pre, values = lower_args ctx args in
+      (pre, Py.Runtime ("caml_lazy.caml_lazy_force", values))
   | Lam_primitive.Pwrap_exn ->
       let pre, values = lower_args ctx args in
       (pre, Py.Runtime ("caml_exceptions.internal_to_ocaml_exception", values))
@@ -865,20 +866,6 @@ and lower_prim ctx ~loc primitive args =
         (match args with [Lam.Lglobal_module m] ->
           Ident.name m.id = "Stdlib" | _ -> false) ->
       ([], Py.Runtime ("caml_exceptions.builtin_id", [Py.Str name]))
-  | Lam_primitive.Pfield (_, Fld_module {name})
-      when (match args with [Lam.Lglobal_module m] ->
-        Ident.name m.id = "Stdlib" | _ -> false) ->
-      let member = match name with
-        | "@" -> "append"
-        | "print_endline" | "print_string" | "print_int" | "print_float"
-        | "print_newline" | "print_char" | "string_of_int" | "string_of_float"
-        | "string_of_bool" | "int_of_string" | "failwith" | "invalid_arg"
-        | "fst" | "snd" | "abs" | "min" | "max" | "max_int" | "min_int" | "ignore" -> name
-        | "Exit" -> "_exit_id"
-        | _ -> unsupported_at loc ("Stdlib." ^ name ^ " (not in the M2 shim)") in
-      ([Py.ImportFrom {module_ = "melange_runtime.shim";
-          names = [("Stdlib", Some "_mel_stdlib")]}],
-       Py.Attr (Py.Name "_mel_stdlib", member))
   | Lam_primitive.Pfield (_, Fld_module {name}) ->
       (match args with
        | [Lam.Lglobal_module {id; dynamic_import = false}] ->
@@ -905,6 +892,9 @@ and lower_prim ctx ~loc primitive args =
             | _ -> unsupported_prim ~loc primitive in
           (pre, expr)
       | _ -> unsupported_prim ~loc primitive)
+  | Lam_primitive.Psetfield_computed ->
+      let pre, values = lower_args ctx args in
+      (pre @ [Py.Expr (Py.Runtime ("caml_block.set_field", values))], Py.Unit)
   | Lam_primitive.Psetfield (i, info) ->
       let key = match info with
         | Lam_compat.Set_field_dbg_info.Fld_record_set name | Fld_record_inline_set name | Fld_record_extension_set name -> Some name
@@ -1029,20 +1019,6 @@ and lower_prim ctx ~loc primitive args =
       match args with
       | [ arg ] -> lower_expr ctx arg
       | _ -> unsupported_prim ~loc primitive)
-  | Lam_primitive.Pccall { prim_name = "caml_m2_float_nan" } ->
-      ([], Py.Runtime ("caml_float.of_string", [Py.Str "nan"]))
-  | Lam_primitive.Pccall { prim_name = "caml_m2_print_endline" } ->
-      let stmts, exprs = lower_args ctx args in
-      (stmts, Py.Runtime ("print_endline", exprs))
-  | Lam_primitive.Pccall { prim_name = "caml_m2_string_of_int" } ->
-      let pre, values = lower_args ctx args in
-      (pre, Py.Runtime ("caml_format.format_int", Py.Str "%d" :: values))
-  | Lam_primitive.Pccall { prim_name = ("caml_int_min" | "caml_int_max" | "caml_float_min" | "caml_float_max" | "caml_string_min" | "caml_string_max") as prim_name } ->
-      let pre, values = lower_args ctx args in
-      (Py.ImportFrom {module_ = "melange_runtime.shim";
-          names = [("Stdlib", Some "_mel_stdlib")]} :: pre,
-       Py.Call (Py.Attr (Py.Name "_mel_stdlib",
-          if List.mem prim_name ~set:["caml_min"; "caml_int_min"; "caml_float_min"; "caml_string_min"] then "min" else "max"), values))
   | Lam_primitive.Pccall { prim_name } ->
       let pre, values = lower_args ctx args in
       (pre, Py_dispatch_primitive.translate ~loc prim_name values)
@@ -1174,10 +1150,10 @@ let render ~typing_env ~signature ~exports ~dependencies ~required_globals group
     Py.Expr (Py.Runtime ("caml_module.complete_unit", [
       Py.Call (Py.Name "globals", []); Py.Dict aliases; Py.Dict nested]))] in
   Lam_module_ident.Hash_set.iter dependencies ~f:(fun dep ->
-    if Ident.name dep.id <> "Stdlib" && not (Lam_compile_env.is_pure_module dep)
+    if not (Lam_compile_env.is_pure_module dep)
     then ignore (module_name ctx dep.id));
   List.iter required_globals ~f:(fun id ->
-    if Ident.name id <> "Stdlib" then ignore (module_name ctx id));
+    ignore (module_name ctx id));
   let has_initialization = program <> [] || ctx.modules <> [] in
   (* Coercion's final export identifiers follow the public signature, including
      aliases and reordered .mli fields. Allocate only those identifiers: hidden
@@ -1203,12 +1179,12 @@ let render ~typing_env ~signature ~exports ~dependencies ~required_globals group
         Py.Attr (Py.Name "caml_exceptions", "COMPILED_MODULE_MARKER"));
       Py.Assign ("__melange_is_main", Py.Compare (Py.Eq,
         Py.Name "__name__", Py.Str "__main__"));
-      Py.Try {body; handlers = [{Py.type_ = Some
-          (Py.Attr (Py.Name "caml_exceptions", "CamlError"));
+      Py.Try {body; handlers = [{Py.type_ = Some (Py.Name "Exception");
         name = Some "__melange_uncaught";
         body = [Py.If (Py.Name "__melange_is_main",
           [Py.Expr (Py.Runtime ("caml_exceptions.handle_uncaught",
-            [Py.Name "__melange_uncaught"]))],
+            [Py.Name "__melange_uncaught"]));
+           Py.Raise {exc = None; cause = None}],
           [Py.Raise {exc = None; cause = None}])]}];
         orelse = None; finalbody = None}] in
   let program = Py_pass_scope.apply program in

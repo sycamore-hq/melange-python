@@ -32,3 +32,6 @@ external force : 'a lazy_t -> 'a = "caml_lazy_force"
 external force_val : 'a lazy_t -> 'a = "caml_lazy_force_val"
 external is_val : 'a lazy_t -> bool = "caml_lazy_is_val"
 let indirect value = value
+
+external register_undefined : exn -> unit = "caml_lazy_register_undefined"
+let () = register_undefined Undefined

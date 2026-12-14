@@ -28,7 +28,8 @@ def field(block, index):
 
 
 def set_field(block, index, value):
-    block[block.ocaml_fields[index]] = value
+    key = index if isinstance(index, str) else block.ocaml_fields[index]
+    block[key] = value
 
 
 def set_named(block, name, value):

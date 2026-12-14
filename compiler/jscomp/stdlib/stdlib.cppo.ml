@@ -318,7 +318,8 @@ external float_of_bits : int64 -> float
 let infinity = 0x1p2047
 let neg_infinity = -0x1p2047
 #ifdef MELANGE_PYTHON
-let nan = 0. /. 0.
+external python_float_of_string : string -> float = "caml_float_of_string"
+let nan = python_float_of_string "nan"
 #else
 external nan : float = "NaN"
   [@@mel.scope "Number"]
@@ -771,6 +772,12 @@ external atomic_compare_and_set : 'a atomic_t -> 'a -> 'a -> bool
   = "%atomic_cas"
 #endif
 
+#ifdef MELANGE_PYTHON
+(* Slots are cleared before invocation. A drain snapshots the current stack;
+   reentrant exit sees new registrations without repeating completed callbacks. *)
+let exit_callbacks = ref []
+let at_exit f = exit_callbacks := ref (Some f) :: !exit_callbacks
+#else
 let exit_function = ref flush_all
 
 #ifdef MELANGE
@@ -799,8 +806,17 @@ let rec at_exit f =
   if not success then at_exit f
 #endif
 
+#endif
+
 let do_domain_local_at_exit = ref (fun () -> ())
 
+#ifdef MELANGE_PYTHON
+external drain_python_exit :
+  ((unit -> unit) option ref) list ref -> (unit -> unit) -> unit
+  = "caml_sys_do_at_exit"
+let do_at_exit () =
+  drain_python_exit exit_callbacks !do_domain_local_at_exit
+#else
 #ifdef MELANGE
 let do_at_exit () =
   (!do_domain_local_at_exit) ();
@@ -811,9 +827,22 @@ let do_at_exit () =
   (atomic_get exit_function) ()
 #endif
 
+#endif
+
+#ifdef MELANGE_PYTHON
+external register_python_exit : string -> (unit -> unit) -> unit = "caml_register_named_value"
+let () = register_python_exit "Pervasives.do_at_exit" do_at_exit
+#endif
+
+#ifdef MELANGE_PYTHON
+external exit_with_callbacks : (unit -> unit) -> int -> 'a
+  = "caml_sys_exit_with_callbacks"
+let exit retcode = exit_with_callbacks do_at_exit retcode
+#else
 let exit retcode =
   do_at_exit ();
   sys_exit retcode
+#endif
 
 #ifdef MELANGE
 #else

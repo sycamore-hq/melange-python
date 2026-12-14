@@ -1,3 +1,7 @@
+  $ cp ../../stdlib-py/dist/*.py .
+  $ mkdir -p .melange-python-cmj
+  $ cp ../../stdlib-py/dist/.melange-python-cmj/*.cmj .melange-python-cmj/
+
 SPDX-License-Identifier: MIT
 
 The explicit include directory selects the independent Python interfaces.

@@ -3,7 +3,9 @@
 
 ADR 0002 erases some type distinctions (Some payloads, integer widths and float
 arrays). Hash their runtime representation consistently; native hash numbers
-are matched where that representation retains the native shape. Callables use
+are matched where that representation retains the native shape. Forced lazy cells
+are transparent; unforced/failed cells have one field and Lazy_tag (246).
+Callables use
 an opaque constant rather than process-dependent code addresses.
 """
 import math

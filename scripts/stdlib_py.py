@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 UPSTREAM = ROOT / 'compiler/jscomp/stdlib'
 FLAGS = ['-D', 'MELANGE', '-D', 'MELANGE_RELEASE_BUILD', '-D', 'MELANGE_PYTHON',
          '-V', 'OCAML:5.3.0']
+PRELUDE = set('CamlinternalFormatBasics CamlinternalAtomic Stdlib Std_exit Sys Atomic CamlinternalLazy Lazy Either Seq Printexc Fun Bool Char Uchar Int Int32 Int64 Unit Pair Option Result Float Array List Bytes String Buffer'.split())
 BOOTSTRAP = {'stdlib', 'camlinternalFormatBasics', 'camlinternalAtomic'}
 
 
@@ -197,6 +198,7 @@ def generate(package):
     rules.append('(subdir dist/.melange-python-cmj (alias (name default)))\n')
     rules.append('(alias (name cmi) (deps ' + ' '.join(f'dist/{s}.cmi' for s in stems) + '))\n')
     rules.append('(alias (name py) (deps ' + ' '.join(f'dist/{s[0].upper() + s[1:]}.py dist/.melange-python-cmj/{s}.cmj' for s in stems) + '))\n')
+    rules.append('(alias (name prelude) (deps ' + ' '.join(f'dist/{unit}.py dist/.melange-python-cmj/{unit[0].lower() + unit[1:]}.cmj' for unit in sorted(PRELUDE)) + '))\n')
     return '\n'.join(rules)
 
 

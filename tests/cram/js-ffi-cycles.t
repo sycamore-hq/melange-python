@@ -1,9 +1,13 @@
+  $ cp ../../stdlib-py/dist/*.py .
+  $ mkdir -p .melange-python-cmj
+  $ cp ../../stdlib-py/dist/.melange-python-cmj/*.cmj .melange-python-cmj/
+
 SPDX-License-Identifier: MIT
 
 Recursive object/variant aliases and rectypes must terminate with a small OCaml
 stack. A recursive edge must not hide a later JavaScript-only payload.
 
-  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ export MELANGELIB="../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ reject () { OCAMLRUNPARAM=l=65536 melpy --color never --target python -I . -c "$1" > diagnostic 2>&1; test "$?" -eq 2 && grep '^File ' diagnostic && grep '^Error: not supported for --target python:' diagnostic; }
 
   $ cat > object_cycle.ml <<'ML'

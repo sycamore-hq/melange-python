@@ -1,9 +1,13 @@
+  $ cp ../../stdlib-py/dist/*.py .
+  $ mkdir -p .melange-python-cmj
+  $ cp ../../stdlib-py/dist/.melange-python-cmj/*.cmj .melange-python-cmj/
+
 SPDX-License-Identifier: MIT
 
 Python payloads retain literal strings and typecheck without Flow. Printing and
 Python lexical containment checks belong to NAT-797.
 
-  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ export MELANGELIB="../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ cat > raw.ml <<'ML'
   > let answer : int = [%py.raw "1 + 2"]
   > let conditional : int = [%py.raw {|1 if ready else 0|}]

@@ -1,8 +1,11 @@
   $ unset PYTHONPATH
+  $ cp ../../stdlib-py/dist/*.py .
+  $ mkdir -p .melange-python-cmj
+  $ cp ../../stdlib-py/dist/.melange-python-cmj/*.cmj .melange-python-cmj/
 
 Export names are stable, and sanitized exports do not overwrite one another.
 
-  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ export MELANGELIB="../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ cat > names.ml <<'ML'
   > let __debug__ = Sys.opaque_identity "debug export"
   > let __debug___ = Sys.opaque_identity "literal debug export"
@@ -31,9 +34,10 @@ Export names are stable, and sanitized exports do not overwrite one another.
       __melange_export_names = {"__debug__": "source__debug__", "__debug___": "source__debug___", "_mel_tmp_0_": "source_mel_tmp_0_", "def": "def_", "foo": "foo", "len": "len_", "x'": "x_prime", "x_prime": "x_prime_"}
       _mel_runtime_fields = ("source__debug__", "source__debug___", "foo", "def_", "len_", "x_prime", "x_prime_", "source_mel_tmp_0_")
       __all__ = ["source__debug__", "source__debug___", "foo", "def_", "len_", "x_prime", "x_prime_", "source_mel_tmp_0_"]
-  except caml_exceptions.CamlError as __melange_uncaught:
+  except Exception as __melange_uncaught:
       if __melange_is_main:
           caml_exceptions.handle_uncaught(__melange_uncaught)
+          raise
       else:
           raise
   $ python3 -c 'import names; assert names.source__debug__ == "debug export"; assert names.source__debug___ == "literal debug export"; assert names.foo == "plain"; assert names.def_ == "keyword"; assert names.len_ == "builtin"; assert names.x_prime == "apostrophe"; assert names.x_prime_ == "literal"; assert names.source_mel_tmp_0_ == "source temporary"'

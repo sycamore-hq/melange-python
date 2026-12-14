@@ -1,3 +1,7 @@
+  $ cp ../../stdlib-py/dist/*.py .
+  $ mkdir -p .melange-python-cmj
+  $ cp ../../stdlib-py/dist/.melange-python-cmj/*.cmj .melange-python-cmj/
+
 # SPDX-License-Identifier: MIT
 
 The Dune-built output root runs with no PYTHONPATH and matches native OCaml.

@@ -18,7 +18,7 @@ class CamlError(Exception):
         return self.value
 
 
-_ids = {}
+_exit_created = False
 # OCaml 5.3 predefined extension IDs; dynamic IDs increase globally.
 _constructor_ordinals = {
     name: -i for i, name in enumerate((
@@ -60,16 +60,15 @@ def constructor_id(exn_id):
 
 
 def create(name):
-    global _next_constructor_ordinal
-    counter = _ids.get(name, 0) + 1
-    _ids[name] = counter
-    text = f"{name}/{counter}"
-    predefined = _predefined_ids.get(text)
-    if predefined is not None:
-        return predefined
+    global _next_constructor_ordinal, _exit_created
+    if name == "Stdlib.Exit" and not _exit_created:
+        _exit_created = True
+        return _predefined_ids["Stdlib.Exit/1"]
     ordinal = _next_constructor_ordinal
     _next_constructor_ordinal += 1
-    return _ExnId(text, ordinal)
+    # One process-wide counter avoids retaining names of discarded local
+    # constructors. The private suffix is not part of Printexc's public name.
+    return _ExnId(f"{name}/{ordinal}", ordinal)
 
 
 # Predefined values have process lifetime. Dynamic declarations are shared only
@@ -242,16 +241,177 @@ def format_exception(exn_value):
     return name + ("(" + ", ".join(payload) + ")" if payload else "")
 
 
-def handle_uncaught(err):
-    """Report a program's uncaught CamlError and exit without a traceback."""
+def _uncaught_message(value):
+    printer = _named_values.get("Printexc.to_string")
+    if printer is not None:
+        try:
+            from .curry import _1
+            text = _1(printer, value)
+            if isinstance(text, str):
+                return text
+        except Exception:
+            pass
+    return format_exception(value)
+
+
+_shutdown_finished = False
+
+
+def _drain_before_uncaught():
+    global _shutdown_finished
+    if _shutdown_finished:
+        return
+    try:
+        callback = _named_values.get("Pervasives.do_at_exit")
+        if callback is not None:
+            from .curry import _1
+            try:
+                _1(callback, None)
+            except SystemExit:
+                raise
+            except BaseException:
+                # A secondary shutdown failure must not replace the original.
+                pass
+    finally:
+        _shutdown_finished = True
+
+
+def _report_caml_uncaught(err):
     from .caml_string import encode
     sys.stdout.flush()
-    message = f"Fatal error: exception {format_exception(err.value)}\n"
-    # Location filenames and foreign messages may contain arbitrary OCaml bytes.
-    # Use the binary stream when available; text-only streams remain testable.
+    message = f"Fatal error: exception {_uncaught_message(err.value)}\n"
     if hasattr(sys.stderr, "buffer"):
         sys.stderr.buffer.write(encode(message))
     else:
         sys.stderr.write(message)
     sys.stderr.flush()
-    sys.exit(2)
+
+
+def _exit_status(code):
+    if code is None:
+        return 0
+    if isinstance(code, int):
+        return code
+    print(code, file=sys.stderr)
+    return 1
+
+
+def _fatal_shutdown(error):
+    """Retry callbacks before choosing or reporting either failure kind."""
+    from . import caml_sys
+    try:
+        _drain_before_uncaught()
+        if isinstance(error, CamlError):
+            _report_caml_uncaught(error)
+            status = 2
+        else:
+            import traceback
+            traceback.print_exception(error, file=sys.stderr)
+            status = 1
+    except SystemExit as control:
+        status = _exit_status(control.code)
+    caml_sys.flush_exit_streams()
+    return status
+
+
+def handle_uncaught(err):
+    """Only a compiled __main__ invokes this process-boundary helper.
+
+    OCaml failures report and exit. Raw Exception values retry shutdown, then
+    return so the generated handler can bare-raise the original exception.
+    Imports and host Python exception-display hooks are never intercepted.
+    """
+    if isinstance(err, CamlError):
+        sys.exit(_fatal_shutdown(err))
+    from . import caml_sys
+    try:
+        _drain_before_uncaught()
+    finally:
+        caml_sys.flush_exit_streams()
+
+
+def caml_exn_slot_id(value):
+    return constructor_id(value["MEL_EXN_ID"])
+
+
+def caml_exn_slot_name(value):
+    return re.sub(r"/\d+$", "", value["MEL_EXN_ID"])
+
+
+def caml_exn_fields(value):
+    fields = getattr(value, "ocaml_fields", tuple(value))
+    payload = [_format_field(value[key]) for key in fields if key != "MEL_EXN_ID"]
+    return "(" + ", ".join(payload) + ")" if payload else ""
+
+
+_backtrace_enabled = False
+_named_values = {}
+
+
+def caml_backtrace_status(_unit=None):
+    return _backtrace_enabled
+
+
+def caml_record_backtrace(enabled):
+    global _backtrace_enabled
+    _backtrace_enabled = bool(enabled)
+
+
+def caml_get_exception_raw_backtrace(_unit=None):
+    return ()
+
+
+def caml_get_current_callstack(_depth):
+    return ()
+
+
+def caml_restore_raw_backtrace(_exception, _backtrace):
+    return None
+
+
+def caml_convert_raw_backtrace(_backtrace):
+    return []
+
+
+def caml_raw_backtrace_slot(_backtrace, _index):
+    raise CamlError(Block({"MEL_EXN_ID": builtin_id("Invalid_argument"),
+                           "_1": "Printexc.get_raw_backtrace_slot"}, tag=0,
+                          fields=("MEL_EXN_ID", "_1")))
+
+
+def caml_raw_backtrace_next_slot(_slot):
+    from .caml_option import NONE
+    return NONE
+
+
+def caml_ml_debug_info_status(_unit=None):
+    return 0
+
+
+def caml_register_named_value(name, value):
+    _named_values[name] = value
+    if name == "Pervasives.do_at_exit":
+        import atexit
+        atexit.register(_run_at_exit, value)
+
+
+def _run_at_exit(callback):
+    # CPython ignores exceptions in atexit callbacks, so non-normal termination
+    # uses the same retry-before-report sequence as the compiled main boundary.
+    global _shutdown_finished
+    if _shutdown_finished:
+        return
+    from . import caml_sys, curry
+    status = None
+    try:
+        curry._1(callback, None)
+    except SystemExit as control:
+        status = _exit_status(control.code)
+    except BaseException as error:
+        status = _fatal_shutdown(error)
+    finally:
+        _shutdown_finished = True
+        caml_sys.flush_exit_streams()
+    if status is not None:
+        import os
+        os._exit(status)

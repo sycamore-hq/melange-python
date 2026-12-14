@@ -2,19 +2,19 @@
 (rule
  (targets Py.cmi)
  (deps py.mli (alias ../../compiler/project-libs)
-       (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
-       (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmi))
+       (glob_files ../../stdlib-py/dist/*.cmi)
+       )
  (action
-  (setenv MELANGELIB "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
+  (setenv MELANGELIB "%{workspace_root}/stdlib-py/dist:%{workspace_root}/stdlib-py/dist/.melange-python-cmj"
    (run python3 %{dep:../../scripts/run-python-compiler.py} %{bin:melpy} --target python -c -o Py.cmi py.mli))))
 
 (rule
  (targets Py.py (dir .melange-python-cmj))
  (deps py.ml py.mli Py.cmi (alias ../../compiler/project-libs)
-       (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmi)
-       (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmi))
+       (glob_files ../../stdlib-py/dist/*.cmi)
+       )
  (action
-  (setenv MELANGELIB "%{workspace_root}/compiler/jscomp/stdlib/.stdlib.objs/melange:%{workspace_root}/compiler/jscomp/runtime/.js.objs/melange"
+  (setenv MELANGELIB "%{workspace_root}/stdlib-py/dist:%{workspace_root}/stdlib-py/dist/.melange-python-cmj"
    (setenv MELANGE_INTERNAL_PY_LIBRARY "1"
     (run python3 %{dep:../../scripts/run-python-compiler.py} %{bin:melpy} --target python -I . -o Py.py py.ml)))))
 

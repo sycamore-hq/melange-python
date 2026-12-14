@@ -1,9 +1,13 @@
+  $ cp ../../stdlib-py/dist/*.py .
+  $ mkdir -p .melange-python-cmj
+  $ cp ../../stdlib-py/dist/.melange-python-cmj/*.cmj .melange-python-cmj/
+
 SPDX-License-Identifier: MIT
 
 Reject JS operations before their constants can become indistinguishable from
 OCaml None. Each case must still compile for the JavaScript target.
 
-  $ export MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ export MELANGELIB="../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ reject () { melpy --target js -o probe.js probe.ml || return; melpy --color never --target python -o probe.py probe.ml > diagnostic 2>&1; code=$?; test "$code" -eq 2 && grep 'File "probe.ml"' diagnostic && grep '^Error: not supported for --target python:' diagnostic; }
   $ for primitive in null undefined; do printf 'external value : int = "#%s"\nlet x = value\n' "$primitive" > probe.ml; reject; done
   File "probe.ml", line 1, characters 0-30:

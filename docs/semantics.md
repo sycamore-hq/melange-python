@@ -165,3 +165,88 @@ messages canonicalize their UTF-8/surrogateescape bytes like other OCaml strings
 validated, dedented statement block at its structure execution point, including
 local modules. Raw identifiers use Python names and bypass OCaml renaming.
 Raw code does not wrap Python exceptions at the FFI boundary.
+
+## Lazy values and shutdown
+
+Forced lazy cells and `Lazy.from_val` cells are transparent to structural
+comparison and hashing, including nested forwarding cells. Unforced and failed
+cells expose the native `Lazy_tag` (246), with one functional field. Total
+`compare x x` returns zero for the same unforced/failed cell; partial equality
+and relations visit its closure and raise `Invalid_argument "compare: functional
+value"`. Distinct cells sharing the identical original `Lazy.from_fun` thunk
+compare as zero under total comparison, while partial comparisons still raise.
+Distinct thunks reject total comparison too. Malformed
+forwarding cycles introduced through Python are rejected rather than looping.
+
+A forced/from-value/nested lazy containing integer 1 hashes to 883721435 with
+`caml_hash 10 100 0`, matching OCaml 5.3.0. Unforced/failed cells hash to
+238980325 with `caml_hash 10 0 0`, matching the native one-field lazy header.
+Full native closure hashes include ASLR-dependent code addresses, so they vary
+between runs of the identical executable. As approved by the coordinator for
+NAT-812 Round 2, hashing that descends into a lazy closure retains the existing
+deterministic opaque callable token instead of reproducing those addresses.
+The native golden suite compares the deterministic bounded cases.
+
+Failed forcing releases the original thunk. OCaml failures cache only the
+exception payload and raise fresh Python wrappers, preserving OCaml physical
+exception identity without retaining each forcing caller's traceback. Foreign
+Python failures retain their exception identity while a cycle-safe iterative
+walk detaches tracebacks throughout causes, contexts and exception-group members.
+The original unit thunk is stored directly by `Lazy.from_fun`; compiler-created
+zero-argument internal lazy thunks retain their internal calling convention.
+
+Compiled Stdlib runs `at_exit` callbacks once in reverse registration order on
+explicit exit and normal process completion, then flushes channels. The Python
+shutdown hook invokes a runtime callback-stack drain. Each callback slot is
+popped/cleared before invocation. Reentrant `exit N` directly drains callbacks
+through at most 32 active drain levels, preserving OCaml exception handlers
+around those exit calls. An older callback's exception can return to a nearby
+`try exit 7 with Failure ...`, or become the cached exception of a forcing
+lazy value.
+
+Deeper reentrant chains raise a private Python `BaseException` control signal
+to the depth-32 drain and use heap-resident snapshot lists plus a pending exit
+status. This bounds Python stack depth without `sys.setrecursionlimit`.
+Handlers in the deeper trampolined portion are not resumed; callback failures
+propagate through the bounded direct frames. New registrations run before older
+pending callbacks, and a deeper exit overrides an earlier pending status.
+Native goldens cover 2,500 handlers, an outer catching handler, and an OCaml
+`try exit 7 with _` that must not catch process exit itself.
+New callbacks registered by a returning callback are not part of its original
+drain snapshot, matching native OCaml.
+
+A callback failure propagates from `do_at_exit`. The fatal handler tries the
+remaining stack once, suppresses a secondary callback failure, then reports the
+original exception and exits 2. A callback's `exit N` overrides that failure.
+At normal Python shutdown, explicit exit statuses and uncaught OCaml failures
+flush all channels/host streams and use `os._exit` to prevent CPython atexit
+from ignoring their status. Normal successful completion returns cleanly,
+preserving embedded-Python teardown. Uncaught OCaml exceptions consult compiled Printexc's registered `to_string` hook;
+printer failures fall back to earlier registered printers or default formatting.
+
+
+Fatal program handling is scoped to the generated compiled __main__ boundary.
+Its module-scope try suite catches Exception only; imports immediately rethrow
+unchanged, and KeyboardInterrupt/SystemExit bypass it. Main failures retry the
+remaining OCaml callbacks once before any diagnostic. An overriding callback
+exit raises ordinary SystemExit(N). OCaml failures print through Printexc and
+raise SystemExit(2); raw Python failures bare-raise the original exception so
+the unchanged host exception machinery prints its traceback and exits 1.
+All these paths allow Python host atexit cleanup to run.
+
+Importing Stdlib never installs or changes a process-wide sys.excepthook.
+InteractiveConsole errors remain handled by the host; host ValueError cleanup
+and native KeyboardInterrupt SIGINT status are preserved. The normal OCaml
+atexit hook returns cleanly for empty/successful callback lists. Hard exit is
+used only to enforce an abnormal outcome from an OCaml callback during actual
+interpreter teardown. Secondary callback failures are suppressed; a pending
+callback exit overrides the original failure before any diagnostic.
+The compiled subprocess tests cover the full raw-error matrix on normal return
+and explicit exit, including host cleanup after compiled-main failures.
+
+Lazy forcing never caches SystemExit or the private reentrant-exit signal.
+It restores the unforced state and rethrows process control. Genuine OCaml
+callback failures still cache their original exception payload. The host keeps
+its original exception-display hook and teardown lifecycle. Subprocess tests
+cover cleanup registered before and after importing Stdlib, handled console
+errors, custom host reporters, imported-module failures, and SIGINT status.

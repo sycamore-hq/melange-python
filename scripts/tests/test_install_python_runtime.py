@@ -18,7 +18,7 @@ def test_clean_copy_and_package_composition(tmp_path):
     source = tmp_path / 'source'
     source.mkdir()
     (source / '__init__.py').write_text('# SPDX-License-Identifier: MIT\n')
-    for name in ('shim/Stdlib.py', '__pycache__/cached.py', 'tests/fixture.py',
+    for name in ('nested/helper.py', '__pycache__/cached.py', 'tests/fixture.py',
                  'test_bad.py', 'bad_test.py', 'bad.pyc', 'README.md'):
         path = source / name
         path.parent.mkdir(exist_ok=True)
@@ -30,21 +30,21 @@ def test_clean_copy_and_package_composition(tmp_path):
     INSTALLER.install_runtime(source, output)
     installed = output / 'melange_runtime'
     assert sorted(str(p.relative_to(installed)) for p in installed.rglob('*') if p.is_file()) == [
-        '__init__.py', 'shim/Stdlib.py']
+        '__init__.py', 'nested/helper.py']
     (installed / 'stale.py').touch()
     (installed / '__pycache__').mkdir()
     (installed / '__pycache__/cached.pyc').touch()
-    (source / 'shim/Stdlib.py').unlink()
+    (source / 'nested/helper.py').unlink()
     INSTALLER.install_runtime(source, output)
     assert list(installed.iterdir()) == [installed / '__init__.py']
     assert marker.read_text() == '# custom initializer\n'
 
 
-def test_real_runtime_headers_and_shim(tmp_path):
+def test_real_runtime_headers_without_shim(tmp_path):
     source = ROOT / 'runtime/python/melange_runtime'
     INSTALLER.install_runtime(source, tmp_path)
     installed = tmp_path / 'melange_runtime'
-    assert (installed / 'shim/Stdlib.py').is_file()
+    assert not (installed / 'shim').exists()
     assert {p.relative_to(source) for p in source.rglob('*.py') if '__pycache__' not in p.parts} == {
         p.relative_to(installed) for p in installed.rglob('*.py')}
     assert all('SPDX-License-Identifier: MIT' in p.read_text() for p in installed.rglob('*.py'))

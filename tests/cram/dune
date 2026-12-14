@@ -1,5 +1,62 @@
 (cram
  (deps
+  (alias ../../stdlib-py/prelude)
+  ../../stdlib-py/dist/.melange-python-cmj/array.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/atomic.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/bool.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/buffer.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/bytes.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/camlinternalAtomic.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/camlinternalFormatBasics.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/camlinternalLazy.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/char.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/either.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/float.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/fun.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/int.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/int32.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/int64.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/lazy.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/list.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/option.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/pair.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/printexc.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/result.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/seq.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/std_exit.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/stdlib.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/string.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/sys.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/uchar.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/unit.cmj
+  ../../stdlib-py/dist/Array.py
+  ../../stdlib-py/dist/Atomic.py
+  ../../stdlib-py/dist/Bool.py
+  ../../stdlib-py/dist/Buffer.py
+  ../../stdlib-py/dist/Bytes.py
+  ../../stdlib-py/dist/CamlinternalAtomic.py
+  ../../stdlib-py/dist/CamlinternalFormatBasics.py
+  ../../stdlib-py/dist/CamlinternalLazy.py
+  ../../stdlib-py/dist/Char.py
+  ../../stdlib-py/dist/Either.py
+  ../../stdlib-py/dist/Float.py
+  ../../stdlib-py/dist/Fun.py
+  ../../stdlib-py/dist/Int.py
+  ../../stdlib-py/dist/Int32.py
+  ../../stdlib-py/dist/Int64.py
+  ../../stdlib-py/dist/Lazy.py
+  ../../stdlib-py/dist/List.py
+  ../../stdlib-py/dist/Option.py
+  ../../stdlib-py/dist/Pair.py
+  ../../stdlib-py/dist/Printexc.py
+  ../../stdlib-py/dist/Result.py
+  ../../stdlib-py/dist/Seq.py
+  ../../stdlib-py/dist/Std_exit.py
+  ../../stdlib-py/dist/Stdlib.py
+  ../../stdlib-py/dist/String.py
+  ../../stdlib-py/dist/Sys.py
+  ../../stdlib-py/dist/Uchar.py
+  ../../stdlib-py/dist/Unit.py
   (alias ../../stdlib-py/cmi)
   ../../stdlib-py/dist/Atomic.py
   ../../stdlib-py/dist/CamlinternalAtomic.py
@@ -24,6 +81,7 @@
   (glob_files ../../compiler/jscomp/stdlib/.stdlib.objs/melange/*.cmj)
   (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmi)
   (glob_files ../../compiler/jscomp/runtime/.js.objs/melange/*.cmj)
+  (glob_files ../packages/three_modules/dist/*.py)
   (alias ../packages/three_modules/py)
   (source_tree ../packages/three_modules)
   ../packages/three_modules/dist/Main.py
@@ -32,6 +90,8 @@
   ../packages/three_modules/dist/__init__.py
   ../packages/three_modules/dist/melange_runtime
   ../../scripts/gen_py_rules.py
+  (alias ../../test/hello/py)
+  (glob_files ../../test/hello/dist/*.py)
   ../../test/hello/dist/hello.py
   ../../test/hello/dist/melange_runtime
   ../../scripts/install-python-runtime.py

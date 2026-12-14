@@ -57,8 +57,7 @@ newlines. If an exact stderr file is also present, both checks must pass. Exit s
 stdout are still checked exactly. See [INT_WIDTH_DIFFS.md](INT_WIDTH_DIFFS.md)
 for integer semantics and cases that intentionally differ from native OCaml.
 
-See [the temporary M2 Stdlib prelude](../../docs/m2-stdlib-shim.md) for permitted
-Stdlib uses and its removal in NAT-812. `stdlib_prelude` is byte-for-byte compared
+Tests use the [compiled Python prelude](../../stdlib-py/README.md). `stdlib_prelude` is byte-for-byte compared
 with OCaml 5.3.0 output; its integer checks are independent of native word width.
 
 Uncaught OCaml exceptions use exact stderr files and exit status 2. Exact comparison

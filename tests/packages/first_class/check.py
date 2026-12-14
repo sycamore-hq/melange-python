@@ -14,7 +14,17 @@ compiler = str(Path(sys.argv[1]).resolve())
 units = ("external_unit", "main")
 
 
+stdlib = Path(os.environ["MELANGELIB"].split(os.pathsep)[0])
+
+
 def run(*args):
+    for module in stdlib.glob("*.py"):
+        if not Path(module.name).exists():
+            shutil.copyfile(module, module.name)
+    metadata = Path(".melange-python-cmj")
+    metadata.mkdir(exist_ok=True)
+    for cmj in (stdlib / ".melange-python-cmj").glob("*.cmj"):
+        shutil.copyfile(cmj, metadata / cmj.name)
     return subprocess.check_output(args)
 
 

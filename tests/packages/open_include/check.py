@@ -15,7 +15,17 @@ installer = Path("../../../scripts/install-python-runtime.py").resolve()
 compiler = str(Path(sys.argv[1]).resolve())
 
 
+stdlib = Path(os.environ["MELANGELIB"].split(os.pathsep)[0])
+
+
 def run(*args):
+    for module in stdlib.glob("*.py"):
+        if not Path(module.name).exists():
+            shutil.copyfile(module, module.name)
+    metadata = Path(".melange-python-cmj")
+    metadata.mkdir(exist_ok=True)
+    for cmj in (stdlib / ".melange-python-cmj").glob("*.cmj"):
+        shutil.copyfile(cmj, metadata / cmj.name)
     return subprocess.check_output(args)
 
 
@@ -188,6 +198,8 @@ Path('lazy_pkg').mkdir()
 Path('lazy_pkg/__init__.py').touch()
 for unit in ('B', 'Alias_map'):
     shutil.copyfile(unit + '.py', 'lazy_pkg/' + unit + '.py')
+for module in Path('.').glob('*.py'):
+    shutil.copyfile(module, 'lazy_pkg/' + module.name)
 import lazy_pkg.Alias_map as packaged
 assert 'lazy_pkg.B' not in sys.modules
 assert packaged.B.x == 42
