@@ -31,3 +31,24 @@ Classification is Python-only, deterministic, and does not alter emission.
   $ MELPY_DEBUG_TCO=1 melpy --target js -o groups.js groups.ml 2>js-debug
   $ test ! -s js-debug
   $ cmp plain.js groups.js
+
+Disjoint cycles in one declaration remain independent even if one is non-tail.
+A surrounding function does not make a direct local call a closure capture.
+
+  $ export MELANGELIB="../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
+  $ cat > disjoint.ml <<'ML'
+  > let rec even n = n = 0 || odd (n - 1)
+  > and odd n = n <> 0 && even (n - 1)
+  > and a n = if n = 0 then 0 else 1 + b (n - 1)
+  > and b n = if n = 0 then 1 else c (n - 1)
+  > and c n = if n = 0 then 2 else a (n - 1)
+  > and helper n = n + 1
+  > let local n =
+  >   let rec even x = x = 0 || odd (x - 1)
+  >   and odd x = x <> 0 && even (x - 1) in
+  >   even n
+  > ML
+  $ MELPY_DEBUG_TCO=1 melpy --target python -o disjoint.py disjoint.ml
+  TCO group 1 [even/1, odd/1]: eligible mutual tail-call group; outside-direct-calls=[even, odd]
+  TCO group 2 [a/1, b/1, c/1]: ineligible: non-tail call; outside-direct-calls=[a, b, c]
+  TCO group 3 [even/1, odd/1]: eligible mutual tail-call group; outside-direct-calls=[]

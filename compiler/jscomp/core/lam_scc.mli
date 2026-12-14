@@ -26,5 +26,7 @@ open Import
 
 type bindings = (Ident.t * Lam.t) Nonempty_list.t
 
-val scc_bindings : bindings -> bindings Nonempty_list.t
+(** [python:true] uses independent adjacency vectors for Python-only SCC
+    classification. The default retains the pinned upstream JS behavior. *)
+val scc_bindings : ?python:bool -> bindings -> bindings Nonempty_list.t
 val scc : bindings -> Lam.t -> Lam.t -> Lam.t

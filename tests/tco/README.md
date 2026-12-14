@@ -2,7 +2,7 @@
 
 NAT-818 classifies grouped Lam at the entry to Python rendering, after shared
 optimization and before Python lowering/self TCO. `Py_tco_groups.classify` returns
-SCC records using `Lam_scc.scc_bindings`, including the original binding nodes
+SCC records using `Lam_scc.scc_bindings ~python:true`, including the original binding nodes
 and Ident identities. NAT-819 should consume these records at this call site;
 no second graph analysis is needed. A source cycle optimized into self recursion
 is intentionally classified according to its resulting Lam graph.
@@ -29,3 +29,12 @@ pair, three-member cycle, non-tail rejection, export flags, repeatability,
 unchanged Python output, silence by default, and unchanged/silent JS emission.
 The Lam unit test exercises contexts and SCC partitioning without optimizer
 simplification erasing the cases under test.
+
+The Python-only SCC mode allocates an independent adjacency vector per vertex;
+the default upstream JS SCC path is unchanged. Unit regressions assert exact
+membership of two disjoint cycles plus a helper in one declaration and verify
+that rejecting one cycle does not reject the other. Closure depth is measured
+relative to each SCC's binding site. Local direct calls are not captures; calls
+from a nested closure are. Partial/overapplied internal calls set the callee's
+wrapper flag as well as rejecting the group. Non-function member initializers
+are also scanned for value uses, even though they make the group ineligible.

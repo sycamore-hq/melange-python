@@ -42,28 +42,30 @@ let children visit lam = ignore (Lam.inner_map lam (fun child -> visit child; ch
 
 let classify ~exports groups =
   let found = ref [] in
-  let add bindings =
+  let add depth bindings =
     match bindings with
     | [] -> ()
     | first :: rest ->
-        let clusters = Lam_scc.scc_bindings (first :: rest) in
+        let clusters = Lam_scc.scc_bindings ~python:true (first :: rest) in
         List.iter (fun cluster ->
           let cluster = Import.Nonempty_list.to_list cluster in
           let members = List.map (fun (id, binding) ->
             let arity = match binding with Lam.Lfunction fn -> fn.arity | _ -> -1 in
             {id; arity; binding; outside_direct_calls =
               List.exists (Ident.same id) exports}) cluster in
-          found := members :: !found) (Import.Nonempty_list.to_list clusters)
+          found := (members, depth) :: !found) (Import.Nonempty_list.to_list clusters)
   in
-  let rec discover lam =
-    (match lam with Lam.Lletrec (bindings, _) -> add bindings | _ -> ());
-    children discover lam
+  let rec discover depth lam =
+    match lam with
+    | Lam.Lletrec (bindings, _) -> add depth bindings; children (discover depth) lam
+    | Lam.Lfunction fn -> discover (depth + 1) fn.body
+    | _ -> children (discover depth) lam
   in
   List.iter (function
-    | Lam_group.Recursive bindings -> add bindings; List.iter (fun (_, e) -> discover e) bindings
-    | Lam_group.Single (_, _, e) | Lam_group.Nop e -> discover e) groups;
+    | Lam_group.Recursive bindings -> add 0 bindings; List.iter (fun (_, e) -> discover 0 e) bindings
+    | Lam_group.Single (_, _, e) | Lam_group.Nop e -> discover 0 e) groups;
   let all = List.rev !found in
-  List.map (fun members ->
+  List.map (fun (members, binding_depth) ->
     let reasons = ref [] in
     let reject reason = if not (List.mem reason !reasons) then reasons := reason :: !reasons in
     if List.length members < 2 then reject Singleton;
@@ -84,7 +86,8 @@ let classify ~exports groups =
               if nested then (m.outside_direct_calls <- true; if internal then reject Value_use);
               if internal then (
                 if not tail then reject Non_tail_call;
-                if List.length ap_args <> m.arity then reject Arity_mismatch));
+                if List.length ap_args <> m.arity then (
+                  m.outside_direct_calls <- true; reject Arity_mismatch)));
           List.iter non_tail ap_args
       | Lam.Lfunction fn -> visit ~internal ~nested:true ~tail:false fn.body
       | Lam.Lifthenelse (c, a, b) ->
@@ -113,25 +116,29 @@ let classify ~exports groups =
     in
     List.iter (fun m -> match m.binding with
       | Lam.Lfunction fn -> visit ~internal:true ~nested:false ~tail:true fn.body
-      | _ -> reject Non_function) members;
+      | _ ->
+          reject Non_function;
+          visit ~internal:true ~nested:false ~tail:false m.binding) members;
     (* Scan the whole unit for wrapper needs, skipping the definitions whose
        bodies were already checked with their proper internal context. *)
-    let rec outside nested lam =
+    (* Closure depth is relative to this SCC's definition, so an enclosing
+       function does not turn ordinary local calls into captures. *)
+    let rec outside depth lam =
       if List.exists (fun m -> m.binding == lam) members then ()
       else match lam with
       | Lam.Lvar id | Lam.Lmutvar id ->
           Option.iter (fun m -> m.outside_direct_calls <- true) (lookup id)
       | Lam.Lapply {ap_func = Lam.Lvar id; ap_args; _} ->
           Option.iter (fun m ->
-            if nested || List.length ap_args <> m.arity then
+            if depth > binding_depth || List.length ap_args <> m.arity then
               m.outside_direct_calls <- true) (lookup id);
-          List.iter (outside nested) ap_args
-      | Lam.Lfunction fn -> outside true fn.body
-      | _ -> children (outside nested) lam
+          List.iter (outside depth) ap_args
+      | Lam.Lfunction fn -> outside (depth + 1) fn.body
+      | _ -> children (outside depth) lam
     in
     List.iter (function
-      | Lam_group.Recursive bindings -> List.iter (fun (_, e) -> outside false e) bindings
-      | Lam_group.Single (_, _, e) | Lam_group.Nop e -> outside false e) groups;
+      | Lam_group.Recursive bindings -> List.iter (fun (_, e) -> outside 0 e) bindings
+      | Lam_group.Single (_, _, e) | Lam_group.Nop e -> outside 0 e) groups;
     {members; reasons = List.sort_uniq compare !reasons}) all
 
 let debug groups =

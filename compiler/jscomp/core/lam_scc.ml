@@ -72,7 +72,7 @@ let hit_mask : Hash_set_ident_mask.t -> Lam.t -> bool =
 
 type bindings = (Ident.t * Lam.t) Nonempty_list.t
 
-let preprocess_deps groups : _ * Ident.t array * Vec_int.t array =
+let preprocess_deps ?(python = false) groups : _ * Ident.t array * Vec_int.t array =
   let len = List.length groups in
   let domain : _ Ident.Ordered_hash_map.t = Ident.Ordered_hash_map.create len in
   let mask = Hash_set_ident_mask.create len in
@@ -82,7 +82,11 @@ let preprocess_deps groups : _ * Ident.t array * Vec_int.t array =
       Hash_set_ident_mask.add_unmask mask x)
     groups;
   let int_mapping = Ident.Ordered_hash_map.to_sorted_array domain in
-  let node_vec = Array.make (Array.length int_mapping) (Vec_int.empty ()) in
+  (* Python classification needs independent adjacency lists. Keep the pinned
+     upstream allocation on the JavaScript path to preserve JS output. *)
+  let node_vec =
+    if python then Array.init (Array.length int_mapping) ~f:(fun _ -> Vec_int.empty ())
+    else Array.make (Array.length int_mapping) (Vec_int.empty ()) in
   Ident.Ordered_hash_map.iter domain ~f:(fun _id lam key_index ->
       let base_key = node_vec.(key_index) in
       ignore (hit_mask mask lam);
@@ -109,7 +113,7 @@ let sort_single_binding_group =
         group
 
 (** TODO: even for a singleton recursive function, tell whehter it is recursive or not ? *)
-let scc_bindings (groups : bindings) : bindings Nonempty_list.t =
+let scc_bindings ?(python = false) (groups : bindings) : bindings Nonempty_list.t =
   match groups with
   | [ _ ] ->
       [
@@ -118,7 +122,7 @@ let scc_bindings (groups : bindings) : bindings Nonempty_list.t =
       ]
   | _ :: _ ->
       let domain, int_mapping, node_vec =
-        preprocess_deps (Nonempty_list.to_list groups)
+        preprocess_deps ~python (Nonempty_list.to_list groups)
       in
       let clusters : Int_vec_vec.t = Scc.graph node_vec in
       if Int_vec_vec.length clusters <= 1 then

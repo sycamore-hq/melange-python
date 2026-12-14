@@ -45,4 +45,36 @@ let () =
   let groups = T.classify ~exports:[] [Lam_group.Recursive
     [f, fn (call g); g, fn (call f); h, fn (v x)]] in
   check "SCC partition" (List.length groups = 2);
+  (* Each mutable adjacency vector must belong to exactly one vertex. *)
+  let even = id "even" and odd = id "odd" and a = id "a" and b = id "b"
+  and c = id "c" and helper = id "helper" in
+  let names (group:T.group) = List.sort String.compare
+    (List.map (fun (m:T.member) -> Ident.name m.id) group.members) in
+  let disjoint a_body = T.classify ~exports:[] [Lam_group.Recursive [
+    even, fn (call odd); odd, fn (call even); a, fn a_body;
+    b, fn (call c); c, fn (call a); helper, fn (v x)]] in
+  List.iter (fun (body, a_eligible) ->
+    let groups = disjoint body in
+    check "exact disjoint SCC membership"
+      (List.sort compare (List.map names groups) = [["a"; "b"; "c"]; ["even"; "odd"]; ["helper"]]);
+    check "independent even/odd eligibility"
+      (T.eligible (List.find (fun g -> names g = ["even"; "odd"]) groups));
+    check "other cycle eligibility"
+      (T.eligible (List.find (fun g -> names g = ["a"; "b"; "c"]) groups) = a_eligible))
+    [call b, true; Lam.seq (call b) (v x), false];
+  let flags (group:T.group) = List.sort String.compare (List.filter_map
+    (fun (m:T.member) -> if m.outside_direct_calls then Some (Ident.name m.id) else None)
+    group.members) in
+  List.iter (fun args ->
+    let group = pair (call_args g args) in
+    check "internal arity mismatch flag" (flags group = ["g"])) [[]; [v x; v x]];
+  let group = List.hd (T.classify ~exports:[]
+    [Lam_group.Recursive [f, fn (v g); g, v f]]) in
+  check "non-function initializer flags both members" (flags group = ["f"; "g"]);
+  let local body = T.classify ~exports:[] [Lam_group.Single (Strict, id "local",
+    fn (Lam.letrec [even, fn (call odd); odd, fn (call even)] body))] in
+  let group = List.hd (local (call even)) in
+  check "local direct call is not a capture" (T.eligible group && flags group = []);
+  let group = List.hd (local (fn (call even))) in
+  check "nested closure captures local member" (T.eligible group && flags group = ["even"]);
   print_endline "TCO group unit tests: ok"
