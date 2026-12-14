@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: MIT
+# Preserve original whitespace in verbatim upstream test copies.
+array_test.ml whitespace=-blank-at-eof
+hashtbl_test.ml whitespace=-blank-at-eol

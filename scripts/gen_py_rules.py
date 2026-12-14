@@ -72,7 +72,7 @@ def dependencies(package):
     return ordered, deps
 
 
-def generate(package, *, ppx=None, py_library=False):
+def generate(package, *, ppx=None, py_library=False, mt_library=False):
     if ppx not in (None, "melppx"):
         raise ValueError("ppx must be melppx")
     package = package.resolve()
@@ -118,6 +118,13 @@ def generate(package, *, ppx=None, py_library=False):
         copy_rule('dist/.melange-python-cmj', 'py.cmj',
                   f'../../{root}/lib/py/.melange-python-cmj/py.cmj')
         common += ['dist/Py.cmi', 'dist/Py.py', 'dist/.melange-python-cmj/py.cmj']
+
+    if mt_library:
+        copy_rule('dist', 'mt.cmi', f'../{root}/tests/mt-py/dist/mt.cmi')
+        copy_rule('dist', 'Mt.py', f'../{root}/tests/mt-py/dist/Mt.py')
+        copy_rule('dist/.melange-python-cmj', 'mt.cmj',
+                  f'../../{root}/tests/mt-py/dist/.melange-python-cmj/mt.cmj')
+        common += ['dist/mt.cmi', 'dist/Mt.py', 'dist/.melange-python-cmj/mt.cmj']
 
     for filename in ordered:
         stem, extension = os.path.splitext(filename)
@@ -204,17 +211,18 @@ def main():
     parser.add_argument('package', type=Path)
     parser.add_argument('--ppx', choices=['melppx'])
     parser.add_argument('--py-library', action='store_true')
+    parser.add_argument('--mt-library', action='store_true', help='use tests/mt-py harness')
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--stdlib', action='store_true', help='isolated M5 Stdlib bootstrap rules')
     args = parser.parse_args()
     try:
         if args.stdlib:
             from stdlib_py import generate as generate_stdlib
-            if args.ppx or args.py_library:
+            if args.ppx or args.py_library or args.mt_library:
                 raise ValueError('--stdlib cannot be combined with package FFI options')
             content = generate_stdlib(args.package)
         else:
-            content = generate(args.package, ppx=args.ppx, py_library=args.py_library)
+            content = generate(args.package, ppx=args.ppx, py_library=args.py_library, mt_library=args.mt_library)
         target = args.package / 'dune.inc'
         if args.check:
             if not target.exists() or target.read_text() != content:
@@ -223,6 +231,8 @@ def main():
                     options.append('--stdlib')
                 if args.py_library:
                     options.append('--py-library')
+                if args.mt_library:
+                    options.append('--mt-library')
                 repair = shlex.join([sys.executable, sys.argv[0], *options,
                                      '--', str(args.package)])
                 parser.exit(1, f'{target}: stale; run {repair}\n')
