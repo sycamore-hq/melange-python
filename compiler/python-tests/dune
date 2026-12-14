@@ -34,3 +34,10 @@
  (modules ffi_payload_probe)
  (libraries melangelib melange_ffi)
  (flags :standard -open Melange_compiler_libs))
+
+(copy_files ../../tests/tco/groups_test.ml)
+(test
+ (name groups_test)
+ (modules groups_test)
+ (libraries melangelib)
+ (flags :standard -open Melange_compiler_libs))

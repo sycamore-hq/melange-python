@@ -128,3 +128,7 @@ jscomp/stdlib/random.cppo.mli
 jscomp/stdlib/hashtbl.cppo.ml
 
 jscomp/core/mel_ast_invariant.cppo.ml
+
+# NAT-818: independent adjacency vectors only for Python SCC classification.
+jscomp/core/lam_scc.ml
+jscomp/core/lam_scc.mli
