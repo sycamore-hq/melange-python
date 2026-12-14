@@ -310,10 +310,10 @@ last element; absent membership queries, all-true `for_all`, all-false `exists`,
 and equal lists force full scans. Physical association probes reuse the last
 key object. Sequence probes consume their producers completely.
 
-| List / ListLabels operation | Measured size/result | Remaining stack behavior before M6 |
+| List / ListLabels operation | Measured size/result | Stack behavior after NAT-819 |
 | --- | --- | --- |
-| `concat_map` | 100 singleton results succeed; 3,000 raise `RecursionError` | Mutually recursive emitted helpers consume stack per outer element. Native OCaml 5.3.0 completes 3,000. |
-| `mem`, `memq`, `mem_assoc`, `mem_assq`, `for_all`, `for_all2`, `exists`, `exists2`, `equal` | Full scans of 100 succeed; 3,000 raise `RecursionError` | Recursive calls inside short-circuit expressions are not self-tail loops. Early termination can still complete on large lists. Native OCaml completes these full scans. |
+| `concat_map` | 100 and 3,000 singleton results succeed | NAT-819 dispatches the mutually recursive helpers without growing the stack. |
+| `mem`, `memq`, `mem_assoc`, `mem_assq`, `for_all`, `for_all2`, `exists`, `exists2`, `equal` | Full scans of 100 and 3,000 succeed | NAT-819 preserves tail positions in Boolean right operands, enabling the self-tail loops. Early termination also completes on large lists. |
 | `fold_right`, `fold_right2`, `combine`, `split`, `split_map`, `remove_assoc`, `remove_assq`, `flatten` / `concat` | 100 succeeds; 3,000 raises `RecursionError` | Linear non-tail depth. Flatten/concat count outer singleton lists; removals scan for an absent key. |
 | `merge` | Interleaved lists of 100 each succeed; 3,000 each raise `RecursionError` | Linear in merged prefix. |
 | All other public List operations listed below | 100 and 3,000 complete | This result covers the stated probe inputs and callbacks, not arbitrary callback stack use. |

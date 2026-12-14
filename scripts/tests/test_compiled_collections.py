@@ -151,8 +151,7 @@ LIST_STACK_OPS = {
 
 
 LIST_STACK_LIMITED = set('''
-concat flatten equal concat_map fold_right fold_right2 for_all exists for_all2
-exists2 mem memq mem_assoc mem_assq remove_assoc remove_assq split split_map
+concat flatten fold_right fold_right2 remove_assoc remove_assq split split_map
 combine merge
 '''.split())
 
