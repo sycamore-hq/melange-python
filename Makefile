@@ -1,4 +1,4 @@
-.PHONY: test test-upstream test-upstream-smoke check-no-js crosscheck-native
+.PHONY: test test-upstream test-upstream-smoke check-no-js check-no-recursion-limit crosscheck-native
 
 # setup-dev.sh creates .venv when the system Python cannot install pytest.
 ifneq ($(wildcard .venv/bin/python),)
@@ -9,6 +9,7 @@ endif
 
 # Project tests, outside the vendored compiler sources.
 test:
+	$(PYTHON) scripts/check-no-recursion-limit.py
 	$(PYTHON) scripts/check-stdlib-status.py
 	dune build @stdlib-py/cmi @runtest
 	$(PYTHON) scripts/runtime_prims.py --check
@@ -28,3 +29,6 @@ check-no-js:
 # Shared semantics against the pinned native OCaml toolchain.
 crosscheck-native:
 	./scripts/crosscheck-native.sh
+
+check-no-recursion-limit:
+	$(PYTHON) scripts/check-no-recursion-limit.py

@@ -33,3 +33,5 @@ jobs:
         run: opam exec -- make test-upstream
       - name: Check for handwritten JavaScript
         run: opam exec -- make check-no-js
+      - name: Check for recursion limit changes
+        run: opam exec -- make check-no-recursion-limit

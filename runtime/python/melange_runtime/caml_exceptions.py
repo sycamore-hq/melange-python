@@ -279,7 +279,11 @@ def _drain_before_uncaught():
 def _report_caml_uncaught(err):
     from .caml_string import encode
     sys.stdout.flush()
-    message = f"Fatal error: exception {_uncaught_message(err.value)}\n"
+    # Actual stack exhaustion has native fatal spelling; explicitly raised
+    # OCaml values still use Printexc (including registered printers).
+    detail = ("Stack_overflow" if isinstance(err, RecursionError)
+              else _uncaught_message(err.value))
+    message = f"Fatal error: exception {detail}\n"
     if hasattr(sys.stderr, "buffer"):
         sys.stderr.buffer.write(encode(message))
     else:
@@ -301,7 +305,7 @@ def _fatal_shutdown(error):
     from . import caml_sys
     try:
         _drain_before_uncaught()
-        if isinstance(error, CamlError):
+        if isinstance(error, (CamlError, RecursionError)):
             _report_caml_uncaught(error)
             status = 2
         else:
@@ -317,11 +321,12 @@ def _fatal_shutdown(error):
 def handle_uncaught(err):
     """Only a compiled __main__ invokes this process-boundary helper.
 
-    OCaml failures report and exit. Raw Exception values retry shutdown, then
-    return so the generated handler can bare-raise the original exception.
+    OCaml failures and recursion exhaustion report and exit. Other raw
+    Exception values retry shutdown, then return so the generated handler can
+    bare-raise the original exception.
     Imports and host Python exception-display hooks are never intercepted.
     """
-    if isinstance(err, CamlError):
+    if isinstance(err, (CamlError, RecursionError)):
         sys.exit(_fatal_shutdown(err))
     from . import caml_sys
     try:
