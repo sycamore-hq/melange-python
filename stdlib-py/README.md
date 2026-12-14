@@ -121,3 +121,8 @@ Round-5 reentrant exits preserve OCaml exception handlers through 32 direct drai
 levels, then use the bounded-stack trampoline. Lazy values never cache process
 control. Explicit/normal fatal shutdown share retry-before-report handling,
 including the complete raw-error/status-override regression matrix.
+
+Round-6 fatal handling is scoped to compiled __main__ execution. Imports never
+replace sys.excepthook; handled console exceptions, host atexit cleanup and
+KeyboardInterrupt SIGINT status remain native Python behavior. Compiled-main
+CamlError/raw failure paths also permit host cleanup after their OCaml retry.

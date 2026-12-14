@@ -112,48 +112,6 @@ def test_reentrant_exit_uses_bounded_frames_then_heap_snapshots(monkeypatch):
     assert not caml_sys._exit_drain_active
 
 
-@pytest.mark.parametrize("ocaml", [False, True])
-def test_excepthook_uses_shared_retry_before_reporting(monkeypatch, capsys, ocaml):
-    import os
-    from melange_runtime import caml_sys
-    events = []
-    error = exn.CamlError(exn.Not_found) if ocaml else ValueError("original")
-    monkeypatch.setattr(exn, "_shutdown_finished", False)
-    monkeypatch.setitem(exn._named_values, "Pervasives.do_at_exit",
-                        lambda _: events.append("drained"))
-    monkeypatch.setattr(caml_sys, "flush_exit_streams", lambda: events.append("flushed"))
-    monkeypatch.setattr(os, "_exit", lambda code: events.append(("exit", code)))
-    exn._shutdown_excepthook(type(error), error, None)
-    assert events[0] == "drained"
-    assert events[-1] == ("exit", 2 if ocaml else 1)
-    text = capsys.readouterr().err
-    assert ("Fatal error: exception Not_found" if ocaml else "ValueError: original") in text
-
-
-def test_excepthook_delegates_without_ocaml_shutdown(monkeypatch):
-    calls = []
-    monkeypatch.delitem(exn._named_values, "Pervasives.do_at_exit", raising=False)
-    monkeypatch.setattr(exn, "_prior_excepthook", lambda *args: calls.append(args))
-    error = ValueError("original")
-    exn._shutdown_excepthook(ValueError, error, None)
-    assert calls == [(ValueError, error, None)]
-
-
-def test_raw_excepthook_preserves_prior_reporter_after_retry(monkeypatch):
-    import os
-    from melange_runtime import caml_sys
-    events = []
-    original = ValueError("original")
-    monkeypatch.setattr(exn, "_shutdown_finished", False)
-    monkeypatch.setitem(exn._named_values, "Pervasives.do_at_exit",
-                        lambda _: events.append("retry"))
-    monkeypatch.setattr(exn, "_prior_excepthook",
-                        lambda kind, error, tb: events.append(("reported", error)))
-    monkeypatch.setattr(caml_sys, "flush_exit_streams", lambda: events.append("flush"))
-    monkeypatch.setattr(os, "_exit", lambda code: events.append(("exit", code)))
-    exn._shutdown_excepthook(ValueError, original, None)
-    assert events == ["retry", ("reported", original), "flush", ("exit", 1)]
-
 
 def test_fatal_printer_exit_uses_same_status_path(monkeypatch, capsys):
     from melange_runtime import caml_sys
@@ -164,4 +122,29 @@ def test_fatal_printer_exit_uses_same_status_path(monkeypatch, capsys):
     monkeypatch.setitem(exn._named_values, "Printexc.to_string", printer)
     monkeypatch.setattr(caml_sys, "flush_exit_streams", lambda: None)
     assert exn._fatal_shutdown(exn.CamlError(exn.Not_found)) == 9
+    assert capsys.readouterr().err == ""
+
+
+def test_main_raw_boundary_retries_without_reporting(monkeypatch, capsys):
+    from melange_runtime import caml_sys
+    events = []
+    monkeypatch.setattr(exn, "_shutdown_finished", False)
+    monkeypatch.setitem(exn._named_values, "Pervasives.do_at_exit",
+                        lambda _: events.append("retry"))
+    monkeypatch.setattr(caml_sys, "flush_exit_streams", lambda: events.append("flush"))
+    assert exn.handle_uncaught(ValueError("original")) is None
+    assert events == ["retry", "flush"]
+    assert capsys.readouterr().err == ""
+
+
+def test_main_raw_boundary_propagates_callback_exit(monkeypatch, capsys):
+    from melange_runtime import caml_sys
+    monkeypatch.setattr(exn, "_shutdown_finished", False)
+    def callback(_):
+        raise SystemExit(9)
+    monkeypatch.setitem(exn._named_values, "Pervasives.do_at_exit", callback)
+    monkeypatch.setattr(caml_sys, "flush_exit_streams", lambda: None)
+    with pytest.raises(SystemExit) as caught:
+        exn.handle_uncaught(ValueError("original"))
+    assert caught.value.code == 9
     assert capsys.readouterr().err == ""

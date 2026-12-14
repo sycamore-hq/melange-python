@@ -296,7 +296,7 @@ def _exit_status(code):
     return 1
 
 
-def _fatal_shutdown(error, raw_reporter=None):
+def _fatal_shutdown(error):
     """Retry callbacks before choosing or reporting either failure kind."""
     from . import caml_sys
     try:
@@ -305,11 +305,8 @@ def _fatal_shutdown(error, raw_reporter=None):
             _report_caml_uncaught(error)
             status = 2
         else:
-            if raw_reporter is None:
-                import traceback
-                traceback.print_exception(error, file=sys.stderr)
-            else:
-                raw_reporter(type(error), error, error.__traceback__)
+            import traceback
+            traceback.print_exception(error, file=sys.stderr)
             status = 1
     except SystemExit as control:
         status = _exit_status(control.code)
@@ -318,25 +315,19 @@ def _fatal_shutdown(error, raw_reporter=None):
 
 
 def handle_uncaught(err):
-    """The generated entry-point boundary shares the fatal-shutdown sequence."""
-    sys.exit(_fatal_shutdown(err))
+    """Only a compiled __main__ invokes this process-boundary helper.
 
-
-_prior_excepthook = None
-_excepthook_installed = False
-
-
-def _shutdown_excepthook(kind, error, tb):
-    if "Pervasives.do_at_exit" not in _named_values:
-        prior = _prior_excepthook or sys.__excepthook__
-        return prior(kind, error, tb)
-    error.__traceback__ = tb
-    prior = _prior_excepthook or sys.__excepthook__
-    status = _fatal_shutdown(error, raw_reporter=prior)
-    # sys.excepthook's return value cannot override CPython's default status 1.
-    # This boundary must preserve callback exit codes and OCaml's status 2.
-    import os
-    os._exit(status)
+    OCaml failures report and exit. Raw Exception values retry shutdown, then
+    return so the generated handler can bare-raise the original exception.
+    Imports and host Python exception-display hooks are never intercepted.
+    """
+    if isinstance(err, CamlError):
+        sys.exit(_fatal_shutdown(err))
+    from . import caml_sys
+    try:
+        _drain_before_uncaught()
+    finally:
+        caml_sys.flush_exit_streams()
 
 
 def caml_exn_slot_id(value):
@@ -400,18 +391,13 @@ def caml_ml_debug_info_status(_unit=None):
 def caml_register_named_value(name, value):
     _named_values[name] = value
     if name == "Pervasives.do_at_exit":
-        global _prior_excepthook, _excepthook_installed
         import atexit
-        if not _excepthook_installed:
-            _prior_excepthook = sys.excepthook
-            sys.excepthook = _shutdown_excepthook
-            _excepthook_installed = True
         atexit.register(_run_at_exit, value)
 
 
 def _run_at_exit(callback):
     # CPython ignores exceptions in atexit callbacks, so non-normal termination
-    # uses the same retry-before-report sequence as sys.excepthook.
+    # uses the same retry-before-report sequence as the compiled main boundary.
     global _shutdown_finished
     if _shutdown_finished:
         return

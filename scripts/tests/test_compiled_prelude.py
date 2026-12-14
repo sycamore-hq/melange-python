@@ -166,3 +166,112 @@ def test_raw_shutdown_failure_retries_callbacks_and_preserves_status(
         assert b"ValueError: invalid literal for int() with base 10: 'secondary'" not in result.stderr
     else:
         assert result.stderr == b""
+
+    if explicit:
+        embedded = subprocess.run(
+            [sys.executable, '-c',
+             'import atexit, runpy; atexit.register(print, "host cleanup"); '
+             'runpy.run_path("Main.py", run_name="__main__")'],
+            cwd=tmp_path, env=env, capture_output=True)
+        assert embedded.returncode == status, embedded.stderr
+        assert embedded.stdout == output + b"host cleanup\n"
+        if diagnostic:
+            assert b"ValueError: invalid literal for int() with base 10: 'bad'" in embedded.stderr
+            assert b"ValueError: invalid literal for int() with base 10: 'secondary'" not in embedded.stderr
+        else:
+            assert embedded.stderr == b""
+
+
+@pytest.mark.parametrize("source, expected_output, diagnostic, status", [
+    ('import Stdlib, code; code.InteractiveConsole().push("1/0"); print("still running")',
+     b"still running\n", b"ZeroDivisionError", 0),
+    ('import Stdlib, atexit; atexit.register(print, "host cleanup"); int("bad")',
+     b"host cleanup\n", b"ValueError", 1),
+    ('import atexit; atexit.register(print, "host cleanup"); import Stdlib; int("bad")',
+     b"host cleanup\n", b"ValueError", 1),
+    ('import atexit; atexit.register(print, "host cleanup"); import Stdlib',
+     b"host cleanup\n", b"", 0),
+    ('import Stdlib, atexit; atexit.register(print, "host cleanup")',
+     b"host cleanup\n", b"", 0),
+    ('import Stdlib; raise KeyboardInterrupt',
+     b"", b"KeyboardInterrupt", "sigint"),
+    ('import sys, atexit; hook = lambda *args: print("host reporter"); '
+     'sys.excepthook = hook; atexit.register(print, "host cleanup"); '
+     'import Stdlib; assert sys.excepthook is hook; int("bad")',
+     b"host reporter\nhost cleanup\n", b"", 1),
+])
+def test_imported_prelude_preserves_host_python_lifecycle(
+        source, expected_output, diagnostic, status):
+    import signal
+    subprocess.run(['dune', 'build', '@stdlib-py/prelude'], cwd=ROOT, check=True)
+    env = dict(os.environ)
+    env.pop('PYTHONPATH', None)
+    dist = ROOT / '_build/default/stdlib-py/dist'
+    if status == "sigint":
+        baseline = subprocess.run([sys.executable, '-c', 'raise KeyboardInterrupt'],
+                                  env=env, capture_output=True)
+        assert baseline.returncode == -signal.SIGINT
+        status = baseline.returncode
+    result = subprocess.run([sys.executable, '-c', source], cwd=dist, env=env,
+                            capture_output=True)
+    assert result.returncode == status, result.stderr
+    assert result.stdout == expected_output
+    if diagnostic:
+        assert diagnostic in result.stderr
+    else:
+        assert result.stderr == b""
+    assert b"Fatal error:" not in result.stderr
+    assert b"Exception ignored in atexit" not in result.stderr
+
+
+@pytest.mark.parametrize("failure_kind", ["raw", "ocaml", "interrupt"])
+def test_compiled_main_fatal_boundary_runs_host_cleanup(tmp_path, failure_kind):
+    import shutil
+    import signal
+    subprocess.run(['dune', 'build', '@stdlib-py/prelude', 'compiler/bin/melppx.exe'],
+                   cwd=ROOT, check=True)
+    build = ROOT / '_build/default'
+    failure = {
+        "ocaml": 'failwith "boom"',
+        "raw": """ignore ([%py.raw "int('bad')"] : int)""",
+        "interrupt": """ignore ([%py.raw "(_ for _ in ()).throw(KeyboardInterrupt())"] : int)""",
+    }[failure_kind]
+    (tmp_path / 'main.ml').write_text(
+        'let () = at_exit (fun () -> print_endline "older"); ' + failure + '\n')
+    env = dict(os.environ, MELANGELIB=str(build / 'stdlib-py/dist'))
+    env.pop('PYTHONPATH', None)
+    subprocess.run([str(build / 'compiler/bin/melpy_main.exe'), '--target', 'python',
+                    '-ppx', str(build / 'compiler/bin/melppx.exe'),
+                    '-o', 'Main.py', 'main.ml'], cwd=tmp_path, env=env, check=True)
+    for path in (build / 'stdlib-py/dist').glob('*.py'):
+        shutil.copyfile(path, tmp_path / path.name)
+    subprocess.run([sys.executable, str(ROOT / 'scripts/install-python-runtime.py'),
+                    str(ROOT / 'runtime/python/melange_runtime'), str(tmp_path)], check=True)
+    result = subprocess.run([sys.executable, '-c',
+        'import atexit, runpy; atexit.register(print, "host cleanup"); '
+        'runpy.run_path("Main.py", run_name="__main__")'],
+        cwd=tmp_path, env=env, capture_output=True)
+    expected_status = {"ocaml": 2, "raw": 1, "interrupt": -signal.SIGINT}[failure_kind]
+    assert result.returncode == expected_status, result.stderr
+    assert result.stdout == b"older\nhost cleanup\n"
+    if failure_kind == "ocaml":
+        assert result.stderr == b'Fatal error: exception Failure("boom")\n'
+    elif failure_kind == "interrupt":
+        assert b"KeyboardInterrupt" in result.stderr
+        assert b"Fatal error:" not in result.stderr
+    else:
+        assert b"ValueError: invalid literal for int() with base 10: 'bad'" in result.stderr
+        assert b"Exception ignored" not in result.stderr
+        imported = subprocess.run([sys.executable, '-c', '''
+import sys
+original = sys.excepthook
+try:
+    import Main
+except ValueError:
+    print("caught", flush=True)
+assert sys.excepthook is original
+print("running", flush=True)
+'''], cwd=tmp_path, env=env, capture_output=True)
+        assert imported.returncode == 0, imported.stderr
+        assert imported.stdout == b"caught\nrunning\nolder\n"
+        assert imported.stderr == b""

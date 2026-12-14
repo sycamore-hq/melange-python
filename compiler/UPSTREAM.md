@@ -684,3 +684,8 @@ runtime primitives, using a private BaseException control signal and heap
 snapshot stack for repeated reentrant exit. The already listed Stdlib source
 and Python dispatcher entries cover these edits; the JS branch hashes and
 upstream modification inventory remain unchanged.
+
+NAT-812 Round 6 broadens the Python module-scope entry guard to Exception while
+handling failures only under __main__; imported units rethrow unchanged. This
+uses the already listed Python lowerer and retains module-scope exports. The
+runtime no longer installs a process-wide excepthook. JS output is unchanged.

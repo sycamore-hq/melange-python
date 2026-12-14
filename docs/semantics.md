@@ -225,18 +225,28 @@ preserving embedded-Python teardown. Uncaught OCaml exceptions consult compiled 
 printer failures fall back to earlier registered printers or default formatting.
 
 
-A shared fatal-shutdown sequence serves the generated OCaml error boundary,
-`sys.excepthook` for explicit exits/raw main failures, and normal `atexit`.
-Raw Python failures retry the remaining callback stack once before reporting
-the original Python traceback and exiting 1. A secondary
-callback failure is suppressed; a pending callback's exit status overrides the
-original error without a traceback. OCaml/Python streams are flushed before
-the final `os._exit`. The compiled subprocess tests cover the exact
-`[%py.raw "int('bad')"]` case on normal return and explicit `exit 0`.
+Fatal program handling is scoped to the generated compiled __main__ boundary.
+Its module-scope try suite catches Exception only; imports immediately rethrow
+unchanged, and KeyboardInterrupt/SystemExit bypass it. Main failures retry the
+remaining OCaml callbacks once before any diagnostic. An overriding callback
+exit raises ordinary SystemExit(N). OCaml failures print through Printexc and
+raise SystemExit(2); raw Python failures bare-raise the original exception so
+the unchanged host exception machinery prints its traceback and exits 1.
+All these paths allow Python host atexit cleanup to run.
 
+Importing Stdlib never installs or changes a process-wide sys.excepthook.
+InteractiveConsole errors remain handled by the host; host ValueError cleanup
+and native KeyboardInterrupt SIGINT status are preserved. The normal OCaml
+atexit hook returns cleanly for empty/successful callback lists. Hard exit is
+used only to enforce an abnormal outcome from an OCaml callback during actual
+interpreter teardown. Secondary callback failures are suppressed; a pending
+callback exit overrides the original failure before any diagnostic.
+The compiled subprocess tests cover the full raw-error matrix on normal return
+and explicit exit, including host cleanup after compiled-main failures.
 
-Lazy forcing never caches `SystemExit` or the private reentrant-exit signal.
+Lazy forcing never caches SystemExit or the private reentrant-exit signal.
 It restores the unforced state and rethrows process control. Genuine OCaml
-callback failures still cache their original exception payload. The prior Python
-excepthook remains the raw diagnostic reporter after cleanup and is delegated
-to directly when no OCaml shutdown callback is registered.
+callback failures still cache their original exception payload. The host keeps
+its original exception-display hook and teardown lifecycle. Subprocess tests
+cover cleanup registered before and after importing Stdlib, handled console
+errors, custom host reporters, imported-module failures, and SIGINT status.

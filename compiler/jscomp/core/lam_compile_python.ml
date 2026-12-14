@@ -1179,12 +1179,12 @@ let render ~typing_env ~signature ~exports ~dependencies ~required_globals group
         Py.Attr (Py.Name "caml_exceptions", "COMPILED_MODULE_MARKER"));
       Py.Assign ("__melange_is_main", Py.Compare (Py.Eq,
         Py.Name "__name__", Py.Str "__main__"));
-      Py.Try {body; handlers = [{Py.type_ = Some
-          (Py.Attr (Py.Name "caml_exceptions", "CamlError"));
+      Py.Try {body; handlers = [{Py.type_ = Some (Py.Name "Exception");
         name = Some "__melange_uncaught";
         body = [Py.If (Py.Name "__melange_is_main",
           [Py.Expr (Py.Runtime ("caml_exceptions.handle_uncaught",
-            [Py.Name "__melange_uncaught"]))],
+            [Py.Name "__melange_uncaught"]));
+           Py.Raise {exc = None; cause = None}],
           [Py.Raise {exc = None; cause = None}])]}];
         orelse = None; finalbody = None}] in
   let program = Py_pass_scope.apply program in
