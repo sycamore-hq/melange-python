@@ -59,7 +59,48 @@ let check_undefined () =
   assert (A.getUndefined unsafe 0 = Some ());
   assert (A.getUndefined unsafe 1 = None)
 
+type hole_holder = { slots : int option array; label : int; extra : int }
+let relabel holder = { holder with label = 1 }
+
+let check_hole_structure () =
+  let mk () : int option array = Belt.Array.makeUninitialized 1 in
+  let hole = mk () and explicit = [|None|] in
+  assert (mk () = mk () && mk () = [|None|]);
+  assert (not (hole <> explicit));
+  assert (compare (mk ()) [|None|] = 0 && compare (mk ()) (mk ()) = 0);
+  assert (hole <= explicit && hole >= explicit);
+  assert (not (hole < explicit || hole > explicit));
+  assert (Hashtbl.hash (mk ()) = Hashtbl.hash [|None|]);
+  assert (Hashtbl.hash (mk ()) = Hashtbl.hash (mk ()));
+  assert (Hashtbl.seeded_hash 42 hole = Hashtbl.seeded_hash 42 explicit);
+  assert (Hashtbl.hash_param 2 2 hole = Hashtbl.hash_param 2 2 explicit);
+  assert ([Some hole, [|hole|]] = [Some explicit, [|explicit|]]);
+  assert (Hashtbl.hash [Some hole, [|hole|]] = Hashtbl.hash [Some explicit, [|explicit|]]);
+  assert (Belt.Array.getUndefined hole 0 = None);
+  assert (Belt.Array.getUndefined explicit 0 = Some None);
+  (* min/max return an original array, preserving its host-slot distinction. *)
+  assert (Belt.Array.getUndefined (min hole explicit) 0 = None);
+  assert (Belt.Array.getUndefined (max explicit hole) 0 = Some None);
+  List.iter (fun copied ->
+    assert (copied = explicit && compare copied explicit = 0);
+    assert (Hashtbl.hash copied = Hashtbl.hash explicit);
+    assert (Belt.Array.getUndefined copied 0 = None))
+    [Belt.Array.copy hole; Array.copy hole; Array.sub hole 0 1;
+     Array.append hole [||]; Array.concat [hole]];
+  let dst = [|Some 1|] in
+  Array.blit hole 0 dst 0 1;
+  assert (dst = explicit && Belt.Array.getUndefined dst 0 = None);
+  let copied_record = relabel {slots=hole; label=0; extra=2} in
+  let expected_record = {slots=explicit; label=1; extra=2} in
+  assert (copied_record = expected_record);
+  assert (Hashtbl.hash copied_record = Hashtbl.hash expected_record);
+  assert (Belt.Array.getUndefined copied_record.slots 0 = None);
+  assert (Array.to_list hole = [None]);
+  assert (String.concat "," (Array.to_list (Array.map
+    (fun x -> if Belt.Option.isNone x then "None" else "Some") hole)) = "None")
+
 let () =
+  check_hole_structure ();
   check_mutable_lists ();
   check_undefined ();
   let a = Belt.List.toArray (Belt.List.map [3; 1; 2] (fun x -> x + 1)) in

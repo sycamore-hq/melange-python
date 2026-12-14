@@ -10,6 +10,7 @@ import weakref
 from types import ModuleType, SimpleNamespace
 from .caml_exceptions import constructor_id, CamlError, _ExnId
 from .caml_block import Block
+from .caml_array import UNINITIALIZED
 from .caml_lazy import is_cell, unwrap_forward
 from .caml_option import NONE, SomeBox
 from .caml_polyvar import _PolyTag
@@ -61,7 +62,11 @@ def _foreign_id(value):
 def _unwrap(value):
     while isinstance(value, CamlError):
         value = value.value
-    return unwrap_forward(value)
+    value = unwrap_forward(value)
+    # Indexed array reads project host holes to option None. Structural
+    # comparison and hashing must observe the same OCaml value, without
+    # rewriting the slot (getUndefined and shallow copies retain its hole).
+    return NONE if value is UNINITIALIZED else value
 
 
 def _logical(value):
