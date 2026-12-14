@@ -80,3 +80,89 @@ def test_failure_retries_do_not_retain_thunk_or_grow_tracebacks(foreign):
     assert depths[10] == depths[10000]
     assert depths[10000] <= 4
     assert "VAL" in cell and cell["VAL"] is not ref()
+
+
+@pytest.mark.parametrize("graph", ["context", "cause", "group", "cycle"])
+def test_retained_exception_graph_releases_thunk_and_capture(graph):
+    import gc
+    import weakref
+
+    class Resource:
+        pass
+
+    if graph == "group":
+        error = BaseExceptionGroup("outer", [
+            KeyError("leaf"),
+            BaseExceptionGroup("nested", [KeyboardInterrupt("control")]),
+        ])
+    else:
+        error = ValueError("cached")
+
+    def make_cell():
+        resource = Resource()
+
+        def thunk(_unit):
+            # This local would keep the capture alive through any retained frame.
+            capture = resource
+            assert capture is resource
+            try:
+                if graph == "group":
+                    raise error.exceptions[0]
+                raise KeyError("context")
+            except BaseException as context:
+                if graph == "cycle":
+                    context.__cause__ = error
+                if graph == "cause":
+                    raise error from context
+                raise error
+
+        return (lazy.from_fun(thunk), weakref.ref(thunk), weakref.ref(resource))
+
+    value, thunk_ref, capture_ref = make_cell()
+    depths = []
+    for i in range(10001):
+        try:
+            lazy.caml_lazy_force(value)
+        except BaseException as caught:
+            assert caught is error
+            if i in (10, 10000):
+                depth, tb = 0, caught.__traceback__
+                while tb is not None:
+                    depth += 1
+                    tb = tb.tb_next
+                depths.append(depth)
+    gc.collect()
+    assert thunk_ref() is None
+    assert capture_ref() is None
+    assert depths[0] == depths[1] <= 4
+
+    pending, seen = [error], set()
+    while pending:
+        node = pending.pop()
+        if id(node) in seen:
+            continue
+        seen.add(id(node))
+        if node is not error:
+            assert node.__traceback__ is None
+        pending.extend(child for child in (node.__context__, node.__cause__)
+                       if child is not None)
+        if isinstance(node, BaseExceptionGroup):
+            pending.extend(node.exceptions)
+
+
+def test_from_fun_preserves_original_unit_thunk():
+    from melange_runtime import caml_compare as compare
+    calls = []
+    def thunk(unit):
+        assert unit is None
+        calls.append(1)
+        return 42
+    x, y = lazy.from_fun(thunk), lazy.from_fun(thunk)
+    assert x is not y
+    assert x["VAL"] is y["VAL"] is thunk
+    assert compare.caml_compare(x, y) == 0
+    with pytest.raises(exn.CamlError):
+        compare.caml_equal(x, y)
+    assert lazy.caml_lazy_force(x) == 42
+    assert not lazy.caml_lazy_is_val(y)
+    assert calls == [1]

@@ -53,7 +53,7 @@ The table is a conservative complete declaration handoff to those issues.
 | Int | `%addint`, `%andint`, `%asrint`, `%divint`, `%floatofint`, `%int64_to_int`, `%intoffloat`, `%lslint`, `%lsrint`, `%modint`, `%mulint`, `%negint`, `%orint`, `%predint`, `%subint`, `%succint`, `%xorint`, `caml_format_int`, `caml_hash` |
 | Int32 | `%int32_add`, `%int32_and`, `%int32_asr`, `%int32_div`, `%int32_lsl`, `%int32_lsr`, `%int32_mod`, `%int32_mul`, `%int32_neg`, `%int32_of_int`, `%int32_or`, `%int32_sub`, `%int32_to_int`, `%int32_xor`, `caml_hash`, `caml_int32_bits_of_float`, `caml_int32_float_of_bits`, `caml_int32_format`, `caml_int32_of_float`, `caml_int32_of_string`, `caml_int32_to_float` |
 | Int64 | `%int64_add`, `%int64_and`, `%int64_asr`, `%int64_div`, `%int64_lsl`, `%int64_lsr`, `%int64_mod`, `%int64_mul`, `%int64_neg`, `%int64_of_int`, `%int64_of_int32`, `%int64_of_nativeint`, `%int64_or`, `%int64_sub`, `%int64_to_int`, `%int64_to_int32`, `%int64_to_nativeint`, `%int64_xor`, `caml_hash`, `caml_int64_bits_of_float`, `caml_int64_float_of_bits`, `caml_int64_format`, `caml_int64_of_float`, `caml_int64_of_string`, `caml_int64_to_float` |
-| Lazy | `%lazy_force` |
+| Lazy | `%lazy_force`, `caml_lazy_from_fun` |
 | Mutex | `%reraise` |
 | Printexc | `%raise_with_backtrace`, `caml_backtrace_status`, `caml_exn_slot_id`, `caml_exn_slot_name`, `caml_exn_to_string`, `caml_get_exception_raw_backtrace`, `caml_record_backtrace`, `caml_register_named_value` |
 | Random | `caml_random_seed_digest`, `caml_sys_random_seed` |

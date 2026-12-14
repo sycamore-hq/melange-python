@@ -673,3 +673,8 @@ remain gated on the Python target; the upstream JavaScript sources are unchanged
 NAT-812 Round 2 adds Python-only shutdown guarding/registration and corrects the
 Python at_exit guard in the already listed Stdlib source. The preprocessed
 JavaScript branch and its recorded hashes remain unchanged.
+
+NAT-812 Round 3 replaces the Python-only at_exit closure chain/early completion
+guard with an iterative stack of once-only callback slots and reentrant drain
+snapshots. The existing Stdlib source entry covers this Python branch change;
+the JavaScript preprocessed source and recorded branch hashes are unchanged.

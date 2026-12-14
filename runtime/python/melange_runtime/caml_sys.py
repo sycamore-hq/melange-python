@@ -57,7 +57,7 @@ def caml_sys_time(_unit=None):
     return time.process_time()
 
 
-def caml_sys_exit(code):
+def flush_exit_streams():
     caml_io.flush_all()
     # Also flush output written directly to the host streams.
     for stream in (sys.stdout, sys.stderr):
@@ -65,6 +65,12 @@ def caml_sys_exit(code):
             stream.flush()
         except (OSError, ValueError):
             pass
+
+
+def caml_sys_exit(code):
+    from . import caml_exceptions
+    caml_exceptions._shutdown_finished = True
+    flush_exit_streams()
     sys.exit(code)
 
 

@@ -254,8 +254,29 @@ def _uncaught_message(value):
     return format_exception(value)
 
 
+_shutdown_finished = False
+
+
+def _drain_before_uncaught():
+    global _shutdown_finished
+    if _shutdown_finished:
+        return
+    try:
+        callback = _named_values.get("Pervasives.do_at_exit")
+        if callback is not None:
+            from .curry import _1
+            try:
+                _1(callback, None)
+            except CamlError:
+                # Native's fatal handler ignores a secondary callback failure.
+                pass
+    finally:
+        _shutdown_finished = True
+
+
 def handle_uncaught(err):
     """Report a program's uncaught CamlError and exit without a traceback."""
+    _drain_before_uncaught()
     from .caml_string import encode
     sys.stdout.flush()
     message = f"Fatal error: exception {_uncaught_message(err.value)}\n"
@@ -335,17 +356,27 @@ def caml_register_named_value(name, value):
 
 
 def _run_at_exit(callback):
-    from . import caml_io, curry
+    # CPython ignores SystemExit in atexit callbacks. Only this process-final
+    # boundary uses os._exit; ordinary completion returns to embedded Python.
+    global _shutdown_finished
+    if _shutdown_finished:
+        return
+    from . import caml_sys, curry
+    status = None
     try:
-        curry._1(callback, None)
-    except CamlError as error:
-        # atexit must not emit Python's "Exception ignored" traceback.
-        from .caml_string import encode
-        text = f"Fatal error: exception {_uncaught_message(error.value)}\n"
-        if hasattr(sys.stderr, "buffer"):
-            sys.stderr.buffer.write(encode(text))
-        else:
-            sys.stderr.write(text)
-        sys.stderr.flush()
+        try:
+            curry._1(callback, None)
+        except CamlError as error:
+            handle_uncaught(error)
+    except SystemExit as error:
+        status = error.code
     finally:
-        caml_io.flush_all()
+        _shutdown_finished = True
+        caml_sys.flush_exit_streams()
+    if status is not None:
+        import os
+        if not isinstance(status, int):
+            print(status, file=sys.stderr)
+            caml_sys.flush_exit_streams()
+            status = 1
+        os._exit(status)

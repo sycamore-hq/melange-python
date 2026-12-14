@@ -33,6 +33,7 @@ let runtime ~loc name args =
   | "caml_exn_fields" -> "caml_exceptions.caml_exn_fields"
   | "caml_get_current_callstack" -> "caml_exceptions.caml_get_current_callstack"
   | "caml_exn_to_string" -> "caml_exceptions.format_exception"
+  | "caml_lazy_from_fun" -> "caml_lazy.from_fun"
   | "caml_lazy_force" -> "caml_lazy.caml_lazy_force"
   | "caml_lazy_force_val" -> "caml_lazy.caml_lazy_force_val"
   | "caml_lazy_is_val" -> "caml_lazy.caml_lazy_is_val"

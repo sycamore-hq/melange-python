@@ -772,6 +772,12 @@ external atomic_compare_and_set : 'a atomic_t -> 'a -> 'a -> bool
   = "%atomic_cas"
 #endif
 
+#ifdef MELANGE_PYTHON
+(* Slots are cleared before invocation. A drain snapshots the current stack;
+   reentrant exit sees new registrations without repeating completed callbacks. *)
+let exit_callbacks = ref []
+let at_exit f = exit_callbacks := ref (Some f) :: !exit_callbacks
+#else
 let exit_function = ref flush_all
 
 #ifdef MELANGE
@@ -780,11 +786,7 @@ let at_exit f =
   let f_yet_to_run = ref true in
   let old_exit = !exit_function in
   let new_exit () =
-#ifdef MELANGE_PYTHON
-    if !f_yet_to_run then begin
-#else
     if not !f_yet_to_run then begin
-#endif
       f_yet_to_run := false;
       f()
     end;
@@ -804,16 +806,24 @@ let rec at_exit f =
   if not success then at_exit f
 #endif
 
+#endif
+
 let do_domain_local_at_exit = ref (fun () -> ())
 
 #ifdef MELANGE_PYTHON
-let exit_has_run = ref false
 let do_at_exit () =
-  if not !exit_has_run then begin
-    exit_has_run := true;
-    (!do_domain_local_at_exit) ();
-    (!exit_function) ()
-  end
+  (!do_domain_local_at_exit) ();
+  let pending = ref !exit_callbacks in
+  while (match !pending with [] -> false | _ -> true) do
+    match !pending with
+    | [] -> ()
+    | slot :: rest ->
+        pending := rest;
+        let callback = !slot in
+        slot := None;
+        match callback with None -> () | Some f -> f ()
+  done;
+  flush_all ()
 #else
 #ifdef MELANGE
 let do_at_exit () =

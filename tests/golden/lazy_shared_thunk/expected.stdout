@@ -1,0 +1,7 @@
+physical: false
+total: 0
+equal: compare: functional value
+less: compare: functional value
+distinct thunk: compare: functional value
+force: 1
+other remains unforced: true

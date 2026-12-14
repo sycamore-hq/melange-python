@@ -33,13 +33,41 @@ def unwrap_forward(value):
     return value
 
 
+def from_fun(thunk):
+    from .caml_block import Block
+    return Block({"LAZY_DONE": False, "VAL": thunk, "_unit_thunk": True},
+                 tag=246, fields=("LAZY_DONE", "VAL"))
+
+
+def _detach_exception_graph(error):
+    """Drop frames from all retained causes, contexts and exception-group leaves."""
+    pending, seen = [error], set()
+    while pending:
+        current = pending.pop()
+        if id(current) in seen:
+            continue
+        seen.add(id(current))
+        current.__traceback__ = None
+        for child in (current.__cause__, current.__context__):
+            if child is not None:
+                pending.append(child)
+        if isinstance(current, BaseExceptionGroup):
+            pending.extend(current.exceptions)
+        if isinstance(current, exn.CamlError):
+            value = current.value
+            if value.get("MEL_EXN_ID") == exn.PY_EXN_ERROR_ID:
+                child = value.get("_1")
+                if isinstance(child, BaseException):
+                    pending.append(child)
+
+
 def _raise_cached(value):
     if "_exception_value" in value:
         # Keep OCaml identity, not the Python wrapper and its caller traceback.
         raise exn.CamlError(value["_exception_value"]) from None
     error = value["_foreign_exception"]
-    error.__traceback__ = None
-    raise error from None
+    _detach_exception_graph(error)
+    raise error
 
 
 def caml_lazy_force(value):
@@ -53,12 +81,17 @@ def caml_lazy_force(value):
         return _raise_cached(value)
     value["_forcing"] = True
     try:
-        result = value["VAL"]()
+        if value.get("_unit_thunk", False):
+            from .curry import _1
+            result = _1(value["VAL"], None)
+        else:
+            result = value["VAL"]()
     except exn.CamlError as error:
+        _detach_exception_graph(error)
         value["_exception_value"] = error.value
         value["VAL"] = _FailedThunk()
     except BaseException as error:
-        error.__traceback__ = None
+        _detach_exception_graph(error)
         value["_foreign_exception"] = error
         value["VAL"] = _FailedThunk()
     else:

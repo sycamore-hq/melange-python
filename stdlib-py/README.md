@@ -107,3 +107,8 @@ Round-2 regressions cover explicit/normal shutdown callbacks, uncaught registere
 printers, bounded lazy retry tracebacks, and lazy structural semantics. Prelude
 Python artifacts are staged with matching hidden CMJs, preserving direct calls
 in golden, Cram and generated package builds.
+
+Round-3 shutdown tests include reentrant exit/status propagation, callback
+failures and 2,500 registrations with constant Python stack depth. Lazy.from_fun
+retains shared original thunks; cached foreign exception graphs release all
+traceback-held captures, including chained/grouped exceptions.

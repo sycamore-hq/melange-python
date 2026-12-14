@@ -54,3 +54,20 @@ def test_uncaught_printer_hook_and_fallback(monkeypatch):
 
     monkeypatch.setitem(exn._named_values, "Printexc.to_string", broken)
     assert exn._uncaught_message(exn.Not_found) == "Not_found"
+
+
+@pytest.mark.parametrize("status", [None, 0, 7])
+def test_shutdown_hook_flushes_before_hard_exit(monkeypatch, status):
+    import os
+    from melange_runtime import caml_sys
+    events = []
+    monkeypatch.setattr(exn, "_shutdown_finished", False)
+    monkeypatch.setattr(caml_sys, "flush_exit_streams", lambda: events.append("flush"))
+    monkeypatch.setattr(os, "_exit", lambda code: events.append(("exit", code)))
+    def callback(_unit):
+        events.append("callback")
+        if status is not None:
+            raise SystemExit(status)
+    exn._run_at_exit(callback)
+    assert events == (["callback", "flush"] if status is None else
+                      ["callback", "flush", ("exit", status)])

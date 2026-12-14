@@ -173,7 +173,9 @@ comparison and hashing, including nested forwarding cells. Unforced and failed
 cells expose the native `Lazy_tag` (246), with one functional field. Total
 `compare x x` returns zero for the same unforced/failed cell; partial equality
 and relations visit its closure and raise `Invalid_argument "compare: functional
-value"`. Distinct such cells likewise reject closure comparison. Malformed
+value"`. Distinct cells sharing the identical original `Lazy.from_fun` thunk
+compare as zero under total comparison, while partial comparisons still raise.
+Distinct thunks reject total comparison too. Malformed
 forwarding cycles introduced through Python are rejected rather than looping.
 
 A forced/from-value/nested lazy containing integer 1 hashes to 883721435 with
@@ -188,10 +190,24 @@ The native golden suite compares the deterministic bounded cases.
 Failed forcing releases the original thunk. OCaml failures cache only the
 exception payload and raise fresh Python wrappers, preserving OCaml physical
 exception identity without retaining each forcing caller's traceback. Foreign
-Python failures retain their exception identity with detached tracebacks.
+Python failures retain their exception identity while a cycle-safe iterative
+walk detaches tracebacks throughout causes, contexts and exception-group members.
+The original unit thunk is stored directly by `Lazy.from_fun`; compiler-created
+zero-argument internal lazy thunks retain their internal calling convention.
 
 Compiled Stdlib runs `at_exit` callbacks once in reverse registration order on
 explicit exit and normal process completion, then flushes channels. The Python
-shutdown hook invokes the guarded compiled `do_at_exit` function. Uncaught
-OCaml exceptions consult compiled Printexc's registered `to_string` hook;
+shutdown hook invokes an iterative compiled callback-stack drain. Each callback
+slot is popped/cleared before invocation; reentrant `exit N` snapshots the live
+registration stack and runs remaining/new callbacks before exiting with N.
+New callbacks registered by a returning callback are not part of its original
+drain snapshot, matching native OCaml.
+
+A callback failure propagates from `do_at_exit`. The fatal handler tries the
+remaining stack once, suppresses a secondary callback failure, then reports the
+original exception and exits 2. A callback's `exit N` overrides that failure.
+At normal Python shutdown, explicit exit statuses and uncaught OCaml failures
+flush all channels/host streams and use `os._exit` to prevent CPython atexit
+from ignoring their status. Normal successful completion returns cleanly,
+preserving embedded-Python teardown. Uncaught OCaml exceptions consult compiled Printexc's registered `to_string` hook;
 printer failures fall back to earlier registered printers or default formatting.

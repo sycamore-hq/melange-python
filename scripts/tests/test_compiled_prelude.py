@@ -79,3 +79,48 @@ def test_golden_harness_preserves_prelude_call_metadata(tmp_path):
     assert not any(isinstance(n.func, ast.Attribute) and n.func.attr == '_2'
                    and n.args and isinstance(n.args[0], ast.Attribute)
                    and n.args[0].attr == 'map_fst' for n in calls)
+
+
+def test_compiled_lazy_shared_thunk_and_exception_graph_gc():
+    subprocess.run(['dune', 'build', '@stdlib-py/prelude'], cwd=ROOT, check=True)
+    env = dict(os.environ)
+    env.pop('PYTHONPATH', None)
+    subprocess.run([sys.executable, '-c', '''
+import gc
+import weakref
+import Lazy
+from melange_runtime import caml_lazy, caml_compare
+class Capture:
+    pass
+error = ValueError("foreign")
+def make():
+    capture = Capture()
+    def thunk(_unit):
+        local = capture
+        try:
+            raise KeyError("context")
+        except KeyError as context:
+            raise error from context
+    x, y = Lazy.from_fun(thunk), Lazy.from_fun(thunk)
+    assert x is not y
+    assert x["VAL"] is y["VAL"] is thunk
+    assert caml_compare.caml_compare(x, y) == 0
+    return x, weakref.ref(thunk), weakref.ref(capture)
+value, thunk_ref, capture_ref = make()
+depths = []
+for i in range(10001):
+    try:
+        caml_lazy.caml_lazy_force(value)
+    except ValueError as caught:
+        assert caught is error
+        if i in (10, 10000):
+            depth, tb = 0, caught.__traceback__
+            while tb is not None:
+                depth += 1
+                tb = tb.tb_next
+            depths.append(depth)
+gc.collect()
+assert thunk_ref() is None
+assert capture_ref() is None
+assert depths[0] == depths[1] <= 4
+'''], cwd=ROOT / '_build/default/stdlib-py/dist', env=env, check=True)
