@@ -1011,6 +1011,20 @@ and lower_prim ctx ~loc primitive args =
                  Py.Runtime ("caml_int32.to_int32", [Py.Name r])))
           | _ -> assert false)
       | _ -> unsupported_prim ~loc primitive)
+  | Lam_primitive.Pctconst constant ->
+      let pre = List.concat (List.map args ~f:(fun arg ->
+        let stmts, expr = lower_expr ctx arg in
+        stmts @ [Py.Expr expr])) in
+      let value = match constant with
+      | Big_endian -> Py.Runtime ("caml_sys.big_endian", [])
+      | Ostype -> Py.Runtime ("caml_sys.caml_sys_os_type", [])
+      | Ostype_unix -> Py.Compare (Py.Eq,
+          Py.Runtime ("caml_sys.caml_sys_os_type", []), Py.Str "Unix")
+      | Ostype_win32 -> Py.Compare (Py.Eq,
+          Py.Runtime ("caml_sys.caml_sys_os_type", []), Py.Str "Win32")
+      | Backend_type -> Py.Runtime ("caml_sys.backend_type", [])
+      | Standard_library_default -> Py.Str "" in
+      (pre, value)
   | Lam_primitive.Popaque -> (
       match args with
       | [ arg ] -> lower_expr ctx arg

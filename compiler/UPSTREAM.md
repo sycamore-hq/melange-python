@@ -639,3 +639,25 @@ NaN and functional-value semantics are covered by structural_compare.
 
 NAT-807 review: module publication now emits an ordered runtime-field descriptor
 separate from public exports, so erased aliases do not enter structural traversal.
+
+### NAT-809: Python channel and system dispatch
+
+The Python-only dispatcher, lowering, printer and runtime census now cover
+channel I/O and system services. The census distinguishes individual Pctconst
+values. Word_size/Int_size (32), Max_wosize (2147483647), and Ostype_cygwin
+(false) already fold in the shared conversion. The remaining constants lower
+to Python runtime queries; Backend_type is Other "Python". Runtime5 is absent
+from the pinned OCaml 5.3 Lambda and Lam_compat constant types.
+
+NAT-809 Round 1 preserves Pctconst operand evaluation before returning constants.
+Channel positions and sizes check the signed 32-bit target range, raising
+Sys_error/EOVERFLOW as runtime/io.c does for Max_long; LargeFile helpers retain
+the exact offset. Nonblocking input uses Sys_blocked_io, text input retains
+encoded byte suffixes, and closed output flush is a no-op. Sys.argv retains
+one mutable array; portable signals include IO/WINCH; signaled commands return
+255 as in OCaml 5.3 runtime/sys.c.
+
+The existing lam_convert.cppo.ml upstream modification also sequences Python
+operands before pre-folded word/int size, Max_wosize and Cygwin constants;
+JavaScript conversion retains its existing behavior. SIGIO is preferred over
+SIGPOLL on hosts where they alias, so the added -29 mapping round-trips.
