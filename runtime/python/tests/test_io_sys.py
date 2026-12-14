@@ -4,6 +4,7 @@
 import io
 import random
 import sys
+from contextlib import redirect_stdout
 
 import pytest
 
@@ -208,5 +209,49 @@ def test_mixed_text_operations_match_byte_buffer(monkeypatch, newline):
             assert stream.getvalue() == expected.decode("utf-8", "surrogateescape")
             assert c.caml_ml_pos_out(ch) == reference.tell()
             assert c.caml_ml_channel_size(ch) == len(expected)
+    finally:
+        c.caml_ml_close_channel(ch)
+
+
+
+@pytest.mark.parametrize("query", [
+    c.caml_ml_channel_size, c.caml_ml_channel_size_64,
+    c.caml_ml_pos_out, c.caml_ml_pos_out_64,
+])
+def test_host_same_character_count_overwrite_updates_output(query):
+    with redirect_stdout(io.StringIO()) as stream:
+        ch = c.caml_ml_open_descriptor_out(1)
+        try:
+            c.caml_ml_output_char(ch, ord("A"))
+            stream.seek(0)
+            stream.write("é")
+            assert stream.getvalue() == "é"
+            assert query(ch) == 2
+            assert c.caml_ml_channel_size(ch) == 2
+            assert c.caml_ml_pos_out(ch) == 2
+        finally:
+            c.caml_ml_close_channel(ch)
+
+
+def test_host_same_cursor_overwrite_updates_input():
+    stream = io.StringIO("AB")
+    ch = c.Channel(stream)
+    try:
+        assert c.caml_ml_input_char(ch) == 65
+        stream.write("X")
+        stream.seek(1)
+        assert c.caml_ml_input_char(ch) == 88
+    finally:
+        c.caml_ml_close_channel(ch)
+
+
+def test_seekable_text_wrapper_detects_same_cursor_overwrite():
+    stream = io.TextIOWrapper(io.BytesIO(b"AB"), encoding="utf-8")
+    ch = c.Channel(stream)
+    try:
+        assert c.caml_ml_input_char(ch) == 65
+        stream.write("X")
+        stream.seek(1)
+        assert c.caml_ml_input_char(ch) == 88
     finally:
         c.caml_ml_close_channel(ch)

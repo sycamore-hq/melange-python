@@ -208,8 +208,22 @@ class _TextView(io.BytesIO):
         super().seek(position)
         self.host_cookie = file.tell()
         self.host_end = self.cookies[-1]
+        self.text_cache = None
 
-    def _refresh(self):
+    def _stored_text(self):
+        if self.text_cache is None:
+            data = super().getbuffer()
+            try:
+                # Preserve the actual character boundaries, including a host
+                # StringIO initially containing noncanonical escaped text.
+                self.text_cache = "".join(
+                    decode(data[left:right])
+                    for left, right in zip(self.offsets, self.offsets[1:]))
+            finally:
+                data.release()
+        return self.text_cache
+
+    def _refresh(self, *, content=True):
         file = self.source()
         cookie = file.tell()
         try:
@@ -225,6 +239,18 @@ class _TextView(io.BytesIO):
             position = super().tell()
             self._load(file)
             super().seek(position)
+        elif content:
+            if isinstance(file, io.StringIO):
+                # Observe built-in storage, rather than a subclass's getvalue
+                # presentation hook. Only reads/queries do this; appends retain
+                # cursor/end validation and never rescan the existing content.
+                changed = io.StringIO.getvalue(file) != self._stored_text()
+            else:
+                raw, offsets, cookies, _ = _text_snapshot(file)
+                changed = (raw != super().getvalue()
+                           or offsets != self.offsets or cookies != self.cookies)
+            if changed:
+                self._load(file)
         return file
 
     def _sync(self, file):
@@ -316,10 +342,11 @@ class _TextView(io.BytesIO):
             file.seek(end)
         super().write(appended)
         self.host_cookie = self.host_end = end
+        self.text_cache = None
         return len(raw)
 
     def write(self, raw):
-        file = self._refresh()
+        file = self._refresh(content=False)
         if not raw:
             return 0
         if super().tell() == self.offsets[-1]:
