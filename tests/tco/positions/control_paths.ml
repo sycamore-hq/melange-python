@@ -39,6 +39,19 @@ and protected_other n =
   try protected_mutual (n-1)
   with Failure _ -> n
 
+(* These recursive calls execute in the handler, after its protected body
+   raises. Every transition must leave the handler without retaining a frame. *)
+let rec handler_self n =
+  if n = 0 then 17 else
+  try failwith "next" with Failure _ -> handler_self (n - 1)
+
+let rec handler_even n =
+  if n = 0 then true else
+  try failwith "even" with Failure _ -> handler_odd (n - 1)
+and handler_odd n =
+  if n = 0 then false else
+  try failwith "odd" with Failure _ -> handler_even (n - 1)
+
 let () = Mt.from_pair_suites __MODULE__ Mt.[
   "guarded_self", (fun _ -> Eq(17, guarded 100001 (0,1)));
   "nested_self", (fun _ -> Eq(17, guarded 100001 (0,0)));
@@ -46,5 +59,8 @@ let () = Mt.from_pair_suites __MODULE__ Mt.[
   "nested_mutual", (fun _ -> Eq(23, mutual_match 100001 (0,0)));
   "try_failure", (fun _ -> Eq(1, protected_call 100));
   "try_mutual_failure", (fun _ -> Eq(1, protected_mutual 100));
+  "handler_self_deep", (fun _ -> Eq(17, handler_self 100000));
+  "handler_mutual_deep", (fun _ -> Eq((true, false),
+    (handler_even 100000, handler_odd 100000)));
   "try_stack_frames", (fun _ -> Ok(protected_deep 100000 > 0));
 ]

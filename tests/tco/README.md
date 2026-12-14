@@ -1,5 +1,13 @@
 <!-- SPDX-License-Identifier: MIT -->
 
+# Tail-call regression tests
+
+See [the user guarantees and limits](../../docs/tail-calls.md) for supported
+tail positions and a checked accumulator rewrite. The doc verification test is
+`scripts/tests/test_tail_calls_doc.py`. The self closure regression in
+`positions/tailcall_inline_test.ml` also checks NAT-780 iteration isolation.
+
+
 NAT-818 classifies grouped Lam at the entry to Python rendering, after shared
 optimization and before Python lowering/self TCO. `Py_tco_groups.classify` returns
 SCC records using `Lam_scc.scc_bindings ~python:true`, including the original binding nodes
@@ -62,3 +70,8 @@ allocate fresh parameter and local cells on every iteration; this also lets a
 transition cross static-catch loops. Wrappers retain the original parameters
 and `_arity` metadata for external callers. This uses a constant number of
 Python frames, including when a saved closure starts another driver invocation.
+
+`positions/control_paths.ml` also runs `handler_self_deep` and
+`handler_mutual_deep`: self and mutual tail calls from `with` handlers complete
+100,000 transitions per invocation at the default Python recursion limit.
+The protected-body cases in that fixture separately require ordinary calls.

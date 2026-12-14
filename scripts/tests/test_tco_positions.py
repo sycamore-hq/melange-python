@@ -19,7 +19,8 @@ EXPECTED = {
                             'mutual_or_stop', 'mutual_or_next_stop',
                             'short_circuit', 'self_short_circuit'],
     'Control_paths': ['guarded_self', 'nested_self', 'guarded_mutual',
-                      'nested_mutual', 'try_failure', 'try_mutual_failure', 'try_stack_frames'],
+                      'nested_mutual', 'try_failure', 'try_mutual_failure',
+                      'handler_self_deep', 'handler_mutual_deep', 'try_stack_frames'],
     'Tailcall_inline_test': ['acc', 'array_to_list', 'local_deep'],
     'Test_order_tailcall': ['swap', 'dependent', 'swap_add', 'both', 'triple',
                            'f6_f7', 'bounded_boolean', 'mixed_deep', 'mixed_non_tail'],
@@ -102,6 +103,11 @@ def test_python_tail_and_protected_calls(dist):
         bodies = [n for n in ast.walk(fn) if isinstance(n, ast.Try)]
         assert bodies
         assert any(calls(ast.Module(body=n.body, type_ignores=[]), protected) for n in bodies)
+    handler = control['handler_self']
+    assert any(isinstance(n, ast.While) for n in ast.walk(handler))
+    assert not calls(handler, {'handler_self'})
+    for name in ['handler_even', 'handler_odd']:
+        assert calls(control[name], {n for n in control if n.startswith('_mel_py_tco_dispatch')})
     guarded = control['guarded']
     assert sum(isinstance(n, ast.While) for n in ast.walk(guarded)) >= 2
     assert not calls(guarded, {'guarded'})
@@ -128,6 +134,7 @@ def test_lam_classifier(dist, tmp_path, unit):
         assert re.search(r'\(catch\s', result.stderr)
         assert re.search(r'\(exit\s+\d+', result.stderr)
         assert any('mutual_match/' in line and 'eligible mutual' in line for line in groups)
+        assert any('handler_even/' in line and 'eligible mutual' in line for line in groups)
         assert any('protected_mutual/' in line and 'ineligible: non-tail call' in line for line in groups)
     else:
         for name in ['mutual_and', 'mutual_or']:
