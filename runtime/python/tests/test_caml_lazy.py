@@ -166,3 +166,39 @@ def test_from_fun_preserves_original_unit_thunk():
     assert lazy.caml_lazy_force(x) == 42
     assert not lazy.caml_lazy_is_val(y)
     assert calls == [1]
+
+
+@pytest.mark.parametrize("kind", ["system_exit", "reentrant_exit"])
+def test_process_control_is_not_cached(kind):
+    from melange_runtime import caml_sys
+    control = (SystemExit(7) if kind == "system_exit" else caml_sys._ReentrantExit(7))
+    calls = []
+    def thunk():
+        calls.append(1)
+        raise control
+    value = {"LAZY_DONE": False, "VAL": thunk}
+    for _ in range(2):
+        with pytest.raises(type(control)) as caught:
+            lazy.caml_lazy_force(value)
+        assert caught.value is control
+        assert value["VAL"] is thunk
+        assert not value["_forcing"]
+        assert not lazy.caml_lazy_is_val(value)
+        assert "_foreign_exception" not in value
+        assert "_exception_value" not in value
+    assert calls == [1, 1]
+
+
+def test_deep_reentrant_exit_cannot_enter_lazy_cache(monkeypatch):
+    from melange_runtime import caml_sys
+    monkeypatch.setattr(caml_sys, "_exit_drain_depth", caml_sys._MAX_DIRECT_REENTRANT_EXIT)
+    monkeypatch.setattr(caml_sys, "_exit_drain_active", True)
+    def thunk(_):
+        caml_sys.exit_with_callbacks(lambda _: None, 7)
+    value = lazy.from_fun(thunk)
+    with pytest.raises(caml_sys._ReentrantExit):
+        lazy.caml_lazy_force(value)
+    assert value["VAL"] is thunk
+    assert not value["_forcing"]
+    assert "_foreign_exception" not in value
+    assert "_exception_value" not in value

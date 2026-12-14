@@ -276,20 +276,67 @@ def _drain_before_uncaught():
         _shutdown_finished = True
 
 
-def handle_uncaught(err):
-    """Report a program's uncaught CamlError and exit without a traceback."""
-    _drain_before_uncaught()
+def _report_caml_uncaught(err):
     from .caml_string import encode
     sys.stdout.flush()
     message = f"Fatal error: exception {_uncaught_message(err.value)}\n"
-    # Location filenames and foreign messages may contain arbitrary OCaml bytes.
-    # Use the binary stream when available; text-only streams remain testable.
     if hasattr(sys.stderr, "buffer"):
         sys.stderr.buffer.write(encode(message))
     else:
         sys.stderr.write(message)
     sys.stderr.flush()
-    sys.exit(2)
+
+
+def _exit_status(code):
+    if code is None:
+        return 0
+    if isinstance(code, int):
+        return code
+    print(code, file=sys.stderr)
+    return 1
+
+
+def _fatal_shutdown(error, raw_reporter=None):
+    """Retry callbacks before choosing or reporting either failure kind."""
+    from . import caml_sys
+    try:
+        _drain_before_uncaught()
+        if isinstance(error, CamlError):
+            _report_caml_uncaught(error)
+            status = 2
+        else:
+            if raw_reporter is None:
+                import traceback
+                traceback.print_exception(error, file=sys.stderr)
+            else:
+                raw_reporter(type(error), error, error.__traceback__)
+            status = 1
+    except SystemExit as control:
+        status = _exit_status(control.code)
+    caml_sys.flush_exit_streams()
+    return status
+
+
+def handle_uncaught(err):
+    """The generated entry-point boundary shares the fatal-shutdown sequence."""
+    sys.exit(_fatal_shutdown(err))
+
+
+_prior_excepthook = None
+_excepthook_installed = False
+
+
+def _shutdown_excepthook(kind, error, tb):
+    if "Pervasives.do_at_exit" not in _named_values:
+        prior = _prior_excepthook or sys.__excepthook__
+        return prior(kind, error, tb)
+    error.__traceback__ = tb
+    prior = _prior_excepthook or sys.__excepthook__
+    status = _fatal_shutdown(error, raw_reporter=prior)
+    # sys.excepthook's return value cannot override CPython's default status 1.
+    # This boundary must preserve callback exit codes and OCaml's status 2.
+    import os
+    os._exit(status)
 
 
 def caml_exn_slot_id(value):
@@ -353,39 +400,32 @@ def caml_ml_debug_info_status(_unit=None):
 def caml_register_named_value(name, value):
     _named_values[name] = value
     if name == "Pervasives.do_at_exit":
+        global _prior_excepthook, _excepthook_installed
         import atexit
+        if not _excepthook_installed:
+            _prior_excepthook = sys.excepthook
+            sys.excepthook = _shutdown_excepthook
+            _excepthook_installed = True
         atexit.register(_run_at_exit, value)
 
 
 def _run_at_exit(callback):
-    # CPython ignores SystemExit in atexit callbacks. Only this process-final
-    # boundary uses os._exit; ordinary completion returns to embedded Python.
+    # CPython ignores exceptions in atexit callbacks, so non-normal termination
+    # uses the same retry-before-report sequence as sys.excepthook.
     global _shutdown_finished
     if _shutdown_finished:
         return
     from . import caml_sys, curry
     status = None
     try:
-        try:
-            curry._1(callback, None)
-        except CamlError as error:
-            handle_uncaught(error)
-        except SystemExit:
-            raise
-        except BaseException as error:
-            import traceback
-            _drain_before_uncaught()
-            traceback.print_exception(error, file=sys.stderr)
-            status = 1
-    except SystemExit as error:
-        status = error.code
+        curry._1(callback, None)
+    except SystemExit as control:
+        status = _exit_status(control.code)
+    except BaseException as error:
+        status = _fatal_shutdown(error)
     finally:
         _shutdown_finished = True
         caml_sys.flush_exit_streams()
     if status is not None:
         import os
-        if not isinstance(status, int):
-            print(status, file=sys.stderr)
-            caml_sys.flush_exit_streams()
-            status = 1
         os._exit(status)

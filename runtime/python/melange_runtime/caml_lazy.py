@@ -79,6 +79,7 @@ def caml_lazy_force(value):
         raise exn.CamlError(_undefined)
     if "_exception_value" in value or "_foreign_exception" in value:
         return _raise_cached(value)
+    from .caml_sys import _ReentrantExit
     value["_forcing"] = True
     try:
         if value.get("_unit_thunk", False):
@@ -86,6 +87,10 @@ def caml_lazy_force(value):
             result = _1(value["VAL"], None)
         else:
             result = value["VAL"]()
+    except (SystemExit, _ReentrantExit):
+        # Process control never becomes a cached lazy failure. The finally
+        # clause clears forcing state and the original thunk remains available.
+        raise
     except exn.CamlError as error:
         _detach_exception_graph(error)
         value["_exception_value"] = error.value

@@ -116,3 +116,8 @@ traceback-held captures, including chained/grouped exceptions.
 Round-4 regressions cover 2,500 reentrant exit handlers with constant Python
 stack depth, private process-control signals that bypass OCaml exception
 handlers, and raw Python shutdown failures with callback retry/status precedence.
+
+Round-5 reentrant exits preserve OCaml exception handlers through 32 direct drain
+levels, then use the bounded-stack trampoline. Lazy values never cache process
+control. Explicit/normal fatal shutdown share retry-before-report handling,
+including the complete raw-error/status-override regression matrix.

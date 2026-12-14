@@ -398,6 +398,85 @@
 
 (rule
  (alias runtest)
+ (targets (dir _at_exit_deep_failure_caught_outer))
+ (deps
+  (alias golden-deps)
+  ../../lib/py/Py.py
+  (source_tree at_exit_deep_failure_caught_outer)
+  (glob_files ../../lib/py/*.cmi)
+  (glob_files ../../lib/py/*.cmj)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/*.cmj)
+  ../../stdlib-py/dist/Array.py
+  ../../stdlib-py/dist/.melange-python-cmj/array.cmj
+  ../../stdlib-py/dist/Atomic.py
+  ../../stdlib-py/dist/.melange-python-cmj/atomic.cmj
+  ../../stdlib-py/dist/Bool.py
+  ../../stdlib-py/dist/.melange-python-cmj/bool.cmj
+  ../../stdlib-py/dist/Buffer.py
+  ../../stdlib-py/dist/.melange-python-cmj/buffer.cmj
+  ../../stdlib-py/dist/Bytes.py
+  ../../stdlib-py/dist/.melange-python-cmj/bytes.cmj
+  ../../stdlib-py/dist/CamlinternalAtomic.py
+  ../../stdlib-py/dist/.melange-python-cmj/camlinternalAtomic.cmj
+  ../../stdlib-py/dist/CamlinternalFormatBasics.py
+  ../../stdlib-py/dist/.melange-python-cmj/camlinternalFormatBasics.cmj
+  ../../stdlib-py/dist/CamlinternalLazy.py
+  ../../stdlib-py/dist/.melange-python-cmj/camlinternalLazy.cmj
+  ../../stdlib-py/dist/Char.py
+  ../../stdlib-py/dist/.melange-python-cmj/char.cmj
+  ../../stdlib-py/dist/Either.py
+  ../../stdlib-py/dist/.melange-python-cmj/either.cmj
+  ../../stdlib-py/dist/Float.py
+  ../../stdlib-py/dist/.melange-python-cmj/float.cmj
+  ../../stdlib-py/dist/Fun.py
+  ../../stdlib-py/dist/.melange-python-cmj/fun.cmj
+  ../../stdlib-py/dist/Int.py
+  ../../stdlib-py/dist/.melange-python-cmj/int.cmj
+  ../../stdlib-py/dist/Int32.py
+  ../../stdlib-py/dist/.melange-python-cmj/int32.cmj
+  ../../stdlib-py/dist/Int64.py
+  ../../stdlib-py/dist/.melange-python-cmj/int64.cmj
+  ../../stdlib-py/dist/Lazy.py
+  ../../stdlib-py/dist/.melange-python-cmj/lazy.cmj
+  ../../stdlib-py/dist/List.py
+  ../../stdlib-py/dist/.melange-python-cmj/list.cmj
+  ../../stdlib-py/dist/Option.py
+  ../../stdlib-py/dist/.melange-python-cmj/option.cmj
+  ../../stdlib-py/dist/Pair.py
+  ../../stdlib-py/dist/.melange-python-cmj/pair.cmj
+  ../../stdlib-py/dist/Printexc.py
+  ../../stdlib-py/dist/.melange-python-cmj/printexc.cmj
+  ../../stdlib-py/dist/Result.py
+  ../../stdlib-py/dist/.melange-python-cmj/result.cmj
+  ../../stdlib-py/dist/Seq.py
+  ../../stdlib-py/dist/.melange-python-cmj/seq.cmj
+  ../../stdlib-py/dist/Std_exit.py
+  ../../stdlib-py/dist/.melange-python-cmj/std_exit.cmj
+  ../../stdlib-py/dist/Stdlib.py
+  ../../stdlib-py/dist/.melange-python-cmj/stdlib.cmj
+  ../../stdlib-py/dist/String.py
+  ../../stdlib-py/dist/.melange-python-cmj/string.cmj
+  ../../stdlib-py/dist/Sys.py
+  ../../stdlib-py/dist/.melange-python-cmj/sys.cmj
+  ../../stdlib-py/dist/Uchar.py
+  ../../stdlib-py/dist/.melange-python-cmj/uchar.cmj
+  ../../stdlib-py/dist/Unit.py
+  ../../stdlib-py/dist/.melange-python-cmj/unit.cmj
+  ../../scripts/install-python-runtime.py
+  (source_tree ../../runtime/python/melange_runtime))
+ (action
+  (progn
+   (run python3 %{dep:../../scripts/install-python-runtime.py}
+    ../../runtime/python/melange_runtime _at_exit_deep_failure_caught_outer)
+   (run python3 %{dep:run_case.py} --case at_exit_deep_failure_caught_outer
+   --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
+   --melangelib "%{workspace_root}/lib/py:%{workspace_root}/stdlib-py/dist"
+   --output _at_exit_deep_failure_caught_outer))))
+
+(rule
+ (alias runtest)
  (targets (dir _at_exit_explicit))
  (deps
   (alias golden-deps)
@@ -553,6 +632,85 @@
    --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/lib/py:%{workspace_root}/stdlib-py/dist"
    --output _at_exit_failure_then_exit))))
+
+(rule
+ (alias runtest)
+ (targets (dir _at_exit_lazy_reentrant_failure))
+ (deps
+  (alias golden-deps)
+  ../../lib/py/Py.py
+  (source_tree at_exit_lazy_reentrant_failure)
+  (glob_files ../../lib/py/*.cmi)
+  (glob_files ../../lib/py/*.cmj)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/*.cmj)
+  ../../stdlib-py/dist/Array.py
+  ../../stdlib-py/dist/.melange-python-cmj/array.cmj
+  ../../stdlib-py/dist/Atomic.py
+  ../../stdlib-py/dist/.melange-python-cmj/atomic.cmj
+  ../../stdlib-py/dist/Bool.py
+  ../../stdlib-py/dist/.melange-python-cmj/bool.cmj
+  ../../stdlib-py/dist/Buffer.py
+  ../../stdlib-py/dist/.melange-python-cmj/buffer.cmj
+  ../../stdlib-py/dist/Bytes.py
+  ../../stdlib-py/dist/.melange-python-cmj/bytes.cmj
+  ../../stdlib-py/dist/CamlinternalAtomic.py
+  ../../stdlib-py/dist/.melange-python-cmj/camlinternalAtomic.cmj
+  ../../stdlib-py/dist/CamlinternalFormatBasics.py
+  ../../stdlib-py/dist/.melange-python-cmj/camlinternalFormatBasics.cmj
+  ../../stdlib-py/dist/CamlinternalLazy.py
+  ../../stdlib-py/dist/.melange-python-cmj/camlinternalLazy.cmj
+  ../../stdlib-py/dist/Char.py
+  ../../stdlib-py/dist/.melange-python-cmj/char.cmj
+  ../../stdlib-py/dist/Either.py
+  ../../stdlib-py/dist/.melange-python-cmj/either.cmj
+  ../../stdlib-py/dist/Float.py
+  ../../stdlib-py/dist/.melange-python-cmj/float.cmj
+  ../../stdlib-py/dist/Fun.py
+  ../../stdlib-py/dist/.melange-python-cmj/fun.cmj
+  ../../stdlib-py/dist/Int.py
+  ../../stdlib-py/dist/.melange-python-cmj/int.cmj
+  ../../stdlib-py/dist/Int32.py
+  ../../stdlib-py/dist/.melange-python-cmj/int32.cmj
+  ../../stdlib-py/dist/Int64.py
+  ../../stdlib-py/dist/.melange-python-cmj/int64.cmj
+  ../../stdlib-py/dist/Lazy.py
+  ../../stdlib-py/dist/.melange-python-cmj/lazy.cmj
+  ../../stdlib-py/dist/List.py
+  ../../stdlib-py/dist/.melange-python-cmj/list.cmj
+  ../../stdlib-py/dist/Option.py
+  ../../stdlib-py/dist/.melange-python-cmj/option.cmj
+  ../../stdlib-py/dist/Pair.py
+  ../../stdlib-py/dist/.melange-python-cmj/pair.cmj
+  ../../stdlib-py/dist/Printexc.py
+  ../../stdlib-py/dist/.melange-python-cmj/printexc.cmj
+  ../../stdlib-py/dist/Result.py
+  ../../stdlib-py/dist/.melange-python-cmj/result.cmj
+  ../../stdlib-py/dist/Seq.py
+  ../../stdlib-py/dist/.melange-python-cmj/seq.cmj
+  ../../stdlib-py/dist/Std_exit.py
+  ../../stdlib-py/dist/.melange-python-cmj/std_exit.cmj
+  ../../stdlib-py/dist/Stdlib.py
+  ../../stdlib-py/dist/.melange-python-cmj/stdlib.cmj
+  ../../stdlib-py/dist/String.py
+  ../../stdlib-py/dist/.melange-python-cmj/string.cmj
+  ../../stdlib-py/dist/Sys.py
+  ../../stdlib-py/dist/.melange-python-cmj/sys.cmj
+  ../../stdlib-py/dist/Uchar.py
+  ../../stdlib-py/dist/.melange-python-cmj/uchar.cmj
+  ../../stdlib-py/dist/Unit.py
+  ../../stdlib-py/dist/.melange-python-cmj/unit.cmj
+  ../../scripts/install-python-runtime.py
+  (source_tree ../../runtime/python/melange_runtime))
+ (action
+  (progn
+   (run python3 %{dep:../../scripts/install-python-runtime.py}
+    ../../runtime/python/melange_runtime _at_exit_lazy_reentrant_failure)
+   (run python3 %{dep:run_case.py} --case at_exit_lazy_reentrant_failure
+   --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
+   --melangelib "%{workspace_root}/lib/py:%{workspace_root}/stdlib-py/dist"
+   --output _at_exit_lazy_reentrant_failure))))
 
 (rule
  (alias runtest)
@@ -948,6 +1106,164 @@
    --melppx %{bin:melppx}
    --melangelib "%{workspace_root}/lib/py:%{workspace_root}/stdlib-py/dist"
    --output _at_exit_normal))))
+
+(rule
+ (alias runtest)
+ (targets (dir _at_exit_reentrant_caught_explicit))
+ (deps
+  (alias golden-deps)
+  ../../lib/py/Py.py
+  (source_tree at_exit_reentrant_caught_explicit)
+  (glob_files ../../lib/py/*.cmi)
+  (glob_files ../../lib/py/*.cmj)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/*.cmj)
+  ../../stdlib-py/dist/Array.py
+  ../../stdlib-py/dist/.melange-python-cmj/array.cmj
+  ../../stdlib-py/dist/Atomic.py
+  ../../stdlib-py/dist/.melange-python-cmj/atomic.cmj
+  ../../stdlib-py/dist/Bool.py
+  ../../stdlib-py/dist/.melange-python-cmj/bool.cmj
+  ../../stdlib-py/dist/Buffer.py
+  ../../stdlib-py/dist/.melange-python-cmj/buffer.cmj
+  ../../stdlib-py/dist/Bytes.py
+  ../../stdlib-py/dist/.melange-python-cmj/bytes.cmj
+  ../../stdlib-py/dist/CamlinternalAtomic.py
+  ../../stdlib-py/dist/.melange-python-cmj/camlinternalAtomic.cmj
+  ../../stdlib-py/dist/CamlinternalFormatBasics.py
+  ../../stdlib-py/dist/.melange-python-cmj/camlinternalFormatBasics.cmj
+  ../../stdlib-py/dist/CamlinternalLazy.py
+  ../../stdlib-py/dist/.melange-python-cmj/camlinternalLazy.cmj
+  ../../stdlib-py/dist/Char.py
+  ../../stdlib-py/dist/.melange-python-cmj/char.cmj
+  ../../stdlib-py/dist/Either.py
+  ../../stdlib-py/dist/.melange-python-cmj/either.cmj
+  ../../stdlib-py/dist/Float.py
+  ../../stdlib-py/dist/.melange-python-cmj/float.cmj
+  ../../stdlib-py/dist/Fun.py
+  ../../stdlib-py/dist/.melange-python-cmj/fun.cmj
+  ../../stdlib-py/dist/Int.py
+  ../../stdlib-py/dist/.melange-python-cmj/int.cmj
+  ../../stdlib-py/dist/Int32.py
+  ../../stdlib-py/dist/.melange-python-cmj/int32.cmj
+  ../../stdlib-py/dist/Int64.py
+  ../../stdlib-py/dist/.melange-python-cmj/int64.cmj
+  ../../stdlib-py/dist/Lazy.py
+  ../../stdlib-py/dist/.melange-python-cmj/lazy.cmj
+  ../../stdlib-py/dist/List.py
+  ../../stdlib-py/dist/.melange-python-cmj/list.cmj
+  ../../stdlib-py/dist/Option.py
+  ../../stdlib-py/dist/.melange-python-cmj/option.cmj
+  ../../stdlib-py/dist/Pair.py
+  ../../stdlib-py/dist/.melange-python-cmj/pair.cmj
+  ../../stdlib-py/dist/Printexc.py
+  ../../stdlib-py/dist/.melange-python-cmj/printexc.cmj
+  ../../stdlib-py/dist/Result.py
+  ../../stdlib-py/dist/.melange-python-cmj/result.cmj
+  ../../stdlib-py/dist/Seq.py
+  ../../stdlib-py/dist/.melange-python-cmj/seq.cmj
+  ../../stdlib-py/dist/Std_exit.py
+  ../../stdlib-py/dist/.melange-python-cmj/std_exit.cmj
+  ../../stdlib-py/dist/Stdlib.py
+  ../../stdlib-py/dist/.melange-python-cmj/stdlib.cmj
+  ../../stdlib-py/dist/String.py
+  ../../stdlib-py/dist/.melange-python-cmj/string.cmj
+  ../../stdlib-py/dist/Sys.py
+  ../../stdlib-py/dist/.melange-python-cmj/sys.cmj
+  ../../stdlib-py/dist/Uchar.py
+  ../../stdlib-py/dist/.melange-python-cmj/uchar.cmj
+  ../../stdlib-py/dist/Unit.py
+  ../../stdlib-py/dist/.melange-python-cmj/unit.cmj
+  ../../scripts/install-python-runtime.py
+  (source_tree ../../runtime/python/melange_runtime))
+ (action
+  (progn
+   (run python3 %{dep:../../scripts/install-python-runtime.py}
+    ../../runtime/python/melange_runtime _at_exit_reentrant_caught_explicit)
+   (run python3 %{dep:run_case.py} --case at_exit_reentrant_caught_explicit
+   --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
+   --melangelib "%{workspace_root}/lib/py:%{workspace_root}/stdlib-py/dist"
+   --output _at_exit_reentrant_caught_explicit))))
+
+(rule
+ (alias runtest)
+ (targets (dir _at_exit_reentrant_caught_normal))
+ (deps
+  (alias golden-deps)
+  ../../lib/py/Py.py
+  (source_tree at_exit_reentrant_caught_normal)
+  (glob_files ../../lib/py/*.cmi)
+  (glob_files ../../lib/py/*.cmj)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/*.cmj)
+  ../../stdlib-py/dist/Array.py
+  ../../stdlib-py/dist/.melange-python-cmj/array.cmj
+  ../../stdlib-py/dist/Atomic.py
+  ../../stdlib-py/dist/.melange-python-cmj/atomic.cmj
+  ../../stdlib-py/dist/Bool.py
+  ../../stdlib-py/dist/.melange-python-cmj/bool.cmj
+  ../../stdlib-py/dist/Buffer.py
+  ../../stdlib-py/dist/.melange-python-cmj/buffer.cmj
+  ../../stdlib-py/dist/Bytes.py
+  ../../stdlib-py/dist/.melange-python-cmj/bytes.cmj
+  ../../stdlib-py/dist/CamlinternalAtomic.py
+  ../../stdlib-py/dist/.melange-python-cmj/camlinternalAtomic.cmj
+  ../../stdlib-py/dist/CamlinternalFormatBasics.py
+  ../../stdlib-py/dist/.melange-python-cmj/camlinternalFormatBasics.cmj
+  ../../stdlib-py/dist/CamlinternalLazy.py
+  ../../stdlib-py/dist/.melange-python-cmj/camlinternalLazy.cmj
+  ../../stdlib-py/dist/Char.py
+  ../../stdlib-py/dist/.melange-python-cmj/char.cmj
+  ../../stdlib-py/dist/Either.py
+  ../../stdlib-py/dist/.melange-python-cmj/either.cmj
+  ../../stdlib-py/dist/Float.py
+  ../../stdlib-py/dist/.melange-python-cmj/float.cmj
+  ../../stdlib-py/dist/Fun.py
+  ../../stdlib-py/dist/.melange-python-cmj/fun.cmj
+  ../../stdlib-py/dist/Int.py
+  ../../stdlib-py/dist/.melange-python-cmj/int.cmj
+  ../../stdlib-py/dist/Int32.py
+  ../../stdlib-py/dist/.melange-python-cmj/int32.cmj
+  ../../stdlib-py/dist/Int64.py
+  ../../stdlib-py/dist/.melange-python-cmj/int64.cmj
+  ../../stdlib-py/dist/Lazy.py
+  ../../stdlib-py/dist/.melange-python-cmj/lazy.cmj
+  ../../stdlib-py/dist/List.py
+  ../../stdlib-py/dist/.melange-python-cmj/list.cmj
+  ../../stdlib-py/dist/Option.py
+  ../../stdlib-py/dist/.melange-python-cmj/option.cmj
+  ../../stdlib-py/dist/Pair.py
+  ../../stdlib-py/dist/.melange-python-cmj/pair.cmj
+  ../../stdlib-py/dist/Printexc.py
+  ../../stdlib-py/dist/.melange-python-cmj/printexc.cmj
+  ../../stdlib-py/dist/Result.py
+  ../../stdlib-py/dist/.melange-python-cmj/result.cmj
+  ../../stdlib-py/dist/Seq.py
+  ../../stdlib-py/dist/.melange-python-cmj/seq.cmj
+  ../../stdlib-py/dist/Std_exit.py
+  ../../stdlib-py/dist/.melange-python-cmj/std_exit.cmj
+  ../../stdlib-py/dist/Stdlib.py
+  ../../stdlib-py/dist/.melange-python-cmj/stdlib.cmj
+  ../../stdlib-py/dist/String.py
+  ../../stdlib-py/dist/.melange-python-cmj/string.cmj
+  ../../stdlib-py/dist/Sys.py
+  ../../stdlib-py/dist/.melange-python-cmj/sys.cmj
+  ../../stdlib-py/dist/Uchar.py
+  ../../stdlib-py/dist/.melange-python-cmj/uchar.cmj
+  ../../stdlib-py/dist/Unit.py
+  ../../stdlib-py/dist/.melange-python-cmj/unit.cmj
+  ../../scripts/install-python-runtime.py
+  (source_tree ../../runtime/python/melange_runtime))
+ (action
+  (progn
+   (run python3 %{dep:../../scripts/install-python-runtime.py}
+    ../../runtime/python/melange_runtime _at_exit_reentrant_caught_normal)
+   (run python3 %{dep:run_case.py} --case at_exit_reentrant_caught_normal
+   --melpy %{bin:melpy}
+   --melppx %{bin:melppx}
+   --melangelib "%{workspace_root}/lib/py:%{workspace_root}/stdlib-py/dist"
+   --output _at_exit_reentrant_caught_normal))))
 
 (rule
  (alias runtest)

@@ -182,9 +182,10 @@ def test_handle_uncaught_flush_order(monkeypatch):
     with pytest.raises(SystemExit) as caught:
         exn.handle_uncaught(exn.CamlError(value('Failure', 'boom')))
     assert caught.value.code == 2
-    assert events == [('out', 'flush'),
+    assert events[:3] == [('out', 'flush'),
                       ('err', 'Fatal error: exception Failure("boom")\n'),
                       ('err', 'flush')]
+    assert events[-2:] == [('out', 'flush'), ('err', 'flush')]
 
 
 def test_handle_uncaught_ascii_bytes():

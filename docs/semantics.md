@@ -198,13 +198,20 @@ zero-argument internal lazy thunks retain their internal calling convention.
 Compiled Stdlib runs `at_exit` callbacks once in reverse registration order on
 explicit exit and normal process completion, then flushes channels. The Python
 shutdown hook invokes a runtime callback-stack drain. Each callback slot is
-popped/cleared before invocation. Reentrant `exit N` raises a private Python
-`BaseException` control signal, which OCaml exception handlers cannot catch.
-The outer drain handles it using heap-resident snapshot lists and a pending
-exit status; no recursive Python call to `do_at_exit` occurs. New registrations
-run before older pending callbacks, and a deeper `exit N` overrides the earlier
-status. Native goldens cover 2,500 reentrant handlers on normal and explicit
-shutdown, plus an OCaml `try exit 7 with _` that must not catch process exit.
+popped/cleared before invocation. Reentrant `exit N` directly drains callbacks
+through at most 32 active drain levels, preserving OCaml exception handlers
+around those exit calls. An older callback's exception can return to a nearby
+`try exit 7 with Failure ...`, or become the cached exception of a forcing
+lazy value.
+
+Deeper reentrant chains raise a private Python `BaseException` control signal
+to the depth-32 drain and use heap-resident snapshot lists plus a pending exit
+status. This bounds Python stack depth without `sys.setrecursionlimit`.
+Handlers in the deeper trampolined portion are not resumed; callback failures
+propagate through the bounded direct frames. New registrations run before older
+pending callbacks, and a deeper exit overrides an earlier pending status.
+Native goldens cover 2,500 handlers, an outer catching handler, and an OCaml
+`try exit 7 with _` that must not catch process exit itself.
 New callbacks registered by a returning callback are not part of its original
 drain snapshot, matching native OCaml.
 
@@ -218,9 +225,18 @@ preserving embedded-Python teardown. Uncaught OCaml exceptions consult compiled 
 printer failures fall back to earlier registered printers or default formatting.
 
 
-Raw Python exceptions during normal shutdown retry the remaining callback stack
-once before reporting the original Python traceback and exiting 1. A secondary
+A shared fatal-shutdown sequence serves the generated OCaml error boundary,
+`sys.excepthook` for explicit exits/raw main failures, and normal `atexit`.
+Raw Python failures retry the remaining callback stack once before reporting
+the original Python traceback and exiting 1. A secondary
 callback failure is suppressed; a pending callback's exit status overrides the
 original error without a traceback. OCaml/Python streams are flushed before
 the final `os._exit`. The compiled subprocess tests cover the exact
 `[%py.raw "int('bad')"]` case on normal return and explicit `exit 0`.
+
+
+Lazy forcing never caches `SystemExit` or the private reentrant-exit signal.
+It restores the unforced state and rethrows process control. Genuine OCaml
+callback failures still cache their original exception payload. The prior Python
+excepthook remains the raw diagnostic reporter after cleanup and is delegated
+to directly when no OCaml shutdown callback is registered.

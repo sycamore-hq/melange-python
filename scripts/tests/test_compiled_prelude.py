@@ -131,8 +131,11 @@ assert depths[0] == depths[1] <= 4
     (False, 'print_endline "older"', 1, b"older\n", True),
     (True, 'print_endline "older"', 1, b"older\n", True),
     (False, 'print_endline "older"; exit 9', 9, b"older\n", False),
+    (True, 'print_endline "older"; exit 9', 9, b"older\n", False),
     (False, 'ignore ([%py.raw "__import__(\'sys\').exit(11)"] : int)', 11, b"", False),
+    (True, 'ignore ([%py.raw "__import__(\'sys\').exit(11)"] : int)', 11, b"", False),
     (False, 'ignore ([%py.raw "int(\'secondary\')"] : int)', 1, b"", True),
+    (True, 'ignore ([%py.raw "int(\'secondary\')"] : int)', 1, b"", True),
 ])
 def test_raw_shutdown_failure_retries_callbacks_and_preserves_status(
         tmp_path, explicit, pending, status, output, diagnostic):

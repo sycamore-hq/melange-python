@@ -65,10 +65,12 @@ class _ReentrantExit(BaseException):
 
 
 _exit_drain_active = False
+_exit_drain_depth = 0
+_MAX_DIRECT_REENTRANT_EXIT = 32
 
 
 def exit_with_callbacks(callback, code):
-    if _exit_drain_active:
+    if _exit_drain_depth >= _MAX_DIRECT_REENTRANT_EXIT:
         raise _ReentrantExit(code)
     from .curry import _1
     _1(callback, None)
@@ -76,8 +78,8 @@ def exit_with_callbacks(callback, code):
 
 
 def do_at_exit(callbacks, domain_callback):
-    """Drain snapshot lists on the heap, including reentrant exit requests."""
-    global _exit_drain_active
+    """Preserve bounded direct handlers; trampoline deeper reentrant exits."""
+    global _exit_drain_active, _exit_drain_depth
     from .caml_option import NONE, val_from_option
     from .curry import _1
 
@@ -92,11 +94,15 @@ def do_at_exit(callbacks, domain_callback):
 
     snapshots = []
     pending_exit = None
+    _exit_drain_depth += 1
+    depth = _exit_drain_depth
     _exit_drain_active = True
     try:
         try:
             _1(domain_callback, None)
         except _ReentrantExit as request:
+            if depth != _MAX_DIRECT_REENTRANT_EXIT:
+                raise
             pending_exit = request.code
         snapshots.append(snapshot())
         while snapshots:
@@ -113,10 +119,13 @@ def do_at_exit(callbacks, domain_callback):
             try:
                 _1(val_from_option(callback), None)
             except _ReentrantExit as request:
+                if depth != _MAX_DIRECT_REENTRANT_EXIT:
+                    raise
                 pending_exit = request.code
                 snapshots.append(snapshot())
     finally:
-        _exit_drain_active = False
+        _exit_drain_depth -= 1
+        _exit_drain_active = _exit_drain_depth > 0
     if pending_exit is not None:
         caml_sys_exit(pending_exit)
     flush_exit_streams()
