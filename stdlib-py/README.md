@@ -126,3 +126,9 @@ Round-6 fatal handling is scoped to compiled __main__ execution. Imports never
 replace sys.excepthook; handled console exceptions, host atexit cleanup and
 KeyboardInterrupt SIGINT status remain native Python behavior. Compiled-main
 CamlError/raw failure paths also permit host cleanup after their OCaml retry.
+
+NAT-811 adds `@stdlib-py/collections` for all ten collection and labelled units.
+Consumer rule generators copy their Python outputs and Python CMJs together.
+The Python-only List override makes init use a left-to-right accumulator loop;
+ListLabels delegates to List. See the [stack audit](../docs/STDLIB_STATUS.md#nat-811-collection-build-and-stack-audit)
+for the remaining non-tail-recursive operations. The recursion limit is unchanged.

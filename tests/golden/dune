@@ -10,7 +10,8 @@
 
 (rule
  (targets dune.inc.generated)
- (deps ../../scripts/gen_golden_dune.py (source_tree .))
+ (deps ../../scripts/gen_golden_dune.py ../../scripts/stdlib_py.py
+       (source_tree .))
  (action
   (run python3 %{dep:../../scripts/gen_golden_dune.py}
    --cases . --output dune.inc.generated)))

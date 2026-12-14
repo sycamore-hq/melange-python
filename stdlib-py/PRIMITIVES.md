@@ -62,3 +62,7 @@ The table is a conservative complete declaration handoff to those issues.
 | StringLabels | `%string_length`, `%string_safe_get`, `%string_unsafe_get`, `caml_blit_string` |
 | Sys | `%backend_type`, `%big_endian`, `%identity`, `%int_size`, `%opaque`, `%ostype_cygwin`, `%ostype_unix`, `%ostype_win32`, `%sys_argv`, `%word_size`, `caml_install_signal_handler`, `caml_ml_enable_runtime_warnings`, `caml_ml_runtime_warnings_enabled`, `caml_runtime_parameters`, `caml_runtime_variant`, `caml_sys_chdir`, `caml_sys_convert_signal_number`, `caml_sys_executable_name`, `caml_sys_file_exists`, `caml_sys_getcwd`, `caml_sys_getenv`, `caml_sys_getenv_opt`, `caml_sys_is_directory`, `caml_sys_is_regular_file`, `caml_sys_mkdir`, `caml_sys_os_type`, `caml_sys_read_directory`, `caml_sys_remove`, `caml_sys_rename`, `caml_sys_rev_convert_signal_number`, `caml_sys_rmdir`, `caml_sys_system_command`, `caml_sys_time` |
 | Uchar | `%identity`, `caml_format_int`, `caml_hash` |
+
+NAT-811: `overrides/list.ml` changes only init to an accumulator/reverse loop;
+it adds no externals. All ten collection/labelled modules have zero missing
+runtime dispatch entries in the generated census.
