@@ -301,6 +301,27 @@ class _TextView(io.BytesIO):
             data.release()
         return index
 
+    def _refresh_tail(self, file):
+        """Validate only the bounded suffix a split UTF-8 append may replace."""
+        last = len(self.offsets) - 1
+        first = max(0, last - 3)
+        data = super().getbuffer()
+        try:
+            expected = "".join(decode(data[self.offsets[i]:self.offsets[i + 1]])
+                               for i in range(first, last))
+        finally:
+            data.release()
+        cookie = file.tell()
+        try:
+            file.seek(self.cookies[first])
+            changed = file.read(3) != expected
+        except (OSError, ValueError):
+            # A host overwrite can also invalidate an opaque text cookie.
+            changed = True
+        finally:
+            file.seek(cookie)
+        return self._refresh(content=True) if changed else file
+
     def _append(self, file, raw):
         # Only the last 1..3 surrogateescape characters can combine with new
         # bytes to complete a UTF-8 sequence. Never rescan the existing prefix.
@@ -349,6 +370,17 @@ class _TextView(io.BytesIO):
         file = self._refresh(content=False)
         if not raw:
             return 0
+        if super().tell() != self.offsets[-1]:
+            # Reconstructing an overwrite must never use stale prefix/tail data.
+            file = self._refresh(content=True)
+        else:
+            last = len(self.offsets) - 1
+            if (self._escape_window(last, -1) != last
+                    or 0x80 <= raw[0] <= 0xbf):
+                # A continuation byte may join a host-edited lead byte, even
+                # when the cached tail had no escaped bytes before that edit.
+                file = self._refresh_tail(file)
+        # Content refresh may change both the byte cursor and byte end.
         if super().tell() == self.offsets[-1]:
             return self._append(file, raw)
 

@@ -255,3 +255,46 @@ def test_seekable_text_wrapper_detects_same_cursor_overwrite():
         assert c.caml_ml_input_char(ch) == 88
     finally:
         c.caml_ml_close_channel(ch)
+
+
+
+def test_midstream_write_keeps_hidden_host_prefix_edit():
+    stream = io.StringIO("ABC")
+    ch = c.Channel(stream, output=True)
+    try:
+        c.caml_ml_seek_out(ch, 1)
+        stream.seek(0)
+        stream.write("é")
+        c.caml_ml_output(ch, "é", 0, 2)
+        assert stream.getvalue() == "éé"
+        assert c.caml_ml_pos_out(ch) == c.caml_ml_channel_size(ch) == 4
+    finally:
+        c.caml_ml_close_channel(ch)
+
+
+def test_split_utf8_append_keeps_host_replaced_lead_byte():
+    stream = io.StringIO()
+    ch = c.Channel(stream, output=True)
+    try:
+        c.caml_ml_output_char(ch, 0xc3)
+        stream.seek(0)
+        stream.write("A")
+        c.caml_ml_output_char(ch, 0xa9)
+        assert stream.getvalue().encode("utf-8", "surrogateescape") == bytes.fromhex("41 a9")
+        assert c.caml_ml_pos_out(ch) == c.caml_ml_channel_size(ch) == 2
+    finally:
+        c.caml_ml_close_channel(ch)
+
+
+def test_split_utf8_append_detects_host_added_lead_byte():
+    stream = io.StringIO()
+    ch = c.Channel(stream, output=True)
+    try:
+        c.caml_ml_output_char(ch, ord("A"))
+        stream.seek(0)
+        stream.write("\udcc3")
+        c.caml_ml_output_char(ch, 0xa9)
+        assert stream.getvalue() == "é"
+        assert c.caml_ml_pos_out(ch) == c.caml_ml_channel_size(ch) == 2
+    finally:
+        c.caml_ml_close_channel(ch)
