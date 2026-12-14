@@ -323,10 +323,11 @@ class _TextView(io.BytesIO):
         return self._refresh(content=True) if changed else file
 
     def _append(self, file, raw):
-        # Only the last 1..3 surrogateescape characters can combine with new
-        # bytes to complete a UTF-8 sequence. Never rescan the existing prefix.
+        # Only a continuation byte can complete an earlier escaped sequence.
+        # ASCII and lead-byte appends must leave previously stored text intact,
+        # whether the channel was fresh or cached before a host edit.
         last = len(self.offsets) - 1
-        left = self._escape_window(last, -1)
+        left = self._escape_window(last, -1) if 0x80 <= raw[0] <= 0xbf else last
         data = super().getbuffer()
         try:
             prefix = bytes(data[self.offsets[left]:])
@@ -373,14 +374,10 @@ class _TextView(io.BytesIO):
         if super().tell() != self.offsets[-1]:
             # Reconstructing an overwrite must never use stale prefix/tail data.
             file = self._refresh(content=True)
-        else:
-            last = len(self.offsets) - 1
-            if (self._escape_window(last, -1) != last
-                    or 0x80 <= raw[0] <= 0xbf):
-                # A continuation byte may join a host-edited lead byte, even
-                # when the cached tail had no escaped bytes before that edit.
-                file = self._refresh_tail(file)
-        # Content refresh may change both the byte cursor and byte end.
+        # Re-evaluate after content refresh. Every continuation append checks
+        # the actual backing tail, independently of the previous cached state.
+        if super().tell() == self.offsets[-1] and 0x80 <= raw[0] <= 0xbf:
+            file = self._refresh_tail(file)
         if super().tell() == self.offsets[-1]:
             return self._append(file, raw)
 

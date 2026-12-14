@@ -135,14 +135,15 @@ def test_utf8_overwrite_before_crlf(monkeypatch):
 
 
 
-def test_existing_surrogate_tail_is_canonicalized(monkeypatch):
+def test_existing_surrogate_tail_is_preserved_on_ascii_append(monkeypatch):
     stream = io.StringIO()
     stream.write("\udcc3\udca9")
     monkeypatch.setattr(sys, "stdout", stream)
     ch = c.caml_ml_open_descriptor_out(1)
     try:
         c.caml_ml_output_char(ch, ord("X"))
-        assert stream.getvalue() == "éX"
+        assert stream.getvalue() == "\udcc3\udca9X"
+        assert stream.tell() == 3
         assert c.caml_ml_pos_out(ch) == 3
     finally:
         c.caml_ml_close_channel(ch)
@@ -298,3 +299,38 @@ def test_split_utf8_append_detects_host_added_lead_byte():
         assert c.caml_ml_pos_out(ch) == c.caml_ml_channel_size(ch) == 2
     finally:
         c.caml_ml_close_channel(ch)
+
+
+
+@pytest.mark.parametrize("cached", [False, True], ids=["fresh", "cached"])
+@pytest.mark.parametrize("prefix,initial,raw,expected,host_cursor", [
+    ("\udcc3\udca9", "AB", b"X", "\udcc3\udca9X", 3),
+    ("\udcc3", "A", b"\xa9", "é", 1),
+    ("A", "\udcc3", b"\xa9", "A\udca9", 2),
+    ("\udcc3\udca9", "AB", "é".encode(), "\udcc3\udca9é", 3),
+])
+def test_continuation_only_repair_matches_fresh_and_cached(
+        cached, prefix, initial, raw, expected, host_cursor):
+    stream = io.StringIO()
+    ch = None
+    try:
+        if cached:
+            ch = c.Channel(stream, output=True)
+            encoded = initial.encode("utf-8", "surrogateescape")
+            c.caml_ml_output(ch, initial, 0, len(encoded))
+        stream.seek(0)
+        stream.write(prefix)
+        stream.truncate()
+        if ch is None:
+            ch = c.Channel(stream, output=True)
+        c.caml_ml_output_bytes(ch, bytearray(raw), 0, len(raw))
+        assert stream.getvalue() == expected
+        assert stream.tell() == host_cursor
+        byte_length = len(expected.encode("utf-8", "surrogateescape"))
+        assert c.caml_ml_pos_out(ch) == c.caml_ml_pos_out_64(ch) == byte_length
+        assert c.caml_ml_channel_size(ch) == c.caml_ml_channel_size_64(ch) == byte_length
+    finally:
+        if ch is not None:
+            c.caml_ml_close_channel(ch)
+        else:
+            stream.close()
