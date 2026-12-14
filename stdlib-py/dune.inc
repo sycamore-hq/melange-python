@@ -153,7 +153,7 @@
 
 (rule
  (target format.ml)
- (deps ../scripts/stdlib_py.py ../docs/STDLIB_STATUS.md ../compiler/jscomp/stdlib/format.ml ../compiler/jscomp/stdlib/expand_module_aliases.awk)
+ (deps ../scripts/stdlib_py.py ../docs/STDLIB_STATUS.md ../compiler/jscomp/stdlib/format.ml overrides/format.ml ../compiler/jscomp/stdlib/expand_module_aliases.awk)
  (action (run python3 %{dep:../scripts/stdlib_py.py} format ml %{target})))
 
 (rule
@@ -543,7 +543,7 @@
 
 (rule
  (targets (dir _cmi_array))
- (deps array.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
+ (deps (sandbox always) array.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_array)
   (run cp array.mli _cmi_array/)
@@ -560,7 +560,7 @@
 
 (rule
  (targets (dir _py_array))
- (deps array.ml array.mli dist/array.cmi dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/lazy.cmi dist/seq.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/melange_runtime)
+ (deps (sandbox always) array.ml array.mli dist/array.cmi dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/lazy.cmi dist/seq.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_array)
   (run cp array.ml array.mli _py_array/)
@@ -575,7 +575,7 @@
 
 (rule
  (targets (dir _cmi_arrayLabels))
- (deps arrayLabels.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
+ (deps (sandbox always) arrayLabels.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_arrayLabels)
   (run cp arrayLabels.mli _cmi_arrayLabels/)
@@ -592,7 +592,7 @@
 
 (rule
  (targets (dir _py_arrayLabels))
- (deps arrayLabels.ml arrayLabels.mli dist/array.cmi dist/arrayLabels.cmi dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/lazy.cmi dist/seq.cmi dist/stdlib.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/melange_runtime)
+ (deps (sandbox always) arrayLabels.ml arrayLabels.mli dist/array.cmi dist/arrayLabels.cmi dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/lazy.cmi dist/seq.cmi dist/stdlib.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_arrayLabels)
   (run cp arrayLabels.ml arrayLabels.mli _py_arrayLabels/)
@@ -607,7 +607,7 @@
 
 (rule
  (targets (dir _cmi_atomic))
- (deps atomic.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
+ (deps (sandbox always) atomic.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_atomic)
   (run cp atomic.mli _cmi_atomic/)
@@ -622,7 +622,7 @@
 
 (rule
  (targets (dir _py_atomic))
- (deps atomic.ml atomic.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/stdlib.cmi dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/melange_runtime)
+ (deps (sandbox always) atomic.ml atomic.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/stdlib.cmi dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_atomic)
   (run cp atomic.ml atomic.mli _py_atomic/)
@@ -637,7 +637,7 @@
 
 (rule
  (targets (dir _cmi_bool))
- (deps bool.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
+ (deps (sandbox always) bool.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_bool)
   (run cp bool.mli _cmi_bool/)
@@ -652,7 +652,7 @@
 
 (rule
  (targets (dir _py_bool))
- (deps bool.ml bool.mli dist/bool.cmi dist/camlinternalFormatBasics.cmi dist/stdlib.cmi dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/melange_runtime)
+ (deps (sandbox always) bool.ml bool.mli dist/bool.cmi dist/camlinternalFormatBasics.cmi dist/stdlib.cmi dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_bool)
   (run cp bool.ml bool.mli _py_bool/)
@@ -667,7 +667,7 @@
 
 (rule
  (targets (dir _cmi_buffer))
- (deps buffer.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi dist/uchar.cmi)
+ (deps (sandbox always) buffer.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi dist/uchar.cmi)
  (action (progn
   (run mkdir -p _cmi_buffer)
   (run cp buffer.mli _cmi_buffer/)
@@ -685,7 +685,7 @@
 
 (rule
  (targets (dir _py_buffer))
- (deps buffer.ml buffer.mli dist/array.cmi dist/atomic.cmi dist/buffer.cmi dist/bytes.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/either.cmi dist/int.cmi dist/lazy.cmi dist/list.cmi dist/seq.cmi dist/stdlib.cmi dist/string.cmi dist/sys.cmi dist/uchar.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/String.py dist/.melange-python-cmj/string.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
+ (deps (sandbox always) buffer.ml buffer.mli dist/array.cmi dist/atomic.cmi dist/buffer.cmi dist/bytes.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/either.cmi dist/int.cmi dist/lazy.cmi dist/list.cmi dist/seq.cmi dist/stdlib.cmi dist/string.cmi dist/sys.cmi dist/uchar.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/String.py dist/.melange-python-cmj/string.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_buffer)
   (run cp buffer.ml buffer.mli _py_buffer/)
@@ -700,7 +700,7 @@
 
 (rule
  (targets (dir _cmi_bytes))
- (deps bytes.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi dist/uchar.cmi)
+ (deps (sandbox always) bytes.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi dist/uchar.cmi)
  (action (progn
   (run mkdir -p _cmi_bytes)
   (run cp bytes.mli _cmi_bytes/)
@@ -718,7 +718,7 @@
 
 (rule
  (targets (dir _py_bytes))
- (deps bytes.ml bytes.mli dist/atomic.cmi dist/bytes.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/either.cmi dist/int.cmi dist/lazy.cmi dist/seq.cmi dist/stdlib.cmi dist/sys.cmi dist/uchar.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
+ (deps (sandbox always) bytes.ml bytes.mli dist/atomic.cmi dist/bytes.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/either.cmi dist/int.cmi dist/lazy.cmi dist/seq.cmi dist/stdlib.cmi dist/sys.cmi dist/uchar.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_bytes)
   (run cp bytes.ml bytes.mli _py_bytes/)
@@ -733,7 +733,7 @@
 
 (rule
  (targets (dir _cmi_bytesLabels))
- (deps bytesLabels.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi dist/uchar.cmi)
+ (deps (sandbox always) bytesLabels.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi dist/uchar.cmi)
  (action (progn
   (run mkdir -p _cmi_bytesLabels)
   (run cp bytesLabels.mli _cmi_bytesLabels/)
@@ -751,7 +751,7 @@
 
 (rule
  (targets (dir _py_bytesLabels))
- (deps bytesLabels.ml bytesLabels.mli dist/atomic.cmi dist/bytes.cmi dist/bytesLabels.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/either.cmi dist/int.cmi dist/lazy.cmi dist/seq.cmi dist/stdlib.cmi dist/sys.cmi dist/uchar.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
+ (deps (sandbox always) bytesLabels.ml bytesLabels.mli dist/atomic.cmi dist/bytes.cmi dist/bytesLabels.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/either.cmi dist/int.cmi dist/lazy.cmi dist/seq.cmi dist/stdlib.cmi dist/sys.cmi dist/uchar.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_bytesLabels)
   (run cp bytesLabels.ml bytesLabels.mli _py_bytesLabels/)
@@ -766,7 +766,7 @@
 
 (rule
  (targets (dir _cmi_camlinternalAtomic))
- (deps camlinternalAtomic.mli )
+ (deps (sandbox always) camlinternalAtomic.mli )
  (action (progn
   (run mkdir -p _cmi_camlinternalAtomic)
   (run cp camlinternalAtomic.mli _cmi_camlinternalAtomic/)
@@ -779,7 +779,7 @@
 
 (rule
  (targets (dir _py_camlinternalAtomic))
- (deps camlinternalAtomic.ml camlinternalAtomic.mli dist/camlinternalAtomic.cmi dist/melange_runtime)
+ (deps (sandbox always) camlinternalAtomic.ml camlinternalAtomic.mli dist/camlinternalAtomic.cmi dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_camlinternalAtomic)
   (run cp camlinternalAtomic.ml camlinternalAtomic.mli _py_camlinternalAtomic/)
@@ -794,7 +794,7 @@
 
 (rule
  (targets (dir _cmi_camlinternalFormat))
- (deps camlinternalFormat.mli dist/buffer.cmi dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi dist/uchar.cmi)
+ (deps (sandbox always) camlinternalFormat.mli dist/buffer.cmi dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi dist/uchar.cmi)
  (action (progn
   (run mkdir -p _cmi_camlinternalFormat)
   (run cp camlinternalFormat.mli _cmi_camlinternalFormat/)
@@ -813,7 +813,7 @@
 
 (rule
  (targets (dir _py_camlinternalFormat))
- (deps camlinternalFormat.ml camlinternalFormat.mli dist/array.cmi dist/atomic.cmi dist/buffer.cmi dist/bytes.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormat.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/either.cmi dist/int.cmi dist/lazy.cmi dist/list.cmi dist/seq.cmi dist/stdlib.cmi dist/string.cmi dist/sys.cmi dist/uchar.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Buffer.py dist/.melange-python-cmj/buffer.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/String.py dist/.melange-python-cmj/string.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
+ (deps (sandbox always) camlinternalFormat.ml camlinternalFormat.mli dist/array.cmi dist/atomic.cmi dist/buffer.cmi dist/bytes.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormat.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/either.cmi dist/int.cmi dist/lazy.cmi dist/list.cmi dist/seq.cmi dist/stdlib.cmi dist/string.cmi dist/sys.cmi dist/uchar.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Buffer.py dist/.melange-python-cmj/buffer.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/String.py dist/.melange-python-cmj/string.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_camlinternalFormat)
   (run cp camlinternalFormat.ml camlinternalFormat.mli _py_camlinternalFormat/)
@@ -828,7 +828,7 @@
 
 (rule
  (targets (dir _cmi_camlinternalFormatBasics))
- (deps camlinternalFormatBasics.mli )
+ (deps (sandbox always) camlinternalFormatBasics.mli )
  (action (progn
   (run mkdir -p _cmi_camlinternalFormatBasics)
   (run cp camlinternalFormatBasics.mli _cmi_camlinternalFormatBasics/)
@@ -841,7 +841,7 @@
 
 (rule
  (targets (dir _py_camlinternalFormatBasics))
- (deps camlinternalFormatBasics.ml camlinternalFormatBasics.mli dist/camlinternalFormatBasics.cmi dist/melange_runtime)
+ (deps (sandbox always) camlinternalFormatBasics.ml camlinternalFormatBasics.mli dist/camlinternalFormatBasics.cmi dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_camlinternalFormatBasics)
   (run cp camlinternalFormatBasics.ml camlinternalFormatBasics.mli _py_camlinternalFormatBasics/)
@@ -856,7 +856,7 @@
 
 (rule
  (targets (dir _cmi_camlinternalLazy))
- (deps camlinternalLazy.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
+ (deps (sandbox always) camlinternalLazy.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_camlinternalLazy)
   (run cp camlinternalLazy.mli _cmi_camlinternalLazy/)
@@ -871,7 +871,7 @@
 
 (rule
  (targets (dir _py_camlinternalLazy))
- (deps camlinternalLazy.ml camlinternalLazy.mli dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/stdlib.cmi dist/melange_runtime)
+ (deps (sandbox always) camlinternalLazy.ml camlinternalLazy.mli dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/stdlib.cmi dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_camlinternalLazy)
   (run cp camlinternalLazy.ml camlinternalLazy.mli _py_camlinternalLazy/)
@@ -886,7 +886,7 @@
 
 (rule
  (targets (dir _cmi_char))
- (deps char.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
+ (deps (sandbox always) char.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_char)
   (run cp char.mli _cmi_char/)
@@ -901,7 +901,7 @@
 
 (rule
  (targets (dir _py_char))
- (deps char.ml char.mli dist/camlinternalFormatBasics.cmi dist/char.cmi dist/stdlib.cmi dist/melange_runtime)
+ (deps (sandbox always) char.ml char.mli dist/camlinternalFormatBasics.cmi dist/char.cmi dist/stdlib.cmi dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_char)
   (run cp char.ml char.mli _py_char/)
@@ -916,7 +916,7 @@
 
 (rule
  (targets (dir _cmi_domain))
- (deps domain.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
+ (deps (sandbox always) domain.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_domain)
   (run cp domain.mli _cmi_domain/)
@@ -931,7 +931,7 @@
 
 (rule
  (targets (dir _py_domain))
- (deps domain.ml domain.mli dist/camlinternalFormatBasics.cmi dist/domain.cmi dist/stdlib.cmi dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/melange_runtime)
+ (deps (sandbox always) domain.ml domain.mli dist/camlinternalFormatBasics.cmi dist/domain.cmi dist/stdlib.cmi dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_domain)
   (run cp domain.ml domain.mli _py_domain/)
@@ -946,7 +946,7 @@
 
 (rule
  (targets (dir _cmi_either))
- (deps either.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
+ (deps (sandbox always) either.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_either)
   (run cp either.mli _cmi_either/)
@@ -961,7 +961,7 @@
 
 (rule
  (targets (dir _py_either))
- (deps either.ml either.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/stdlib.cmi dist/melange_runtime)
+ (deps (sandbox always) either.ml either.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/stdlib.cmi dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_either)
   (run cp either.ml either.mli _py_either/)
@@ -976,7 +976,7 @@
 
 (rule
  (targets (dir _cmi_float))
- (deps float.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
+ (deps (sandbox always) float.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_float)
   (run cp float.mli _cmi_float/)
@@ -993,7 +993,7 @@
 
 (rule
  (targets (dir _py_float))
- (deps float.ml float.mli dist/array.cmi dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/float.cmi dist/lazy.cmi dist/list.cmi dist/seq.cmi dist/stdlib.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/melange_runtime)
+ (deps (sandbox always) float.ml float.mli dist/array.cmi dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/float.cmi dist/lazy.cmi dist/list.cmi dist/seq.cmi dist/stdlib.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_float)
   (run cp float.ml float.mli _py_float/)
@@ -1008,7 +1008,7 @@
 
 (rule
  (targets (dir _cmi_format))
- (deps format.mli dist/buffer.cmi dist/camlinternalFormatBasics.cmi dist/domain.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi dist/uchar.cmi)
+ (deps (sandbox always) format.mli dist/buffer.cmi dist/camlinternalFormatBasics.cmi dist/domain.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi dist/uchar.cmi)
  (action (progn
   (run mkdir -p _cmi_format)
   (run cp format.mli _cmi_format/)
@@ -1028,7 +1028,7 @@
 
 (rule
  (targets (dir _py_format))
- (deps format.ml format.mli dist/array.cmi dist/atomic.cmi dist/buffer.cmi dist/bytes.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormat.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/domain.cmi dist/either.cmi dist/format.cmi dist/int.cmi dist/lazy.cmi dist/list.cmi dist/queue.cmi dist/seq.cmi dist/stack.cmi dist/stdlib.cmi dist/string.cmi dist/sys.cmi dist/uchar.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Buffer.py dist/.melange-python-cmj/buffer.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormat.py dist/.melange-python-cmj/camlinternalFormat.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Domain.py dist/.melange-python-cmj/domain.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Queue.py dist/.melange-python-cmj/queue.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stack.py dist/.melange-python-cmj/stack.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/String.py dist/.melange-python-cmj/string.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
+ (deps (sandbox always) format.ml format.mli dist/array.cmi dist/atomic.cmi dist/buffer.cmi dist/bytes.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormat.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/domain.cmi dist/either.cmi dist/format.cmi dist/int.cmi dist/lazy.cmi dist/list.cmi dist/queue.cmi dist/seq.cmi dist/stack.cmi dist/stdlib.cmi dist/string.cmi dist/sys.cmi dist/uchar.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Buffer.py dist/.melange-python-cmj/buffer.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormat.py dist/.melange-python-cmj/camlinternalFormat.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Domain.py dist/.melange-python-cmj/domain.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Queue.py dist/.melange-python-cmj/queue.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stack.py dist/.melange-python-cmj/stack.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/String.py dist/.melange-python-cmj/string.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_format)
   (run cp format.ml format.mli _py_format/)
@@ -1043,7 +1043,7 @@
 
 (rule
  (targets (dir _cmi_fun))
- (deps fun.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
+ (deps (sandbox always) fun.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_fun)
   (run cp fun.mli _cmi_fun/)
@@ -1058,7 +1058,7 @@
 
 (rule
  (targets (dir _py_fun))
- (deps fun.ml fun.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/fun.cmi dist/printexc.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/Printexc.py dist/.melange-python-cmj/printexc.cmj dist/melange_runtime)
+ (deps (sandbox always) fun.ml fun.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/fun.cmi dist/printexc.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/Printexc.py dist/.melange-python-cmj/printexc.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_fun)
   (run cp fun.ml fun.mli _py_fun/)
@@ -1073,7 +1073,7 @@
 
 (rule
  (targets (dir _cmi_hashtbl))
- (deps hashtbl.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
+ (deps (sandbox always) hashtbl.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_hashtbl)
   (run cp hashtbl.mli _cmi_hashtbl/)
@@ -1090,7 +1090,7 @@
 
 (rule
  (targets (dir _py_hashtbl))
- (deps hashtbl.ml hashtbl.mli dist/array.cmi dist/atomic.cmi dist/bytes.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/domain.cmi dist/either.cmi dist/hashtbl.cmi dist/int.cmi dist/int32.cmi dist/int64.cmi dist/lazy.cmi dist/list.cmi dist/random.cmi dist/seq.cmi dist/stdlib.cmi dist/string.cmi dist/sys.cmi dist/uchar.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Domain.py dist/.melange-python-cmj/domain.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Int32.py dist/.melange-python-cmj/int32.cmj dist/Int64.py dist/.melange-python-cmj/int64.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Random.py dist/.melange-python-cmj/random.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/String.py dist/.melange-python-cmj/string.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
+ (deps (sandbox always) hashtbl.ml hashtbl.mli dist/array.cmi dist/atomic.cmi dist/bytes.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/domain.cmi dist/either.cmi dist/hashtbl.cmi dist/int.cmi dist/int32.cmi dist/int64.cmi dist/lazy.cmi dist/list.cmi dist/random.cmi dist/seq.cmi dist/stdlib.cmi dist/string.cmi dist/sys.cmi dist/uchar.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Domain.py dist/.melange-python-cmj/domain.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Int32.py dist/.melange-python-cmj/int32.cmj dist/Int64.py dist/.melange-python-cmj/int64.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Random.py dist/.melange-python-cmj/random.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/String.py dist/.melange-python-cmj/string.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_hashtbl)
   (run cp hashtbl.ml hashtbl.mli _py_hashtbl/)
@@ -1105,7 +1105,7 @@
 
 (rule
  (targets (dir _cmi_int))
- (deps int.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
+ (deps (sandbox always) int.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_int)
   (run cp int.mli _cmi_int/)
@@ -1120,7 +1120,7 @@
 
 (rule
  (targets (dir _py_int))
- (deps int.ml int.mli dist/camlinternalFormatBasics.cmi dist/int.cmi dist/stdlib.cmi dist/sys.cmi dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/melange_runtime)
+ (deps (sandbox always) int.ml int.mli dist/camlinternalFormatBasics.cmi dist/int.cmi dist/stdlib.cmi dist/sys.cmi dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_int)
   (run cp int.ml int.mli _py_int/)
@@ -1135,7 +1135,7 @@
 
 (rule
  (targets (dir _cmi_int32))
- (deps int32.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
+ (deps (sandbox always) int32.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_int32)
   (run cp int32.mli _cmi_int32/)
@@ -1150,7 +1150,7 @@
 
 (rule
  (targets (dir _py_int32))
- (deps int32.ml int32.mli dist/camlinternalFormatBasics.cmi dist/int32.cmi dist/stdlib.cmi dist/sys.cmi dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/melange_runtime)
+ (deps (sandbox always) int32.ml int32.mli dist/camlinternalFormatBasics.cmi dist/int32.cmi dist/stdlib.cmi dist/sys.cmi dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_int32)
   (run cp int32.ml int32.mli _py_int32/)
@@ -1165,7 +1165,7 @@
 
 (rule
  (targets (dir _cmi_int64))
- (deps int64.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
+ (deps (sandbox always) int64.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_int64)
   (run cp int64.mli _cmi_int64/)
@@ -1180,7 +1180,7 @@
 
 (rule
  (targets (dir _py_int64))
- (deps int64.ml int64.mli dist/camlinternalFormatBasics.cmi dist/int64.cmi dist/stdlib.cmi dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/melange_runtime)
+ (deps (sandbox always) int64.ml int64.mli dist/camlinternalFormatBasics.cmi dist/int64.cmi dist/stdlib.cmi dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_int64)
   (run cp int64.ml int64.mli _py_int64/)
@@ -1195,7 +1195,7 @@
 
 (rule
  (targets (dir _cmi_lazy))
- (deps lazy.mli dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/stdlib.cmi)
+ (deps (sandbox always) lazy.mli dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_lazy)
   (run cp lazy.mli _cmi_lazy/)
@@ -1211,7 +1211,7 @@
 
 (rule
  (targets (dir _py_lazy))
- (deps lazy.ml lazy.mli dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/lazy.cmi dist/stdlib.cmi dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/melange_runtime)
+ (deps (sandbox always) lazy.ml lazy.mli dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/lazy.cmi dist/stdlib.cmi dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_lazy)
   (run cp lazy.ml lazy.mli _py_lazy/)
@@ -1226,7 +1226,7 @@
 
 (rule
  (targets (dir _cmi_list))
- (deps list.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
+ (deps (sandbox always) list.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_list)
   (run cp list.mli _cmi_list/)
@@ -1243,7 +1243,7 @@
 
 (rule
  (targets (dir _py_list))
- (deps list.ml list.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/lazy.cmi dist/list.cmi dist/seq.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/melange_runtime)
+ (deps (sandbox always) list.ml list.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/lazy.cmi dist/list.cmi dist/seq.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_list)
   (run cp list.ml list.mli _py_list/)
@@ -1258,7 +1258,7 @@
 
 (rule
  (targets (dir _cmi_listLabels))
- (deps listLabels.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
+ (deps (sandbox always) listLabels.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_listLabels)
   (run cp listLabels.mli _cmi_listLabels/)
@@ -1275,7 +1275,7 @@
 
 (rule
  (targets (dir _py_listLabels))
- (deps listLabels.ml listLabels.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/lazy.cmi dist/list.cmi dist/listLabels.cmi dist/seq.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/melange_runtime)
+ (deps (sandbox always) listLabels.ml listLabels.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/lazy.cmi dist/list.cmi dist/listLabels.cmi dist/seq.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_listLabels)
   (run cp listLabels.ml listLabels.mli _py_listLabels/)
@@ -1290,7 +1290,7 @@
 
 (rule
  (targets (dir _cmi_map))
- (deps map.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
+ (deps (sandbox always) map.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_map)
   (run cp map.mli _cmi_map/)
@@ -1307,7 +1307,7 @@
 
 (rule
  (targets (dir _py_map))
- (deps map.ml map.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/lazy.cmi dist/list.cmi dist/map.cmi dist/seq.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/melange_runtime)
+ (deps (sandbox always) map.ml map.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/lazy.cmi dist/list.cmi dist/map.cmi dist/seq.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_map)
   (run cp map.ml map.mli _py_map/)
@@ -1322,7 +1322,7 @@
 
 (rule
  (targets (dir _cmi_moreLabels))
- (deps moreLabels.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/hashtbl.cmi dist/map.cmi dist/seq.cmi dist/set.cmi dist/stdlib.cmi)
+ (deps (sandbox always) moreLabels.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/hashtbl.cmi dist/map.cmi dist/seq.cmi dist/set.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_moreLabels)
   (run cp moreLabels.mli _cmi_moreLabels/)
@@ -1342,7 +1342,7 @@
 
 (rule
  (targets (dir _py_moreLabels))
- (deps moreLabels.ml moreLabels.mli dist/array.cmi dist/atomic.cmi dist/bytes.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/domain.cmi dist/either.cmi dist/hashtbl.cmi dist/int.cmi dist/int32.cmi dist/int64.cmi dist/lazy.cmi dist/list.cmi dist/map.cmi dist/moreLabels.cmi dist/random.cmi dist/seq.cmi dist/set.cmi dist/stdlib.cmi dist/string.cmi dist/sys.cmi dist/uchar.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Domain.py dist/.melange-python-cmj/domain.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Hashtbl.py dist/.melange-python-cmj/hashtbl.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Int32.py dist/.melange-python-cmj/int32.cmj dist/Int64.py dist/.melange-python-cmj/int64.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Map.py dist/.melange-python-cmj/map.cmj dist/Random.py dist/.melange-python-cmj/random.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Set.py dist/.melange-python-cmj/set.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/String.py dist/.melange-python-cmj/string.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
+ (deps (sandbox always) moreLabels.ml moreLabels.mli dist/array.cmi dist/atomic.cmi dist/bytes.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/domain.cmi dist/either.cmi dist/hashtbl.cmi dist/int.cmi dist/int32.cmi dist/int64.cmi dist/lazy.cmi dist/list.cmi dist/map.cmi dist/moreLabels.cmi dist/random.cmi dist/seq.cmi dist/set.cmi dist/stdlib.cmi dist/string.cmi dist/sys.cmi dist/uchar.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Domain.py dist/.melange-python-cmj/domain.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Hashtbl.py dist/.melange-python-cmj/hashtbl.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Int32.py dist/.melange-python-cmj/int32.cmj dist/Int64.py dist/.melange-python-cmj/int64.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Map.py dist/.melange-python-cmj/map.cmj dist/Random.py dist/.melange-python-cmj/random.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Set.py dist/.melange-python-cmj/set.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/String.py dist/.melange-python-cmj/string.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_moreLabels)
   (run cp moreLabels.ml moreLabels.mli _py_moreLabels/)
@@ -1357,7 +1357,7 @@
 
 (rule
  (targets (dir _cmi_mutex))
- (deps mutex.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
+ (deps (sandbox always) mutex.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_mutex)
   (run cp mutex.mli _cmi_mutex/)
@@ -1372,7 +1372,7 @@
 
 (rule
  (targets (dir _py_mutex))
- (deps mutex.ml mutex.mli dist/camlinternalFormatBasics.cmi dist/mutex.cmi dist/stdlib.cmi dist/melange_runtime)
+ (deps (sandbox always) mutex.ml mutex.mli dist/camlinternalFormatBasics.cmi dist/mutex.cmi dist/stdlib.cmi dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_mutex)
   (run cp mutex.ml mutex.mli _py_mutex/)
@@ -1387,7 +1387,7 @@
 
 (rule
  (targets (dir _cmi_option))
- (deps option.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
+ (deps (sandbox always) option.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_option)
   (run cp option.mli _cmi_option/)
@@ -1404,7 +1404,7 @@
 
 (rule
  (targets (dir _py_option))
- (deps option.ml option.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/lazy.cmi dist/option.cmi dist/seq.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/melange_runtime)
+ (deps (sandbox always) option.ml option.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/lazy.cmi dist/option.cmi dist/seq.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_option)
   (run cp option.ml option.mli _py_option/)
@@ -1419,7 +1419,7 @@
 
 (rule
  (targets (dir _cmi_pair))
- (deps pair.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
+ (deps (sandbox always) pair.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_pair)
   (run cp pair.mli _cmi_pair/)
@@ -1434,7 +1434,7 @@
 
 (rule
  (targets (dir _py_pair))
- (deps pair.ml pair.mli dist/camlinternalFormatBasics.cmi dist/pair.cmi dist/stdlib.cmi dist/melange_runtime)
+ (deps (sandbox always) pair.ml pair.mli dist/camlinternalFormatBasics.cmi dist/pair.cmi dist/stdlib.cmi dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_pair)
   (run cp pair.ml pair.mli _py_pair/)
@@ -1449,7 +1449,7 @@
 
 (rule
  (targets (dir _cmi_printexc))
- (deps printexc.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
+ (deps (sandbox always) printexc.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_printexc)
   (run cp printexc.mli _cmi_printexc/)
@@ -1464,7 +1464,7 @@
 
 (rule
  (targets (dir _py_printexc))
- (deps printexc.ml printexc.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/printexc.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/melange_runtime)
+ (deps (sandbox always) printexc.ml printexc.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/printexc.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_printexc)
   (run cp printexc.ml printexc.mli _py_printexc/)
@@ -1479,7 +1479,7 @@
 
 (rule
  (targets (dir _cmi_printf))
- (deps printf.mli dist/buffer.cmi dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi dist/uchar.cmi)
+ (deps (sandbox always) printf.mli dist/buffer.cmi dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi dist/uchar.cmi)
  (action (progn
   (run mkdir -p _cmi_printf)
   (run cp printf.mli _cmi_printf/)
@@ -1498,7 +1498,7 @@
 
 (rule
  (targets (dir _py_printf))
- (deps printf.ml printf.mli dist/array.cmi dist/atomic.cmi dist/buffer.cmi dist/bytes.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormat.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/either.cmi dist/int.cmi dist/lazy.cmi dist/list.cmi dist/printf.cmi dist/seq.cmi dist/stdlib.cmi dist/string.cmi dist/sys.cmi dist/uchar.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Buffer.py dist/.melange-python-cmj/buffer.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormat.py dist/.melange-python-cmj/camlinternalFormat.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/String.py dist/.melange-python-cmj/string.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
+ (deps (sandbox always) printf.ml printf.mli dist/array.cmi dist/atomic.cmi dist/buffer.cmi dist/bytes.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormat.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/either.cmi dist/int.cmi dist/lazy.cmi dist/list.cmi dist/printf.cmi dist/seq.cmi dist/stdlib.cmi dist/string.cmi dist/sys.cmi dist/uchar.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Buffer.py dist/.melange-python-cmj/buffer.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormat.py dist/.melange-python-cmj/camlinternalFormat.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/String.py dist/.melange-python-cmj/string.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_printf)
   (run cp printf.ml printf.mli _py_printf/)
@@ -1513,7 +1513,7 @@
 
 (rule
  (targets (dir _cmi_queue))
- (deps queue.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
+ (deps (sandbox always) queue.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_queue)
   (run cp queue.mli _cmi_queue/)
@@ -1530,7 +1530,7 @@
 
 (rule
  (targets (dir _py_queue))
- (deps queue.ml queue.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/lazy.cmi dist/queue.cmi dist/seq.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/melange_runtime)
+ (deps (sandbox always) queue.ml queue.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/lazy.cmi dist/queue.cmi dist/seq.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_queue)
   (run cp queue.ml queue.mli _py_queue/)
@@ -1545,7 +1545,7 @@
 
 (rule
  (targets (dir _cmi_random))
- (deps random.mli dist/camlinternalFormatBasics.cmi dist/int32.cmi dist/int64.cmi dist/stdlib.cmi)
+ (deps (sandbox always) random.mli dist/camlinternalFormatBasics.cmi dist/int32.cmi dist/int64.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_random)
   (run cp random.mli _cmi_random/)
@@ -1562,7 +1562,7 @@
 
 (rule
  (targets (dir _py_random))
- (deps random.ml random.mli dist/array.cmi dist/atomic.cmi dist/bytes.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/domain.cmi dist/either.cmi dist/int.cmi dist/int32.cmi dist/int64.cmi dist/lazy.cmi dist/list.cmi dist/random.cmi dist/seq.cmi dist/stdlib.cmi dist/string.cmi dist/sys.cmi dist/uchar.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Domain.py dist/.melange-python-cmj/domain.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Int32.py dist/.melange-python-cmj/int32.cmj dist/Int64.py dist/.melange-python-cmj/int64.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/String.py dist/.melange-python-cmj/string.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
+ (deps (sandbox always) random.ml random.mli dist/array.cmi dist/atomic.cmi dist/bytes.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/domain.cmi dist/either.cmi dist/int.cmi dist/int32.cmi dist/int64.cmi dist/lazy.cmi dist/list.cmi dist/random.cmi dist/seq.cmi dist/stdlib.cmi dist/string.cmi dist/sys.cmi dist/uchar.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Domain.py dist/.melange-python-cmj/domain.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Int32.py dist/.melange-python-cmj/int32.cmj dist/Int64.py dist/.melange-python-cmj/int64.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/String.py dist/.melange-python-cmj/string.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_random)
   (run cp random.ml random.mli _py_random/)
@@ -1577,7 +1577,7 @@
 
 (rule
  (targets (dir _cmi_result))
- (deps result.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
+ (deps (sandbox always) result.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_result)
   (run cp result.mli _cmi_result/)
@@ -1594,7 +1594,7 @@
 
 (rule
  (targets (dir _py_result))
- (deps result.ml result.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/lazy.cmi dist/result.cmi dist/seq.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/melange_runtime)
+ (deps (sandbox always) result.ml result.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/lazy.cmi dist/result.cmi dist/seq.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_result)
   (run cp result.ml result.mli _py_result/)
@@ -1609,7 +1609,7 @@
 
 (rule
  (targets (dir _cmi_seq))
- (deps seq.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/stdlib.cmi)
+ (deps (sandbox always) seq.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_seq)
   (run cp seq.mli _cmi_seq/)
@@ -1625,7 +1625,7 @@
 
 (rule
  (targets (dir _py_seq))
- (deps seq.ml seq.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/lazy.cmi dist/seq.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/melange_runtime)
+ (deps (sandbox always) seq.ml seq.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/lazy.cmi dist/seq.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_seq)
   (run cp seq.ml seq.mli _py_seq/)
@@ -1640,7 +1640,7 @@
 
 (rule
  (targets (dir _cmi_set))
- (deps set.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
+ (deps (sandbox always) set.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_set)
   (run cp set.mli _cmi_set/)
@@ -1657,7 +1657,7 @@
 
 (rule
  (targets (dir _py_set))
- (deps set.ml set.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/lazy.cmi dist/list.cmi dist/seq.cmi dist/set.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/melange_runtime)
+ (deps (sandbox always) set.ml set.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/lazy.cmi dist/list.cmi dist/seq.cmi dist/set.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_set)
   (run cp set.ml set.mli _py_set/)
@@ -1672,7 +1672,7 @@
 
 (rule
  (targets (dir _cmi_stack))
- (deps stack.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
+ (deps (sandbox always) stack.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_stack)
   (run cp stack.mli _cmi_stack/)
@@ -1689,7 +1689,7 @@
 
 (rule
  (targets (dir _py_stack))
- (deps stack.ml stack.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/lazy.cmi dist/list.cmi dist/seq.cmi dist/stack.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/melange_runtime)
+ (deps (sandbox always) stack.ml stack.mli dist/atomic.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/either.cmi dist/lazy.cmi dist/list.cmi dist/seq.cmi dist/stack.cmi dist/stdlib.cmi dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_stack)
   (run cp stack.ml stack.mli _py_stack/)
@@ -1704,7 +1704,7 @@
 
 (rule
  (targets (dir _cmi_stdLabels))
- (deps stdLabels.mli dist/arrayLabels.cmi dist/bytesLabels.cmi dist/camlinternalFormatBasics.cmi dist/either.cmi dist/listLabels.cmi dist/seq.cmi dist/stdlib.cmi dist/stringLabels.cmi dist/uchar.cmi)
+ (deps (sandbox always) stdLabels.mli dist/arrayLabels.cmi dist/bytesLabels.cmi dist/camlinternalFormatBasics.cmi dist/either.cmi dist/listLabels.cmi dist/seq.cmi dist/stdlib.cmi dist/stringLabels.cmi dist/uchar.cmi)
  (action (progn
   (run mkdir -p _cmi_stdLabels)
   (run cp stdLabels.mli _cmi_stdLabels/)
@@ -1726,7 +1726,7 @@
 
 (rule
  (targets (dir _py_stdLabels))
- (deps stdLabels.ml stdLabels.mli dist/array.cmi dist/arrayLabels.cmi dist/atomic.cmi dist/bytes.cmi dist/bytesLabels.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/either.cmi dist/int.cmi dist/lazy.cmi dist/list.cmi dist/listLabels.cmi dist/seq.cmi dist/stdLabels.cmi dist/stdlib.cmi dist/string.cmi dist/stringLabels.cmi dist/sys.cmi dist/uchar.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/ArrayLabels.py dist/.melange-python-cmj/arrayLabels.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/BytesLabels.py dist/.melange-python-cmj/bytesLabels.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/ListLabels.py dist/.melange-python-cmj/listLabels.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/String.py dist/.melange-python-cmj/string.cmj dist/StringLabels.py dist/.melange-python-cmj/stringLabels.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
+ (deps (sandbox always) stdLabels.ml stdLabels.mli dist/array.cmi dist/arrayLabels.cmi dist/atomic.cmi dist/bytes.cmi dist/bytesLabels.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/either.cmi dist/int.cmi dist/lazy.cmi dist/list.cmi dist/listLabels.cmi dist/seq.cmi dist/stdLabels.cmi dist/stdlib.cmi dist/string.cmi dist/stringLabels.cmi dist/sys.cmi dist/uchar.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/ArrayLabels.py dist/.melange-python-cmj/arrayLabels.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/BytesLabels.py dist/.melange-python-cmj/bytesLabels.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/ListLabels.py dist/.melange-python-cmj/listLabels.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/String.py dist/.melange-python-cmj/string.cmj dist/StringLabels.py dist/.melange-python-cmj/stringLabels.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_stdLabels)
   (run cp stdLabels.ml stdLabels.mli _py_stdLabels/)
@@ -1741,7 +1741,7 @@
 
 (rule
  (targets (dir _cmi_std_exit))
- (deps std_exit.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
+ (deps (sandbox always) std_exit.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_std_exit)
   (run cp std_exit.mli _cmi_std_exit/)
@@ -1756,7 +1756,7 @@
 
 (rule
  (targets (dir _py_std_exit))
- (deps std_exit.ml std_exit.mli dist/camlinternalFormatBasics.cmi dist/std_exit.cmi dist/stdlib.cmi dist/melange_runtime)
+ (deps (sandbox always) std_exit.ml std_exit.mli dist/camlinternalFormatBasics.cmi dist/std_exit.cmi dist/stdlib.cmi dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_std_exit)
   (run cp std_exit.ml std_exit.mli _py_std_exit/)
@@ -1771,7 +1771,7 @@
 
 (rule
  (targets (dir _cmi_stdlib))
- (deps stdlib.mli dist/camlinternalFormatBasics.cmi)
+ (deps (sandbox always) stdlib.mli dist/camlinternalFormatBasics.cmi)
  (action (progn
   (run mkdir -p _cmi_stdlib)
   (run cp stdlib.mli _cmi_stdlib/)
@@ -1785,7 +1785,7 @@
 
 (rule
  (targets (dir _py_stdlib))
- (deps stdlib.ml stdlib.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/melange_runtime)
+ (deps (sandbox always) stdlib.ml stdlib.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_stdlib)
   (run cp stdlib.ml stdlib.mli _py_stdlib/)
@@ -1800,7 +1800,7 @@
 
 (rule
  (targets (dir _cmi_string))
- (deps string.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi dist/uchar.cmi)
+ (deps (sandbox always) string.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi dist/uchar.cmi)
  (action (progn
   (run mkdir -p _cmi_string)
   (run cp string.mli _cmi_string/)
@@ -1818,7 +1818,7 @@
 
 (rule
  (targets (dir _py_string))
- (deps string.ml string.mli dist/array.cmi dist/atomic.cmi dist/bytes.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/either.cmi dist/int.cmi dist/lazy.cmi dist/list.cmi dist/seq.cmi dist/stdlib.cmi dist/string.cmi dist/sys.cmi dist/uchar.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
+ (deps (sandbox always) string.ml string.mli dist/array.cmi dist/atomic.cmi dist/bytes.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/either.cmi dist/int.cmi dist/lazy.cmi dist/list.cmi dist/seq.cmi dist/stdlib.cmi dist/string.cmi dist/sys.cmi dist/uchar.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_string)
   (run cp string.ml string.mli _py_string/)
@@ -1833,7 +1833,7 @@
 
 (rule
  (targets (dir _cmi_stringLabels))
- (deps stringLabels.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi dist/uchar.cmi)
+ (deps (sandbox always) stringLabels.mli dist/camlinternalFormatBasics.cmi dist/either.cmi dist/seq.cmi dist/stdlib.cmi dist/uchar.cmi)
  (action (progn
   (run mkdir -p _cmi_stringLabels)
   (run cp stringLabels.mli _cmi_stringLabels/)
@@ -1851,7 +1851,7 @@
 
 (rule
  (targets (dir _py_stringLabels))
- (deps stringLabels.ml stringLabels.mli dist/array.cmi dist/atomic.cmi dist/bytes.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/either.cmi dist/int.cmi dist/lazy.cmi dist/list.cmi dist/seq.cmi dist/stdlib.cmi dist/string.cmi dist/stringLabels.cmi dist/sys.cmi dist/uchar.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/String.py dist/.melange-python-cmj/string.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
+ (deps (sandbox always) stringLabels.ml stringLabels.mli dist/array.cmi dist/atomic.cmi dist/bytes.cmi dist/camlinternalAtomic.cmi dist/camlinternalFormatBasics.cmi dist/camlinternalLazy.cmi dist/char.cmi dist/either.cmi dist/int.cmi dist/lazy.cmi dist/list.cmi dist/seq.cmi dist/stdlib.cmi dist/string.cmi dist/stringLabels.cmi dist/sys.cmi dist/uchar.cmi dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/String.py dist/.melange-python-cmj/string.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_stringLabels)
   (run cp stringLabels.ml stringLabels.mli _py_stringLabels/)
@@ -1866,7 +1866,7 @@
 
 (rule
  (targets (dir _cmi_sys))
- (deps sys.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
+ (deps (sandbox always) sys.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_sys)
   (run cp sys.mli _cmi_sys/)
@@ -1881,7 +1881,7 @@
 
 (rule
  (targets (dir _py_sys))
- (deps sys.ml sys.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi dist/sys.cmi dist/melange_runtime)
+ (deps (sandbox always) sys.ml sys.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi dist/sys.cmi dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_sys)
   (run cp sys.ml sys.mli _py_sys/)
@@ -1896,7 +1896,7 @@
 
 (rule
  (targets (dir _cmi_uchar))
- (deps uchar.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
+ (deps (sandbox always) uchar.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_uchar)
   (run cp uchar.mli _cmi_uchar/)
@@ -1911,7 +1911,7 @@
 
 (rule
  (targets (dir _py_uchar))
- (deps uchar.ml uchar.mli dist/camlinternalFormatBasics.cmi dist/char.cmi dist/stdlib.cmi dist/uchar.cmi dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/melange_runtime)
+ (deps (sandbox always) uchar.ml uchar.mli dist/camlinternalFormatBasics.cmi dist/char.cmi dist/stdlib.cmi dist/uchar.cmi dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_uchar)
   (run cp uchar.ml uchar.mli _py_uchar/)
@@ -1926,7 +1926,7 @@
 
 (rule
  (targets (dir _cmi_unit))
- (deps unit.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
+ (deps (sandbox always) unit.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi)
  (action (progn
   (run mkdir -p _cmi_unit)
   (run cp unit.mli _cmi_unit/)
@@ -1941,7 +1941,7 @@
 
 (rule
  (targets (dir _py_unit))
- (deps unit.ml unit.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi dist/unit.cmi dist/melange_runtime)
+ (deps (sandbox always) unit.ml unit.mli dist/camlinternalFormatBasics.cmi dist/stdlib.cmi dist/unit.cmi dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_unit)
   (run cp unit.ml unit.mli _py_unit/)

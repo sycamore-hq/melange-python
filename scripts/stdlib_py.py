@@ -148,7 +148,7 @@ def generate(package):
             copies = ''.join(f'(run cp dist/{d}.cmi _cmi_{stem}/)\n' for d in sorted(closure(stem)))
             rules.append(f'''(rule
  (targets (dir _cmi_{stem}))
- (deps {stem}.mli {local})
+ (deps (sandbox always) {stem}.mli {local})
  (action (progn
   (run mkdir -p _cmi_{stem})
   (run cp {stem}.mli _cmi_{stem}/)
@@ -177,7 +177,7 @@ def generate(package):
             # runtime/JS source ports are subsequent M5 issues.
             rules.append(f'''(rule
  (targets (dir _py_{stem}))
- (deps {stem}.ml {stem}.mli {' '.join(artifacts)} dist/melange_runtime)
+ (deps (sandbox always) {stem}.ml {stem}.mli {' '.join(artifacts)} dist/melange_runtime)
  (action (progn
   (run mkdir -p _py_{stem})
   (run cp {stem}.ml {stem}.mli _py_{stem}/)

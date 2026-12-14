@@ -176,7 +176,7 @@ def generate(package, *, ppx=None, py_library=False, mt_library=False):
         flags = '-c ' if extension == '.mli' else ''
         rules.append(f'''(rule
  (targets (dir {stage}))
- (deps {' '.join([filename, *local, *common])})
+ (deps (sandbox always) {' '.join([filename, *local, *common])})
  (action
   (progn
    (run mkdir -p {stage})

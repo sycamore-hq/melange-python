@@ -141,3 +141,17 @@ NAT-813 adds `@stdlib-py/containers` (Domain, Mutex, Random, Hashtbl, Map, Set,
 Queue, Stack, MoreLabels). Matching Python/CMI/CMJ artifacts are installed together.
 See the inventory's NAT-813 section for sequential limits and Random's native
 5.3.0 algorithm/seed-width contract. The primitive census now has no missing calls.
+
+NAT-814 review fixes require sandboxing for every Stdlib and consumer compile
+rule. This keeps `-I dist` limited to declared inputs during parallel builds;
+otherwise a compiler can observe an unrelated CMI while Dune publishes it.
+Both copy and symlink sandboxes are supported. Clean Mt/Stdlib regressions run
+with eight jobs, including the default sandbox selection.
+
+The Python-only Format override preserves the upstream license and uses byte
+length for default layout widths, matching OCaml 5.3.0. Explicit width callbacks
+remain available. UTF-8 two-, three- and four-byte wrapping cases are compared
+with native output. The JavaScript Format source is unchanged.
+The copy-sandbox test first builds the upstream compiler, PPX and compiler
+libraries with one job to avoid their shared executable ETXTBSY bootstrap race;
+Stdlib and Mt then build from empty targets with eight jobs in copy mode.

@@ -18,4 +18,11 @@ let () =
   Format.fprintf fmt "@[<v>buffer@,%d@]@?" 6;
   print_endline (Buffer.contents b);
   Format.eprintf "format stderr:%d@." 7;
+  Format.set_margin 4;
+  Format.printf "@[<hov>é@ é@]@.";
+  Format.set_margin 6;
+  Format.printf "@[<hov>€@ €@]@.";
+  Format.set_margin 8;
+  Format.printf "@[<hov>😀@ 😀@]@.";
+  Format.set_margin 78;
   Format.fprintf Format.std_formatter "exit flush:%d" 8

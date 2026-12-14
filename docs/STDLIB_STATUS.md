@@ -415,3 +415,7 @@ Native-comparable printf_basic and format_basic goldens cover conversions, custo
 printers, channels, continuation printers, boxes and process-exit flushing.
 Format uses the sequential Domain DLS implementation; native/concurrent domain
 integration remains excluded. No new runtime primitives were needed.
+
+NAT-814 review verification also covers encoded-byte default Format widths
+(two-, three- and four-byte UTF-8 text), matching OCaml 5.3.0, and mandatory
+compile sandboxes that isolate declared CMI inputs during parallel publication.
