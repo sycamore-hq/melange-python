@@ -14,18 +14,23 @@
  * License along with this program. If not, see
  * <https://www.gnu.org/licenses/>. *)
 
-(* Rewrite self tail calls to assignments inside `while True`.
-   Mutual recursion is left for a later milestone. *)
+(* SPDX-License-Identifier: LGPL-2.1-or-later *)
+
+(* Rewrite self and classified mutual tail calls to constant-stack drivers. *)
 
 (* Every Return is a function exit, including returns nested in a static
    catch's one-shot loop. Never descend into another function. *)
-let rec rewrite_returns ~self ~arity ~tail ~finish ~recur stmts =
+let rec rewrite_returns ?(dispatch = fun _ _ -> None) ~self ~arity ~tail ~finish ~recur stmts =
   let hit = ref false in
   let rec block tail xs = List.concat_map (stmt tail) xs
   and stmt tail = function
     | Py.Return (Py.Call (Py.Name name, args))
       when tail && name = self && List.length args = arity ->
         hit := true; recur args
+    | Py.Return (Py.Call (Py.Name name, args) as value) when tail ->
+        (match dispatch name args with
+        | Some stmts -> hit := true; stmts
+        | None -> finish value)
     | Py.Return value -> finish value
     | Py.If (test, yes, no) ->
         [Py.If (test, block tail yes, block tail no)]
@@ -220,9 +225,80 @@ let rec map_stmt recursive fresh = function
     | Py.ImportFrom _ | Py.Global _ | Py.Nonlocal _ ) as stmt ->
       stmt
 
+(* One driver per classified SCC. Each member has a step function so every
+   iteration gets fresh parameter and local cells, as in self TCO. A tagged
+   return crosses static-exit loops without targeting their continue. Wrappers
+   retain source arity and remain valid as exports and higher-order values. *)
+let mutual_loop fresh members =
+  let width = List.fold_left (fun n (_, ps, _) -> max n (List.length ps)) 0 members in
+  let pad args = args @ List.init (width - List.length args) (fun _ -> Py.Unit) in
+  let driver = fresh "_tco_dispatch" in
+  let state = fresh "_tco_state" and result = fresh "_tco_result" in
+  let slots = List.init width (fun _ -> fresh "_tco_arg") in
+  let steps = List.map (fun _ -> fresh "_tco_step") members in
+  let finish value = [Py.Return (Py.Tuple [Py.Bool false; value])] in
+  let dispatch name args =
+    let rec find i = function
+      | [] -> None
+      | (target, params, _) :: rest ->
+          if name = target && List.length args = List.length params then
+            Some [Py.Return (Py.Tuple [Py.Bool true;
+              Py.Tuple (Py.Int i :: pad args)])]
+          else find (i + 1) rest in
+    find 0 members in
+  let helpers = List.map2 (fun step (_, params, body) ->
+    let body, _ = rewrite_returns ~dispatch ~self:"" ~arity:(-1)
+      ~tail:true ~finish ~recur:(fun _ -> assert false) body in
+    Py.Function {name = step; params; body = body @ finish Py.Unit}) steps members in
+  let rec select i members steps = match members, steps with
+    | (_, params, _) :: rest, step :: more ->
+        [Py.If (Py.Compare (Py.Eq, Py.Name state, Py.Int i),
+          [Py.Assign (result, Py.Call (Py.Name step,
+            List.mapi (fun j _ -> Py.Name (List.nth slots j)) params))],
+          select (i + 1) rest more)]
+    | _ -> [] in
+  let loop = Py.While {test = Py.Bool true; body =
+    select 0 members steps @
+    [Py.If (Py.Subscript (Py.Name result, Py.Int 0),
+      [Py.Set (Py.TargetTuple (List.map (fun n -> Py.TargetName n) (state :: slots)),
+        Py.Subscript (Py.Name result, Py.Int 1))],
+      [Py.Return (Py.Subscript (Py.Name result, Py.Int 1))])]} in
+  Py.Function {name = driver; params = state :: slots; body = helpers @ [loop]} ::
+  List.mapi (fun i (name, params, _) -> Py.Function {name; params;
+    body = [Py.Return (Py.Call (Py.Name driver,
+      Py.Int i :: pad (List.map (fun n -> Py.Name n) params)))]}) members
+
+let rec mutual_block groups fresh block =
+  let functions = List.filter_map (function
+    | Py.Function {name; params; body} -> Some (name, params, body)
+    | _ -> None) block in
+  let present = List.filter (fun names -> List.for_all (fun name ->
+    List.exists (fun (n, _, _) -> name = n) functions) names) groups in
+  let emitted = ref [] in
+  List.concat_map (fun stmt -> match stmt with
+    | Py.Function {name; params; body} ->
+        (match List.find_opt (List.mem name) present with
+        | Some names ->
+            if List.mem name !emitted then [] else (
+              emitted := names @ !emitted;
+              mutual_loop fresh (List.map (fun name ->
+                let (_, params, body) = List.find (fun (n, _, _) -> n = name) functions in
+                name, params, mutual_block groups fresh body) names))
+        | None -> [Py.Function {name; params; body = mutual_block groups fresh body}])
+    | Py.If (c, a, b) -> [Py.If (c, mutual_block groups fresh a, mutual_block groups fresh b)]
+    | Py.While {test; body} -> [Py.While {test; body = mutual_block groups fresh body}]
+    | Py.For {target; iter; body} -> [Py.For {target; iter; body = mutual_block groups fresh body}]
+    | Py.Try {body; handlers; orelse; finalbody} ->
+        [Py.Try {body = mutual_block groups fresh body;
+          handlers = List.map (fun (h : Py.handler) ->
+            {h with body = mutual_block groups fresh h.body}) handlers;
+          orelse = Option.map (mutual_block groups fresh) orelse;
+          finalbody = Option.map (mutual_block groups fresh) finalbody}]
+    | stmt -> [stmt]) block
+
 (* Lowering supplies only names from Recursive groups. The empty default
    makes raw/non-recursive IR opt out; a same-spelled outer name is not self. *)
-let apply ?(recursive = []) program =
+let apply ?(recursive = []) ?(mutual = []) program =
   (* Reuse the complete IR name traversal, reserving references as well as
      bindings so generated helper names cannot shadow an enclosing variable. *)
   let used = Hashtbl.create 32 in
@@ -235,4 +311,6 @@ let apply ?(recursive = []) program =
     let rec choose n =
       if Hashtbl.mem used n then choose (n ^ "_") else n in
     let name = choose base in Hashtbl.add used name (); name in
+  let recursive = List.filter (fun n -> not (List.exists (List.mem n) mutual)) recursive in
+  let program = mutual_block mutual fresh program in
   List.map (map_stmt recursive fresh) program

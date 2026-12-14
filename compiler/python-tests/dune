@@ -41,3 +41,10 @@
  (modules groups_test)
  (libraries melangelib)
  (flags :standard -open Melange_compiler_libs))
+
+(copy_files ../../tests/tco/dispatch_test.ml)
+(executable
+ (name dispatch_test)
+ (modules dispatch_test)
+ (libraries melangelib)
+ (flags :standard -open Melange_compiler_libs))
