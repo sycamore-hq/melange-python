@@ -91,6 +91,8 @@ let runtime ~loc name args =
   | "caml_sys_argv" -> "caml_sys.caml_sys_argv"
   | "caml_sys_executable_name" -> "caml_sys.caml_sys_executable_name"
   | "caml_sys_time" -> "caml_sys.caml_sys_time"
+  | "caml_sys_do_at_exit" -> "caml_sys.do_at_exit"
+  | "caml_sys_exit_with_callbacks" -> "caml_sys.exit_with_callbacks"
   | "caml_sys_exit" -> "caml_sys.caml_sys_exit"
   | "caml_sys_open" -> "caml_sys.caml_sys_open"
   | "caml_sys_file_exists" -> "caml_sys.caml_sys_file_exists"

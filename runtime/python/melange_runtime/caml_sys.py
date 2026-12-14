@@ -57,6 +57,71 @@ def caml_sys_time(_unit=None):
     return time.process_time()
 
 
+class _ReentrantExit(BaseException):
+    """Private process control; OCaml exception handlers must never catch it."""
+
+    def __init__(self, code):
+        self.code = code
+
+
+_exit_drain_active = False
+
+
+def exit_with_callbacks(callback, code):
+    if _exit_drain_active:
+        raise _ReentrantExit(code)
+    from .curry import _1
+    _1(callback, None)
+    caml_sys_exit(code)
+
+
+def do_at_exit(callbacks, domain_callback):
+    """Drain snapshot lists on the heap, including reentrant exit requests."""
+    global _exit_drain_active
+    from .caml_option import NONE, val_from_option
+    from .curry import _1
+
+    def snapshot():
+        live = callbacks["contents"]
+        # Discard completed prefixes without losing registrations that a
+        # returning callback added outside an earlier drain snapshot.
+        while live != 0 and live["hd"]["contents"] is NONE:
+            live = live["tl"]
+        callbacks["contents"] = live
+        return live
+
+    snapshots = []
+    pending_exit = None
+    _exit_drain_active = True
+    try:
+        try:
+            _1(domain_callback, None)
+        except _ReentrantExit as request:
+            pending_exit = request.code
+        snapshots.append(snapshot())
+        while snapshots:
+            current = snapshots[-1]
+            if current == 0:
+                snapshots.pop()
+                continue
+            snapshots[-1] = current["tl"]
+            slot = current["hd"]
+            callback = slot["contents"]
+            slot["contents"] = NONE
+            if callback is NONE:
+                continue
+            try:
+                _1(val_from_option(callback), None)
+            except _ReentrantExit as request:
+                pending_exit = request.code
+                snapshots.append(snapshot())
+    finally:
+        _exit_drain_active = False
+    if pending_exit is not None:
+        caml_sys_exit(pending_exit)
+    flush_exit_streams()
+
+
 def flush_exit_streams():
     caml_io.flush_all()
     # Also flush output written directly to the host streams.

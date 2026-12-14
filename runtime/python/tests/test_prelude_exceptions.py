@@ -71,3 +71,37 @@ def test_shutdown_hook_flushes_before_hard_exit(monkeypatch, status):
     exn._run_at_exit(callback)
     assert events == (["callback", "flush"] if status is None else
                       ["callback", "flush", ("exit", status)])
+
+
+def test_reentrant_exit_uses_heap_snapshots_not_python_frames(monkeypatch):
+    import inspect
+    from melange_runtime import caml_sys
+    events, depths = [], []
+    callbacks = {"contents": 0}
+    def register(callback):
+        callbacks["contents"] = {"hd": {"contents": callback},
+                                 "tl": callbacks["contents"]}
+    register(lambda _: events.append("older"))
+    def exit_callback(_):
+        frame, depth = inspect.currentframe(), 0
+        while frame is not None:
+            depth += 1
+            frame = frame.f_back
+        depths.append(depth)
+        try:
+            caml_sys.exit_with_callbacks(lambda _: None, 7)
+        except Exception:
+            events.append("incorrectly caught")
+    for _ in range(2500):
+        register(exit_callback)
+    monkeypatch.setattr(caml_sys, "_exit_drain_active", False)
+    def terminate(code):
+        raise SystemExit(code)
+    monkeypatch.setattr(caml_sys, "caml_sys_exit", terminate)
+    with pytest.raises(SystemExit) as caught:
+        caml_sys.do_at_exit(callbacks, lambda _: None)
+    assert caught.value.code == 7
+    assert events == ["older"]
+    assert len(depths) == 2500
+    assert min(depths) == max(depths)
+    assert not caml_sys._exit_drain_active

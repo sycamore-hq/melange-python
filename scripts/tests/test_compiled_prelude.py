@@ -5,6 +5,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -124,3 +126,40 @@ assert thunk_ref() is None
 assert capture_ref() is None
 assert depths[0] == depths[1] <= 4
 '''], cwd=ROOT / '_build/default/stdlib-py/dist', env=env, check=True)
+
+@pytest.mark.parametrize("explicit, pending, status, output, diagnostic", [
+    (False, 'print_endline "older"', 1, b"older\n", True),
+    (True, 'print_endline "older"', 1, b"older\n", True),
+    (False, 'print_endline "older"; exit 9', 9, b"older\n", False),
+    (False, 'ignore ([%py.raw "__import__(\'sys\').exit(11)"] : int)', 11, b"", False),
+    (False, 'ignore ([%py.raw "int(\'secondary\')"] : int)', 1, b"", True),
+])
+def test_raw_shutdown_failure_retries_callbacks_and_preserves_status(
+        tmp_path, explicit, pending, status, output, diagnostic):
+    import shutil
+    subprocess.run(['dune', 'build', '@stdlib-py/prelude', 'compiler/bin/melppx.exe'], cwd=ROOT, check=True)
+    source = (
+        'let () = at_exit (fun () -> ' + pending + '); '
+        'at_exit (fun () -> ignore ([%py.raw "int(\'bad\')"] : int))'
+        + ('; exit 0' if explicit else '') + '\n')
+    (tmp_path / 'main.ml').write_text(source)
+    build = ROOT / '_build/default'
+    env = dict(os.environ, MELANGELIB=str(build / 'stdlib-py/dist'))
+    env.pop('PYTHONPATH', None)
+    subprocess.run([str(build / 'compiler/bin/melpy_main.exe'), '--target', 'python',
+                    '-ppx', str(build / 'compiler/bin/melppx.exe'), '-o', 'Main.py', 'main.ml'],
+                   cwd=tmp_path, env=env, check=True)
+    for path in (build / 'stdlib-py/dist').glob('*.py'):
+        shutil.copyfile(path, tmp_path / path.name)
+    subprocess.run([sys.executable, str(ROOT / 'scripts/install-python-runtime.py'),
+                    str(ROOT / 'runtime/python/melange_runtime'), str(tmp_path)], check=True)
+    result = subprocess.run([sys.executable, 'Main.py'], cwd=tmp_path, env=env,
+                            capture_output=True)
+    assert result.returncode == status, result.stderr
+    assert result.stdout == output
+    assert b"Exception ignored in atexit" not in result.stderr
+    if diagnostic:
+        assert b"ValueError: invalid literal for int() with base 10: 'bad'" in result.stderr
+        assert b"ValueError: invalid literal for int() with base 10: 'secondary'" not in result.stderr
+    else:
+        assert result.stderr == b""

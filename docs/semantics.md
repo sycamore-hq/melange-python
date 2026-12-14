@@ -197,9 +197,14 @@ zero-argument internal lazy thunks retain their internal calling convention.
 
 Compiled Stdlib runs `at_exit` callbacks once in reverse registration order on
 explicit exit and normal process completion, then flushes channels. The Python
-shutdown hook invokes an iterative compiled callback-stack drain. Each callback
-slot is popped/cleared before invocation; reentrant `exit N` snapshots the live
-registration stack and runs remaining/new callbacks before exiting with N.
+shutdown hook invokes a runtime callback-stack drain. Each callback slot is
+popped/cleared before invocation. Reentrant `exit N` raises a private Python
+`BaseException` control signal, which OCaml exception handlers cannot catch.
+The outer drain handles it using heap-resident snapshot lists and a pending
+exit status; no recursive Python call to `do_at_exit` occurs. New registrations
+run before older pending callbacks, and a deeper `exit N` overrides the earlier
+status. Native goldens cover 2,500 reentrant handlers on normal and explicit
+shutdown, plus an OCaml `try exit 7 with _` that must not catch process exit.
 New callbacks registered by a returning callback are not part of its original
 drain snapshot, matching native OCaml.
 
@@ -211,3 +216,11 @@ flush all channels/host streams and use `os._exit` to prevent CPython atexit
 from ignoring their status. Normal successful completion returns cleanly,
 preserving embedded-Python teardown. Uncaught OCaml exceptions consult compiled Printexc's registered `to_string` hook;
 printer failures fall back to earlier registered printers or default formatting.
+
+
+Raw Python exceptions during normal shutdown retry the remaining callback stack
+once before reporting the original Python traceback and exiting 1. A secondary
+callback failure is suppressed; a pending callback's exit status overrides the
+original error without a traceback. OCaml/Python streams are flushed before
+the final `os._exit`. The compiled subprocess tests cover the exact
+`[%py.raw "int('bad')"]` case on normal return and explicit `exit 0`.

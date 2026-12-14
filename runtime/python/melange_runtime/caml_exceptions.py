@@ -267,8 +267,10 @@ def _drain_before_uncaught():
             from .curry import _1
             try:
                 _1(callback, None)
-            except CamlError:
-                # Native's fatal handler ignores a secondary callback failure.
+            except SystemExit:
+                raise
+            except BaseException:
+                # A secondary shutdown failure must not replace the original.
                 pass
     finally:
         _shutdown_finished = True
@@ -368,6 +370,13 @@ def _run_at_exit(callback):
             curry._1(callback, None)
         except CamlError as error:
             handle_uncaught(error)
+        except SystemExit:
+            raise
+        except BaseException as error:
+            import traceback
+            _drain_before_uncaught()
+            traceback.print_exception(error, file=sys.stderr)
+            status = 1
     except SystemExit as error:
         status = error.code
     finally:

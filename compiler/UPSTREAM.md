@@ -678,3 +678,9 @@ NAT-812 Round 3 replaces the Python-only at_exit closure chain/early completion
 guard with an iterative stack of once-only callback slots and reentrant drain
 snapshots. The existing Stdlib source entry covers this Python branch change;
 the JavaScript preprocessed source and recorded branch hashes are unchanged.
+
+NAT-812 Round 4 delegates the Python-only Stdlib callback drain/exit calls to
+runtime primitives, using a private BaseException control signal and heap
+snapshot stack for repeated reentrant exit. The already listed Stdlib source
+and Python dispatcher entries cover these edits; the JS branch hashes and
+upstream modification inventory remain unchanged.

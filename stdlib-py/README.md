@@ -112,3 +112,7 @@ Round-3 shutdown tests include reentrant exit/status propagation, callback
 failures and 2,500 registrations with constant Python stack depth. Lazy.from_fun
 retains shared original thunks; cached foreign exception graphs release all
 traceback-held captures, including chained/grouped exceptions.
+
+Round-4 regressions cover 2,500 reentrant exit handlers with constant Python
+stack depth, private process-control signals that bypass OCaml exception
+handlers, and raw Python shutdown failures with callback retry/status precedence.

@@ -811,19 +811,11 @@ let rec at_exit f =
 let do_domain_local_at_exit = ref (fun () -> ())
 
 #ifdef MELANGE_PYTHON
+external drain_python_exit :
+  ((unit -> unit) option ref) list ref -> (unit -> unit) -> unit
+  = "caml_sys_do_at_exit"
 let do_at_exit () =
-  (!do_domain_local_at_exit) ();
-  let pending = ref !exit_callbacks in
-  while (match !pending with [] -> false | _ -> true) do
-    match !pending with
-    | [] -> ()
-    | slot :: rest ->
-        pending := rest;
-        let callback = !slot in
-        slot := None;
-        match callback with None -> () | Some f -> f ()
-  done;
-  flush_all ()
+  drain_python_exit exit_callbacks !do_domain_local_at_exit
 #else
 #ifdef MELANGE
 let do_at_exit () =
@@ -842,9 +834,15 @@ external register_python_exit : string -> (unit -> unit) -> unit = "caml_registe
 let () = register_python_exit "Pervasives.do_at_exit" do_at_exit
 #endif
 
+#ifdef MELANGE_PYTHON
+external exit_with_callbacks : (unit -> unit) -> int -> 'a
+  = "caml_sys_exit_with_callbacks"
+let exit retcode = exit_with_callbacks do_at_exit retcode
+#else
 let exit retcode =
   do_at_exit ();
   sys_exit retcode
+#endif
 
 #ifdef MELANGE
 #else
