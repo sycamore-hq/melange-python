@@ -1,0 +1,12 @@
+; SPDX-License-Identifier: MIT
+(include dune.inc)
+(rule
+ (alias runtest)
+ (deps (alias py) (glob_files dist/*.py) dist/melange_runtime)
+ (action (progn
+  (run env -u PYTHONPATH python3 dist/And_or_tailcall_test.py)
+  (run env -u PYTHONPATH python3 dist/Control_paths.py)
+  (run env -u PYTHONPATH python3 dist/Tailcall_inline_test.py)
+  (run env -u PYTHONPATH python3 dist/Test_order_tailcall.py)
+  (run env -u PYTHONPATH python3 dist/Test_simple_tailcall.py)
+ )))
