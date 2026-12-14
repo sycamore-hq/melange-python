@@ -714,3 +714,8 @@ are preserved.
 The existing Python-target AST mapper in js_implementation.cppo.ml normalizes
 validated nativeint expressions and patterns to signed decimal before typing.
 This prevents host-width pattern ordering from misclassifying 0xffffffffn (-1).
+
+NAT-813 Round 4 reports nativeint normalization overflow as a located compiler
+error, including literal expressions in attribute payloads skipped by the
+invariant visitor. The expression/pattern source location is passed explicitly;
+JavaScript continues to bypass Python nativeint normalization.

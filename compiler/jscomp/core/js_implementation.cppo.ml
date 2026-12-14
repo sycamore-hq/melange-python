@@ -113,7 +113,7 @@ let ffi_target_mapper =
     Ast_mapper.default_mapper.value_description self {vd with pval_attributes = attrs} in
   (* Normalize before typing/matching: the 64-bit host must not order nativeint
      patterns by their unwrapped hexadecimal values (e.g. 0xffffffffn). *)
-  let nativeint_constant (constant : Parsetree.constant) =
+  let nativeint_constant ~loc (constant : Parsetree.constant) =
     let desc =
 #if OCAML_VERSION >= (5, 3, 0)
       constant.pconst_desc
@@ -123,7 +123,12 @@ let ffi_target_mapper =
     in
     match desc with
     | Pconst_integer (s, Some 'n') when !Js_config.emit_target = Python ->
-        let desc = Parsetree.Pconst_integer (Int32.to_string (Int32.of_string s), Some 'n') in
+        (* Attribute payloads may not have passed the invariant visitor. *)
+        let value =
+          try Int32.of_string s
+          with Failure _ -> Location.raise_errorf ~loc
+            "Nativeint literal exceeds the signed 32-bit Python target range." in
+        let desc = Parsetree.Pconst_integer (Int32.to_string value, Some 'n') in
 #if OCAML_VERSION >= (5, 3, 0)
         {constant with pconst_desc = desc}
 #else
@@ -133,12 +138,12 @@ let ffi_target_mapper =
   let expr self expr =
     let expr = Ast_mapper.default_mapper.expr self expr in
     match expr.pexp_desc with
-    | Pexp_constant c -> {expr with pexp_desc = Pexp_constant (nativeint_constant c)}
+    | Pexp_constant c -> {expr with pexp_desc = Pexp_constant (nativeint_constant ~loc:expr.pexp_loc c)}
     | _ -> expr in
   let pat self pat =
     let pat = Ast_mapper.default_mapper.pat self pat in
     match pat.ppat_desc with
-    | Ppat_constant c -> {pat with ppat_desc = Ppat_constant (nativeint_constant c)}
+    | Ppat_constant c -> {pat with ppat_desc = Ppat_constant (nativeint_constant ~loc:pat.ppat_loc c)}
     | _ -> pat in
   { Ast_mapper.default_mapper with attribute; value_description; expr; pat }
 

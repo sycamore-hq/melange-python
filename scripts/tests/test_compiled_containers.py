@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Container publication, exact native random mixing, and sequential limits."""
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -284,3 +285,39 @@ def test_js_nativeint_suffix_diagnostic_preserved(dist, tmp_path, code):
     result = compile_consumer(dist, tmp_path, code, target='js')
     assert result.returncode != 0
     assert "The `n' suffix cannot be used." in ' '.join(result.stderr.split())
+
+
+@pytest.mark.parametrize('suffix,source', [
+    ('ml', 'let x = (0 [@tag 2147483648n])'),
+    ('ml', 'let f = function (0 [@tag 2147483648n]) -> true | _ -> false'),
+    ('ml', '[@@@tag 2147483648n]'),
+    ('ml', 'type t = int [@@tag 2147483648n]'),
+    ('ml', 'type t = (int [@tag 2147483648n])'),
+    ('mli', 'val x : int [@@tag 2147483648n]'),
+    ('mli', '[@@@tag 2147483648n]'),
+    ('mli', 'type t = int [@@tag 2147483648n]'),
+])
+def test_nativeint_overflow_attribute_payload_location(dist, tmp_path, suffix, source):
+    name = 'main.'+suffix
+    (tmp_path/name).write_text(source+'\n')
+    output = 'Main.py' if suffix == 'ml' else 'Main.cmi'
+    result = subprocess.run([str(ROOT/'_build/default/compiler/bin/melc_main.exe'),
+        '--target', 'python', '-I', str(dist), '-o', output, name], cwd=tmp_path,
+        env=dict(os.environ, MELANGELIB=str(dist), OCAML_COLOR='never'),
+        text=True, capture_output=True)
+    assert result.returncode == 2, result.stderr
+    start = source.index('2147483648n')
+    diagnostic = re.sub(r'\x1b\[[0-9;]*m', '', result.stderr)
+    assert f'File "{name}", line 1, characters {start}-{start+11}:' in diagnostic
+    assert 'Nativeint literal exceeds the signed 32-bit Python target range.' in result.stderr
+    assert 'internal error' not in result.stderr
+    assert 'Failure("Int32.of_string")' not in result.stderr
+
+
+@pytest.mark.parametrize('source', [
+    'let x = (0 [@tag 2147483648n])',
+    'let f = function (0 [@tag 2147483648n]) -> true | _ -> false',
+])
+def test_js_ignored_attribute_payload_unchanged(dist, tmp_path, source):
+    result = compile_consumer(dist, tmp_path, source, target='js')
+    assert result.returncode == 0, result.stderr
