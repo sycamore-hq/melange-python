@@ -1,5 +1,6 @@
 (cram
  (deps
+  (alias ../mt-py/py) (glob_files ../mt-py/dist/*.py) ../mt-py/dist/mt.cmi ../mt-py/dist/.melange-python-cmj/mt.cmj
   ../../stdlib-py/dist/ArrayLabels.py
   ../../stdlib-py/dist/.melange-python-cmj/arrayLabels.cmj
   ../../stdlib-py/dist/BytesLabels.py
