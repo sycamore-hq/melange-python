@@ -1,0 +1,12 @@
+; SPDX-License-Identifier: MIT
+(include dune.inc)
+
+(rule
+ (alias runtest)
+ (deps (alias py) (glob_files dist/*.py) dist/melange_runtime)
+ (action
+  (progn
+    (run env -u PYTHONPATH python3 dist/List_test.py)
+    (run env -u PYTHONPATH python3 dist/Array_test.py)
+    (run env -u PYTHONPATH python3 dist/String_test.py)
+    (run env -u PYTHONPATH python3 dist/Hashtbl_test.py))))
