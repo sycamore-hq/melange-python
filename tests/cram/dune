@@ -101,6 +101,7 @@
   ../packages/three_modules/dist/__init__.py
   ../packages/three_modules/dist/melange_runtime
   ../../scripts/gen_py_rules.py
+  ../../scripts/stdlib_py.py
   (alias ../../test/hello/py)
   (glob_files ../../test/hello/dist/*.py)
   ../../test/hello/dist/hello.py

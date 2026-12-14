@@ -326,6 +326,7 @@ def check_sort(sorter, expected):
     assert result == expected, sorter.__name__
 def check_buffer_length_change(operation, target):
     assert B.length(b) == n, (operation, 'pre-call length')
+    assert B.contents(b) == s, (operation, 'pre-call contents')
     if operation == 'truncate':
         B.truncate(b, target)
     else:

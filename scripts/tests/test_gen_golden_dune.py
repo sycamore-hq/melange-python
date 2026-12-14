@@ -57,6 +57,18 @@ def test_checked_in_include_is_current():
     assert generator.generate(ROOT / 'tests/golden') == (ROOT / 'tests/golden/dune.inc').read_text()
 
 
+@pytest.mark.parametrize('sandbox', ['copy', 'symlink'])
+def test_generator_target_only_clean_sandbox(tmp_path, sandbox):
+    # A target-only build cannot borrow undeclared imports from a compiler or
+    # Stdlib build that happened to populate the default build directory.
+    build = tmp_path / 'build'
+    subprocess.run(['dune', 'build', '--build-dir', str(build),
+                    '--sandbox=' + sandbox, 'tests/golden/dune.inc.generated'],
+                   cwd=ROOT, check=True, capture_output=True, text=True)
+    assert (build / 'default/tests/golden/dune.inc.generated').read_text() == (
+        ROOT / 'tests/golden/dune.inc').read_text()
+
+
 @pytest.mark.parametrize('missing', ['main.ml', 'expected.stdout'])
 def test_generator_rejects_incomplete_case(tmp_path, missing):
     (make_case(tmp_path) / missing).unlink()
