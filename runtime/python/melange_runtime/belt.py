@@ -7,7 +7,12 @@ Integer results obey the target's signed 32-bit representation.
 import math
 import random
 import re
-from . import caml_option, caml_int32
+from . import caml_option, caml_int32, caml_array, caml_block
+
+
+def mutable_cell(head, tail):
+    """Allocate a list block without exposing its fields to Lambda folding."""
+    return caml_block.make(0, ("hd", "tl"), (head, tail))
 
 
 def mutate_tail(cell, tail):
@@ -15,20 +20,24 @@ def mutate_tail(cell, tail):
 
 
 def get_undefined(array, index):
-    return array[index] if 0 <= index < len(array) else caml_option.NONE
+    if not 0 <= index < len(array):
+        return caml_option.NONE
+    value = array[index]
+    return (caml_option.NONE if value is caml_array.UNINITIALIZED
+            else caml_option.some(value))
 
 
 def uninitialized(length):
     if length < 0:
         raise ValueError('negative array length')
-    return [caml_option.NONE] * length
+    return [caml_array.UNINITIALIZED] * length
 
 
 def truncate(array, length):
     if length < 0:
         raise ValueError('negative array length')
     del array[length:]
-    array.extend([caml_option.NONE] * (length - len(array)))
+    array.extend([caml_array.UNINITIALIZED] * (length - len(array)))
 
 
 def copy_array(array):

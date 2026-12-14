@@ -1,6 +1,11 @@
 # SPDX-License-Identifier: MIT
 """OCaml arrays represented by Python lists."""
 from .caml_string import invalid
+from . import caml_option
+
+# Belt host-array holes are distinct from an explicitly stored option None.
+# Ordinary OCaml array reads expose a hole as the projected undefined option.
+UNINITIALIZED = object()
 
 
 def _range(a, start, length, operation):
@@ -58,7 +63,8 @@ def caml_array_fill(a, start, length, value):
 def caml_array_get(a, i):
     if i < 0 or i >= len(a):
         invalid("index out of bounds")
-    return a[i]
+    value = a[i]
+    return caml_option.NONE if value is UNINITIALIZED else value
 
 
 def caml_array_set(a, i, value):

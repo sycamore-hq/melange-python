@@ -115,11 +115,21 @@ assert I.toString(-12) == '-12'
 for v, expected in [(1.0, '1'), (-0.0, '0'), (1e-6, '0.000001'), (1e21, '1e+21'), (float('nan'), 'NaN')]:
     assert F.toString(v) == expected
 u = A.makeUninitialized(3)
-assert all(x is opt.NONE for x in u)
-assert A.makeUninitializedUnsafe(2) == [opt.NONE, opt.NONE]
+assert all(A.getUndefined(u, i) is opt.NONE for i in range(3))
+assert all(A.getUndefined(A.makeUninitializedUnsafe(2), i) is opt.NONE for i in range(2))
 assert A.getUndefined(u, -1) is opt.NONE and A.getUndefined(u, 3) is opt.NONE
 assert A.getUndefined([None], 0) is None
 assert A.get([opt.NONE], 0) == opt.some(opt.NONE)
+for value in (opt.NONE, opt.some(opt.NONE), opt.some(opt.some(1)), None):
+    assert A.getUndefined([value], 0) == opt.some(value)
+    assert O.getUnsafe(A.getUndefined([value], 0)) == value
+    assert A.get([value], 0) == A.getUndefined([value], 0)
+assert A.get(u, 0) == opt.some(opt.NONE)
+A.setUnsafe(u, 0, opt.NONE)
+assert A.getUndefined(u, 0) == opt.some(opt.NONE)
+assert A.getUndefined(A.copy(u), 1) is opt.NONE
+assert set(Belt.__all__) == {'List', 'Array', 'Option', 'Int', 'Float', 'Id', 'Range', 'SortArray'}
+assert Belt.SortArray.Int is SI and Belt.SortArray.String is SS
 x = [3, 1, 2]
 assert A.keep(x, lambda n: n > 1) == [3, 2]
 assert A.slice(x, -2, 2) == [1, 2]

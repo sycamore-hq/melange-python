@@ -63,7 +63,9 @@ type 'a t = 'a list
 
 module A = Belt_Array
 
-let mutableCell x xs = x :: xs
+(* Opaque allocation keeps Lambda from propagating an initial immutable tail
+   across unsafeMutateTail, including partition's dummy cells. *)
+external mutableCell : 'a -> 'a t -> 'a t = "mutable_cell" [@@py.module "melange_runtime.belt"]
 
 (*
     [mutableCell x []] == [x]

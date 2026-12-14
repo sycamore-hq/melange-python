@@ -1,7 +1,67 @@
 (* SPDX-License-Identifier: MIT *)
 module C = Belt.Id.MakeComparable(struct type t = int let cmp = compare end)
 module H = Belt.Id.MakeHashable(struct type t = int let hash x = x let eq = (=) end)
+(* Exercise every helper family which allocates or mutates cons cells. *)
+let check_mutable_lists () =
+  let module L = Belt.List in
+  let even x = x mod 2 = 0 in
+  List.iter (fun xs ->
+    assert (L.partition xs even = List.partition even xs))
+    [[1;2]; [2;1]; [1;2;3;4]; [4;3;2;1]; [1;3]; [2;4]; []];
+  assert (L.unzip [1,10; 2,20; 3,30] = ([1;2;3], [10;20;30]));
+  assert (L.concat [1;2] [3;4] = [1;2;3;4]);
+  assert (L.flatten [[]; [1;2]; []; [3;4]; []] = [1;2;3;4]);
+  assert (L.concatMany [|[1;2]; []; [3;4]|] = [1;2;3;4]);
+  assert (L.map [1;2;3] succ = [2;3;4]);
+  assert (L.mapWithIndex [1;2;3] (+) = [1;3;5]);
+  assert (L.zip [1;2;3] [10;20] = [1,10; 2,20]);
+  assert (L.zipBy [1;2;3] [10;20] (+) = [11;22]);
+  assert (L.make 3 7 = [7;7;7]);
+  assert (L.makeBy 4 (fun x -> x) = [0;1;2;3]);
+  assert (L.take [1;2;3] 2 = Some [1;2]);
+  assert (L.take [1] 2 = None);
+  assert (L.splitAt [1;2;3] 2 = Some ([1;2], [3]));
+  assert (L.splitAt [1] 2 = None);
+  assert (L.keep [1;2;3;4] even = [2;4]);
+  assert (L.keepWithIndex [1;2;3;4] (fun _ i -> even i) = [1;3]);
+  assert (L.keepMap [1;2;3;4] (fun x -> if even x then Some (x+10) else None) = [12;14]);
+  let pairs = [1,10; 2,20; 3,30] in
+  assert (L.removeAssoc pairs 2 (=) = [1,10; 3,30]);
+  assert (L.removeAssoc pairs 9 (=) = pairs);
+  assert (L.setAssoc pairs 2 99 (=) = [1,10; 2,99; 3,30]);
+  assert (L.setAssoc pairs 9 99 (=) = (9,99)::pairs)
+
+let check_undefined () =
+  let module A = Belt.Array in
+  let module O = Belt.Option in
+  let values = [|None; Some None; Some (Some 1)|] in
+  assert (A.getUndefined values 0 = Some None);
+  assert (A.getUndefined values 1 = Some (Some None));
+  assert (A.getUndefined values 2 = Some (Some (Some 1)));
+  assert (A.getUndefined values (-1) = None && A.getUndefined values 3 = None);
+  Array.iteri (fun i v ->
+    assert (A.getUndefined values i = A.get values i);
+    assert (O.getUnsafe (A.getUndefined values i) = v)) values;
+  assert (A.getUndefined [|()|] 0 = Some ());
+  assert (O.getUnsafe (A.getUndefined [|()|] 0) = ());
+  let holes = A.makeUninitialized 3 in
+  assert (A.getUndefined holes 0 = None && holes.(0) = None);
+  assert (A.get holes 0 = Some None);
+  holes.(0) <- None;
+  holes.(1) <- Some 7;
+  assert (A.getUndefined holes 0 = Some None);
+  assert (A.getUndefined holes 1 = Some (Some 7));
+  assert (A.getUndefined holes 2 = None);
+  assert (A.getUndefined (A.copy holes) 2 = None);
+  let unsafe = A.makeUninitializedUnsafe 2 in
+  assert (A.getUndefined unsafe 0 = None);
+  unsafe.(0) <- ();
+  assert (A.getUndefined unsafe 0 = Some ());
+  assert (A.getUndefined unsafe 1 = None)
+
 let () =
+  check_mutable_lists ();
+  check_undefined ();
   let a = Belt.List.toArray (Belt.List.map [3; 1; 2] (fun x -> x + 1)) in
   Belt.SortArray.stableSortInPlaceBy a compare;
   Array.iter print_int a; print_newline ();
