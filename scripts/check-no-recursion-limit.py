@@ -15,7 +15,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_SUFFIXES = {'.py', '.ml', '.mli', '.sh', '.bash', '.c', '.h', '.cc',
                    '.cpp', '.hpp', '.js', '.ts', '.mjs', '.t', '.re', '.rei',
-                   '.mll', '.mly', '.mlp', '.awk', '.nix', '.opam', '.template', '.yml', '.yaml', '.toml', '.sexp', '.inc'}
+                   '.mll', '.mly', '.mlp', '.awk', '.nix', '.opam', '.template',
+                   '.yml', '.yaml', '.toml', '.sexp', '.inc', '.mk', '.mak', '.make'}
 FORBIDDEN = re.compile(r'\b(?:setrecursionlimit|Py_SetRecursionLimit)\b')
 
 
@@ -28,7 +29,11 @@ def main():
         path = ROOT / raw.decode('utf-8', 'surrogateescape')
         if path.resolve() == Path(__file__).resolve():
             continue
-        if path.suffix not in SOURCE_SUFFIXES and path.name not in {'Makefile', 'dune'}:
+        name = path.name.lower()
+        build_file = (name in {'makefile', 'gnumakefile', 'bsdmakefile'}
+                      or name.startswith(('makefile.', 'gnumakefile.',
+                                          'bsdmakefile.', 'dune')))
+        if path.suffix.lower() not in SOURCE_SUFFIXES and not build_file:
             # Also cover extensionless executable scripts.
             if not path.is_file() or not path.read_bytes().startswith(b'#!'):
                 continue

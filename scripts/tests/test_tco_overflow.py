@@ -50,6 +50,34 @@ def test_guard_rejects_tracked_source(tmp_path, filename, source):
     assert f'{filename}:{line}: recursion limit mutator forbidden' in result.stderr
 
 
+@pytest.mark.parametrize('filename', [
+    'rules.mk', 'rules.mak', 'rules.make', 'rules.MK',
+    'GNUmakefile', 'BSDmakefile', 'makefile', 'Makefile.local',
+    'makefile.local', 'GNUmakefile.local', 'BSDmakefile.local',
+    'dune', 'dune-project', 'dune-workspace', 'dune.inc', 'dune.local',
+    'build.yml', 'build.yaml',
+])
+def test_guard_rejects_build_files(tmp_path, filename):
+    (tmp_path / 'scripts').mkdir()
+    shutil.copyfile(CHECKER, tmp_path / 'scripts' / CHECKER.name)
+    (tmp_path / 'Makefile').write_text(
+        f'check-no-recursion-limit:\n\t{sys.executable} scripts/{CHECKER.name}\n'
+        f'include {filename}\n')
+    # Never execute the mutator. The included recipe must fail the CI guard.
+    (tmp_path / filename).write_text(
+        f'probe:\n\tpython3 -c "import sys; sys.{MUTATOR}(5000)"\n')
+    subprocess.run(['git', 'init', '-q', str(tmp_path)], check=True)
+    subprocess.run(['git', 'add', '.'], cwd=tmp_path, check=True)
+    result = run_checker(tmp_path)
+    assert result.returncode == 1, result
+    assert f'{filename}:2: recursion limit mutator forbidden' in result.stderr
+    if filename == 'rules.mk':
+        result = subprocess.run(['make', 'check-no-recursion-limit'], cwd=tmp_path,
+                                text=True, capture_output=True)
+        assert result.returncode != 0, result
+        assert 'rules.mk:2: recursion limit mutator forbidden' in result.stderr
+
+
 @pytest.mark.parametrize('sandbox', ['copy', 'symlink'])
 def test_isolated_overflow_build(sandbox):
     environment = os.environ.copy()
