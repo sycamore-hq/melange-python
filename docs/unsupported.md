@@ -73,3 +73,8 @@ Type validation memoizes graph nodes and alias definitions without fully
 unfolding recursive abbreviations. Recursive object and polymorphic-variant
 types, including `-rectypes`, remain accepted; JavaScript-only payloads within
 a cycle are still rejected with a source location.
+
+## Tail-call limits
+
+See [tail calls on Python](tail-calls.md) for guaranteed loop conversions,
+ordinary-call limits, and an accumulator rewrite for frame exhaustion.

@@ -1,5 +1,13 @@
 <!-- SPDX-License-Identifier: MIT -->
 
+# Tail-call regression tests
+
+See [the user guarantees and limits](../../docs/tail-calls.md) for supported
+tail positions and a checked accumulator rewrite. The doc verification test is
+`scripts/tests/test_tail_calls_doc.py`. The self closure regression in
+`positions/tailcall_inline_test.ml` also checks NAT-780 iteration isolation.
+
+
 NAT-818 classifies grouped Lam at the entry to Python rendering, after shared
 optimization and before Python lowering/self TCO. `Py_tco_groups.classify` returns
 SCC records using `Lam_scc.scc_bindings ~python:true`, including the original binding nodes

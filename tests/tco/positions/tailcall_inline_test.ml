@@ -33,3 +33,16 @@ let deep n =
 let () = Mt.from_pair_suites __MODULE__ Mt.[
   "local_deep", (fun _ -> Eq(705082704, deep 100000));
 ]
+
+(* NAT-780: saved closures retain each tail-loop iteration's cells. *)
+let rec capture_self n acc =
+  if n = 0 then acc else
+  let local = n + 10 in
+  let cell = ref n in
+  let capture () = incr cell; n + local + !cell in
+  capture_self (n - 1) (capture :: acc)
+let () =
+  let saved = capture_self 3 [] in
+  assert (List.map (fun f -> f ()) saved = [14; 17; 20]);
+  assert (List.map (fun f -> f ()) saved = [15; 18; 21]);
+  assert (List.length (capture_self 100000 []) = 100000)
