@@ -1,5 +1,7 @@
   $ unset PYTHONPATH
   $ cp ../../stdlib-py/dist/*.py .
+  $ mkdir -p .melange-python-cmj
+  $ cp ../../stdlib-py/dist/.melange-python-cmj/*.cmj .melange-python-cmj/
 
 Export names are stable, and sanitized exports do not overwrite one another.
 

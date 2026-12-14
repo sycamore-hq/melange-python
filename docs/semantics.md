@@ -165,3 +165,33 @@ messages canonicalize their UTF-8/surrogateescape bytes like other OCaml strings
 validated, dedented statement block at its structure execution point, including
 local modules. Raw identifiers use Python names and bypass OCaml renaming.
 Raw code does not wrap Python exceptions at the FFI boundary.
+
+## Lazy values and shutdown
+
+Forced lazy cells and `Lazy.from_val` cells are transparent to structural
+comparison and hashing, including nested forwarding cells. Unforced and failed
+cells expose the native `Lazy_tag` (246), with one functional field. Total
+`compare x x` returns zero for the same unforced/failed cell; partial equality
+and relations visit its closure and raise `Invalid_argument "compare: functional
+value"`. Distinct such cells likewise reject closure comparison. Malformed
+forwarding cycles introduced through Python are rejected rather than looping.
+
+A forced/from-value/nested lazy containing integer 1 hashes to 883721435 with
+`caml_hash 10 100 0`, matching OCaml 5.3.0. Unforced/failed cells hash to
+238980325 with `caml_hash 10 0 0`, matching the native one-field lazy header.
+Full native closure hashes include ASLR-dependent code addresses, so they vary
+between runs of the identical executable. As approved by the coordinator for
+NAT-812 Round 2, hashing that descends into a lazy closure retains the existing
+deterministic opaque callable token instead of reproducing those addresses.
+The native golden suite compares the deterministic bounded cases.
+
+Failed forcing releases the original thunk. OCaml failures cache only the
+exception payload and raise fresh Python wrappers, preserving OCaml physical
+exception identity without retaining each forcing caller's traceback. Foreign
+Python failures retain their exception identity with detached tracebacks.
+
+Compiled Stdlib runs `at_exit` callbacks once in reverse registration order on
+explicit exit and normal process completion, then flushes channels. The Python
+shutdown hook invokes the guarded compiled `do_at_exit` function. Uncaught
+OCaml exceptions consult compiled Printexc's registered `to_string` hook;
+printer failures fall back to earlier registered printers or default formatting.

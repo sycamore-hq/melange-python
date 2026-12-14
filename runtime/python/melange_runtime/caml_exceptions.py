@@ -241,11 +241,24 @@ def format_exception(exn_value):
     return name + ("(" + ", ".join(payload) + ")" if payload else "")
 
 
+def _uncaught_message(value):
+    printer = _named_values.get("Printexc.to_string")
+    if printer is not None:
+        try:
+            from .curry import _1
+            text = _1(printer, value)
+            if isinstance(text, str):
+                return text
+        except Exception:
+            pass
+    return format_exception(value)
+
+
 def handle_uncaught(err):
     """Report a program's uncaught CamlError and exit without a traceback."""
     from .caml_string import encode
     sys.stdout.flush()
-    message = f"Fatal error: exception {format_exception(err.value)}\n"
+    message = f"Fatal error: exception {_uncaught_message(err.value)}\n"
     # Location filenames and foreign messages may contain arbitrary OCaml bytes.
     # Use the binary stream when available; text-only streams remain testable.
     if hasattr(sys.stderr, "buffer"):
@@ -316,3 +329,23 @@ def caml_ml_debug_info_status(_unit=None):
 
 def caml_register_named_value(name, value):
     _named_values[name] = value
+    if name == "Pervasives.do_at_exit":
+        import atexit
+        atexit.register(_run_at_exit, value)
+
+
+def _run_at_exit(callback):
+    from . import caml_io, curry
+    try:
+        curry._1(callback, None)
+    except CamlError as error:
+        # atexit must not emit Python's "Exception ignored" traceback.
+        from .caml_string import encode
+        text = f"Fatal error: exception {_uncaught_message(error.value)}\n"
+        if hasattr(sys.stderr, "buffer"):
+            sys.stderr.buffer.write(encode(text))
+        else:
+            sys.stderr.write(text)
+        sys.stderr.flush()
+    finally:
+        caml_io.flush_all()

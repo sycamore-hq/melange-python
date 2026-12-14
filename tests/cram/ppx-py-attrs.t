@@ -2,6 +2,8 @@ Python FFI declarations and target provenance (SPDX-License-Identifier: MIT).
 
   $ unset PYTHONPATH
   $ cp ../../stdlib-py/dist/*.py .
+  $ mkdir -p .melange-python-cmj
+  $ cp ../../stdlib-py/dist/.melange-python-cmj/*.cmj .melange-python-cmj/
   $ export MELANGELIB="../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ cat > bindings.ml <<'ML'
   > (* SPDX-License-Identifier: MIT *)

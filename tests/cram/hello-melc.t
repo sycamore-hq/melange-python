@@ -1,5 +1,7 @@
   $ unset PYTHONPATH
   $ cp ../../stdlib-py/dist/*.py .
+  $ mkdir -p .melange-python-cmj
+  $ cp ../../stdlib-py/dist/.melange-python-cmj/*.cmj .melange-python-cmj/
 
 melpy compiles print_endline to a runnable Python file.
 

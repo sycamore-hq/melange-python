@@ -1,6 +1,34 @@
 (cram
  (deps
   (alias ../../stdlib-py/prelude)
+  ../../stdlib-py/dist/.melange-python-cmj/array.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/atomic.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/bool.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/buffer.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/bytes.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/camlinternalAtomic.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/camlinternalFormatBasics.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/camlinternalLazy.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/char.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/either.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/float.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/fun.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/int.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/int32.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/int64.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/lazy.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/list.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/option.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/pair.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/printexc.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/result.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/seq.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/std_exit.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/stdlib.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/string.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/sys.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/uchar.cmj
+  ../../stdlib-py/dist/.melange-python-cmj/unit.cmj
   ../../stdlib-py/dist/Array.py
   ../../stdlib-py/dist/Atomic.py
   ../../stdlib-py/dist/Bool.py

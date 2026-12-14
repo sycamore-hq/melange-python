@@ -1,5 +1,7 @@
   $ unset PYTHONPATH
   $ cp ../../stdlib-py/dist/*.py .
+  $ mkdir -p .melange-python-cmj
+  $ cp ../../stdlib-py/dist/.melange-python-cmj/*.cmj .melange-python-cmj/
 
 Unknown calls dispatch through Curry; a source export named curry stays safe.
 

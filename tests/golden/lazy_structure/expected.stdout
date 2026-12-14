@@ -1,0 +1,23 @@
+val < unforced: true
+val/unforced: -1
+unforced/val: 1
+same compare: 0
+same equal: compare: functional value
+same less: compare: functional value
+distinct compare: compare: functional value
+distinct equal: compare: functional value
+failed self: 0
+failed equal: compare: functional value
+failed/unforced: compare: functional value
+forced/val: 0
+forced equality: true
+nested equality: true
+from_val hash: 883721435
+forced hash: 883721435
+nested hash: 883721435
+unforced bounded hash: 238980325
+failed bounded hash: 238980325
+empty hash: 0
+bool < lazy: true
+float > lazy: true
+string > lazy: true

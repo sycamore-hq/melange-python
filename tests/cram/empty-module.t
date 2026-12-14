@@ -1,4 +1,6 @@
   $ cp ../../stdlib-py/dist/*.py .
+  $ mkdir -p .melange-python-cmj
+  $ cp ../../stdlib-py/dist/.melange-python-cmj/*.cmj .melange-python-cmj/
 
 An empty compilation unit is a Python module that exits 0.
 

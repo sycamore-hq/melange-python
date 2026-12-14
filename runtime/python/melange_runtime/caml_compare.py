@@ -10,6 +10,7 @@ import weakref
 from types import ModuleType, SimpleNamespace
 from .caml_exceptions import constructor_id, CamlError, _ExnId
 from .caml_block import Block
+from .caml_lazy import is_cell, unwrap_forward
 from .caml_option import NONE, SomeBox
 from .caml_polyvar import _PolyTag
 from .caml_string import encode, invalid
@@ -60,7 +61,7 @@ def _foreign_id(value):
 def _unwrap(value):
     while isinstance(value, CamlError):
         value = value.value
-    return value
+    return unwrap_forward(value)
 
 
 def _logical(value):
@@ -81,7 +82,7 @@ def _category(value):
         return 4
     if type(value) is float:
         return 5
-    if isinstance(value, (Block, tuple, list, ModuleType, SimpleNamespace, _ExceptionSlot)):
+    if is_cell(value) or isinstance(value, (Block, tuple, list, ModuleType, SimpleNamespace, _ExceptionSlot)):
         return 6
     if type(value) is bool:
         return 7
@@ -117,6 +118,8 @@ class _Fields:
 
 
 def _block(value):
+    if is_cell(value):
+        return 246, (value["VAL"],)
     if isinstance(value, _ExceptionSlot):
         return 248, (value.ordinal,)
     if isinstance(value, Block):
@@ -145,6 +148,26 @@ def _compare(a, b, total, *, equality=False):
         a, b = _unwrap(a), _unwrap(b)
         if total and a is b:
             continue
+        # Lazy_tag participates in native block-tag ordering. It has no
+        # bookkeeping field, and differs from native immediate/float tags.
+        lazy_a, lazy_b = is_cell(a), is_cell(b)
+        if lazy_a != lazy_b:
+            other = b if lazy_a else a
+            if other is NONE or other is None or type(other) in (int, bool, _PolyTag):
+                tag = -1  # all immediates precede blocks
+            elif isinstance(other, (str, bytes, bytearray)):
+                tag = 252
+            elif isinstance(other, float):
+                tag = 253
+            elif callable(other):
+                tag = 247
+            elif type(other) is SomeBox:
+                tag = 0
+            else:
+                tag, _ = _block(_logical(other))
+            order = (246 > tag) - (246 < tag)
+            if order:
+                return order if lazy_a else -order
         if a is NONE or b is NONE:
             if a is b:
                 continue

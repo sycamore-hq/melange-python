@@ -1,5 +1,7 @@
   $ unset PYTHONPATH
   $ cp ../../stdlib-py/dist/*.py .
+  $ mkdir -p .melange-python-cmj
+  $ cp ../../stdlib-py/dist/.melange-python-cmj/*.cmj .melange-python-cmj/
 
 Uncaught CamlError values are fatal only at the program entry point. Exact
 stderr comparisons below also reject every Python traceback line.

@@ -5,6 +5,8 @@ Python metadata preserves arity without importing JavaScript optimization IR.
   $ export MELANGELIB="../../stdlib-py/dist:../../stdlib-py/dist/.melange-python-cmj:../../compiler/jscomp/runtime/.js.objs/melange"
   $ unset PYTHONPATH
   $ cp ../../stdlib-py/dist/*.py .
+  $ mkdir -p .melange-python-cmj
+  $ cp ../../stdlib-py/dist/.melange-python-cmj/*.cmj .melange-python-cmj/
   $ cat > b.ml <<'ML'
   > let add x y = x + y
   > let make_adder x = if x = 0 then (fun y -> y) else (fun y -> x + y)

@@ -74,6 +74,10 @@ def run_case(case: Path, melpy: Path, melangelib: str, output: Path, melppx: Pat
     for library in melangelib.split(os.pathsep):
         for module in Path(library).glob('*.py'):
             shutil.copyfile(module, work / module.name)
+        metadata = work / '.melange-python-cmj'
+        metadata.mkdir(exist_ok=True)
+        for cmj in (Path(library) / '.melange-python-cmj').glob('*.cmj'):
+            shutil.copyfile(cmj, metadata / cmj.name)
     command = [str(melpy), '--target', 'python', '-o', 'main.py']
     if (case / 'use-ppx').exists():
         if melppx is None:

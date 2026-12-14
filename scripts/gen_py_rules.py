@@ -107,6 +107,10 @@ def generate(package, *, ppx=None, py_library=False):
     for unit in sorted(PRELUDE):
         if unit.casefold() not in local_units:
             copy_rule('dist', unit + '.py', f'../{root}/stdlib-py/dist/{unit}.py')
+            cmj = unit[0].lower() + unit[1:] + '.cmj'
+            copy_rule('dist/.melange-python-cmj', cmj,
+                      f'../../{root}/stdlib-py/dist/.melange-python-cmj/{cmj}')
+            common += [f'dist/{unit}.py', f'dist/.melange-python-cmj/{cmj}']
 
     if py_library:
         copy_rule('dist', 'Py.cmi', f'../{root}/lib/py/Py.cmi')

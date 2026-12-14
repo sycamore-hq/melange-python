@@ -669,3 +669,7 @@ reduced exception/backtrace primitives and uses structural min/max. Python
 Stdlib field loads use ordinary compiled module imports and lazy aliases.
 The obsolete primitive rewriting file is deleted. All shared-driver changes
 remain gated on the Python target; the upstream JavaScript sources are unchanged.
+
+NAT-812 Round 2 adds Python-only shutdown guarding/registration and corrects the
+Python at_exit guard in the already listed Stdlib source. The preprocessed
+JavaScript branch and its recorded hashes remain unchanged.

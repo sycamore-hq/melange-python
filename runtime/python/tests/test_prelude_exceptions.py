@@ -43,3 +43,14 @@ def test_reduced_backtrace_contract():
     exn.caml_register_named_value("test", exn.Not_found)
     assert exn._named_values.pop("test") is exn.Not_found
     exn.caml_record_backtrace(False)
+
+
+def test_uncaught_printer_hook_and_fallback(monkeypatch):
+    monkeypatch.setitem(exn._named_values, "Printexc.to_string", lambda _: "custom")
+    assert exn._uncaught_message(exn.Not_found) == "custom"
+
+    def broken(_):
+        raise exn.CamlError(exn.Not_found)
+
+    monkeypatch.setitem(exn._named_values, "Printexc.to_string", broken)
+    assert exn._uncaught_message(exn.Not_found) == "Not_found"

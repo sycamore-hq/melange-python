@@ -47,3 +47,35 @@ def test_temporary_shims_are_removed():
         text = path.read_text()
         assert 'melange_runtime.shim' not in text
         assert 'caml_m2_' not in text
+
+
+def test_golden_harness_preserves_prelude_call_metadata(tmp_path):
+    import ast
+    import importlib.util
+
+    subprocess.run(['dune', 'build', '@stdlib-py/prelude', 'lib/py/Py.py'],
+                   cwd=ROOT, check=True)
+    spec = importlib.util.spec_from_file_location('golden_runner', ROOT / 'tests/golden/run_case.py')
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+    case = tmp_path / 'case'
+    case.mkdir()
+    (case / 'main.ml').write_text(
+        'let f a b = Pair.map_fst a b\n'
+        'let () = print_int (fst (f succ (1, 2))); print_newline ()\n')
+    (case / 'expected.stdout').write_text('2\n')
+    output = tmp_path / 'output'
+    output.mkdir()
+    subprocess.run([sys.executable, str(ROOT / 'scripts/install-python-runtime.py'),
+                    str(ROOT / 'runtime/python/melange_runtime'), str(output)], check=True)
+    build = ROOT / '_build/default'
+    assert runner.run_case(case, build / 'compiler/bin/melpy_main.exe',
+                           os.pathsep.join(str(build / p) for p in ('lib/py', 'stdlib-py/dist')),
+                           output)
+    calls = [n for n in ast.walk(ast.parse((output / 'main.py').read_text()))
+             if isinstance(n, ast.Call)]
+    assert any(isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Name)
+               and n.func.value.id == 'Pair' and n.func.attr == 'map_fst' for n in calls)
+    assert not any(isinstance(n.func, ast.Attribute) and n.func.attr == '_2'
+                   and n.args and isinstance(n.args[0], ast.Attribute)
+                   and n.args[0].attr == 'map_fst' for n in calls)

@@ -780,7 +780,11 @@ let at_exit f =
   let f_yet_to_run = ref true in
   let old_exit = !exit_function in
   let new_exit () =
+#ifdef MELANGE_PYTHON
+    if !f_yet_to_run then begin
+#else
     if not !f_yet_to_run then begin
+#endif
       f_yet_to_run := false;
       f()
     end;
@@ -802,6 +806,15 @@ let rec at_exit f =
 
 let do_domain_local_at_exit = ref (fun () -> ())
 
+#ifdef MELANGE_PYTHON
+let exit_has_run = ref false
+let do_at_exit () =
+  if not !exit_has_run then begin
+    exit_has_run := true;
+    (!do_domain_local_at_exit) ();
+    (!exit_function) ()
+  end
+#else
 #ifdef MELANGE
 let do_at_exit () =
   (!do_domain_local_at_exit) ();
@@ -810,6 +823,13 @@ let do_at_exit () =
 let do_at_exit () =
   (!do_domain_local_at_exit) ();
   (atomic_get exit_function) ()
+#endif
+
+#endif
+
+#ifdef MELANGE_PYTHON
+external register_python_exit : string -> (unit -> unit) -> unit = "caml_register_named_value"
+let () = register_python_exit "Pervasives.do_at_exit" do_at_exit
 #endif
 
 let exit retcode =

@@ -102,3 +102,8 @@ NAT-812 supplies sequential Lazy, exception printers, and Fun.protect. Printexc
 exposes a reduced bootstrap signature: native trace formatting is unavailable;
 raw backtraces are empty opaque tokens. Collection bootstrap artifacts exist,
 while NAT-811 owns their full verification. Stdlib aliases load lazily.
+
+Round-2 regressions cover explicit/normal shutdown callbacks, uncaught registered
+printers, bounded lazy retry tracebacks, and lazy structural semantics. Prelude
+Python artifacts are staged with matching hidden CMJs, preserving direct calls
+in golden, Cram and generated package builds.

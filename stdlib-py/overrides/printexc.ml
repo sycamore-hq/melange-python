@@ -33,3 +33,6 @@ external get_raw_backtrace : unit -> raw_backtrace = "caml_get_exception_raw_bac
 external raise_with_backtrace : exn -> raw_backtrace -> 'a = "%raise_with_backtrace"
 external record_backtrace : bool -> unit = "caml_record_backtrace"
 external backtrace_status : unit -> bool = "caml_backtrace_status"
+
+external register_named_value : string -> (exn -> string) -> unit = "caml_register_named_value"
+let () = register_named_value "Printexc.to_string" to_string
