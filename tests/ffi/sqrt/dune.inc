@@ -13,6 +13,16 @@
 
 (subdir dist
  (rule
+  (target ArrayLabels.py)
+  (action (copy %{dep:../../../../stdlib-py/dist/ArrayLabels.py} ArrayLabels.py))))
+
+(subdir dist/.melange-python-cmj
+ (rule
+  (target arrayLabels.cmj)
+  (action (copy %{dep:../../../../../stdlib-py/dist/.melange-python-cmj/arrayLabels.cmj} arrayLabels.cmj))))
+
+(subdir dist
+ (rule
   (target Atomic.py)
   (action (copy %{dep:../../../../stdlib-py/dist/Atomic.py} Atomic.py))))
 
@@ -50,6 +60,16 @@
  (rule
   (target bytes.cmj)
   (action (copy %{dep:../../../../../stdlib-py/dist/.melange-python-cmj/bytes.cmj} bytes.cmj))))
+
+(subdir dist
+ (rule
+  (target BytesLabels.py)
+  (action (copy %{dep:../../../../stdlib-py/dist/BytesLabels.py} BytesLabels.py))))
+
+(subdir dist/.melange-python-cmj
+ (rule
+  (target bytesLabels.cmj)
+  (action (copy %{dep:../../../../../stdlib-py/dist/.melange-python-cmj/bytesLabels.cmj} bytesLabels.cmj))))
 
 (subdir dist
  (rule
@@ -173,6 +193,16 @@
 
 (subdir dist
  (rule
+  (target ListLabels.py)
+  (action (copy %{dep:../../../../stdlib-py/dist/ListLabels.py} ListLabels.py))))
+
+(subdir dist/.melange-python-cmj
+ (rule
+  (target listLabels.cmj)
+  (action (copy %{dep:../../../../../stdlib-py/dist/.melange-python-cmj/listLabels.cmj} listLabels.cmj))))
+
+(subdir dist
+ (rule
   (target Option.py)
   (action (copy %{dep:../../../../stdlib-py/dist/Option.py} Option.py))))
 
@@ -223,6 +253,16 @@
 
 (subdir dist
  (rule
+  (target StdLabels.py)
+  (action (copy %{dep:../../../../stdlib-py/dist/StdLabels.py} StdLabels.py))))
+
+(subdir dist/.melange-python-cmj
+ (rule
+  (target stdLabels.cmj)
+  (action (copy %{dep:../../../../../stdlib-py/dist/.melange-python-cmj/stdLabels.cmj} stdLabels.cmj))))
+
+(subdir dist
+ (rule
   (target Std_exit.py)
   (action (copy %{dep:../../../../stdlib-py/dist/Std_exit.py} Std_exit.py))))
 
@@ -250,6 +290,16 @@
  (rule
   (target string.cmj)
   (action (copy %{dep:../../../../../stdlib-py/dist/.melange-python-cmj/string.cmj} string.cmj))))
+
+(subdir dist
+ (rule
+  (target StringLabels.py)
+  (action (copy %{dep:../../../../stdlib-py/dist/StringLabels.py} StringLabels.py))))
+
+(subdir dist/.melange-python-cmj
+ (rule
+  (target stringLabels.cmj)
+  (action (copy %{dep:../../../../../stdlib-py/dist/.melange-python-cmj/stringLabels.cmj} stringLabels.cmj))))
 
 (subdir dist
  (rule
@@ -283,7 +333,7 @@
 
 (rule
  (targets (dir _py_main_ml))
- (deps main.ml (alias ../../../compiler/project-libs) (glob_files ../../../stdlib-py/dist/*.cmi) ../../../stdlib-py/dist/Array.py ../../../stdlib-py/dist/Atomic.py ../../../stdlib-py/dist/Bool.py ../../../stdlib-py/dist/Buffer.py ../../../stdlib-py/dist/Bytes.py ../../../stdlib-py/dist/CamlinternalAtomic.py ../../../stdlib-py/dist/CamlinternalFormatBasics.py ../../../stdlib-py/dist/CamlinternalLazy.py ../../../stdlib-py/dist/Char.py ../../../stdlib-py/dist/Either.py ../../../stdlib-py/dist/Float.py ../../../stdlib-py/dist/Fun.py ../../../stdlib-py/dist/Int.py ../../../stdlib-py/dist/Int32.py ../../../stdlib-py/dist/Int64.py ../../../stdlib-py/dist/Lazy.py ../../../stdlib-py/dist/List.py ../../../stdlib-py/dist/Option.py ../../../stdlib-py/dist/Pair.py ../../../stdlib-py/dist/Printexc.py ../../../stdlib-py/dist/Result.py ../../../stdlib-py/dist/Seq.py ../../../stdlib-py/dist/Std_exit.py ../../../stdlib-py/dist/Stdlib.py ../../../stdlib-py/dist/String.py ../../../stdlib-py/dist/Sys.py ../../../stdlib-py/dist/Uchar.py ../../../stdlib-py/dist/Unit.py ../../../stdlib-py/dist/.melange-python-cmj/array.cmj ../../../stdlib-py/dist/.melange-python-cmj/atomic.cmj ../../../stdlib-py/dist/.melange-python-cmj/bool.cmj ../../../stdlib-py/dist/.melange-python-cmj/buffer.cmj ../../../stdlib-py/dist/.melange-python-cmj/bytes.cmj ../../../stdlib-py/dist/.melange-python-cmj/camlinternalAtomic.cmj ../../../stdlib-py/dist/.melange-python-cmj/camlinternalFormatBasics.cmj ../../../stdlib-py/dist/.melange-python-cmj/camlinternalLazy.cmj ../../../stdlib-py/dist/.melange-python-cmj/char.cmj ../../../stdlib-py/dist/.melange-python-cmj/either.cmj ../../../stdlib-py/dist/.melange-python-cmj/float.cmj ../../../stdlib-py/dist/.melange-python-cmj/fun.cmj ../../../stdlib-py/dist/.melange-python-cmj/int.cmj ../../../stdlib-py/dist/.melange-python-cmj/int32.cmj ../../../stdlib-py/dist/.melange-python-cmj/int64.cmj ../../../stdlib-py/dist/.melange-python-cmj/lazy.cmj ../../../stdlib-py/dist/.melange-python-cmj/list.cmj ../../../stdlib-py/dist/.melange-python-cmj/option.cmj ../../../stdlib-py/dist/.melange-python-cmj/pair.cmj ../../../stdlib-py/dist/.melange-python-cmj/printexc.cmj ../../../stdlib-py/dist/.melange-python-cmj/result.cmj ../../../stdlib-py/dist/.melange-python-cmj/seq.cmj ../../../stdlib-py/dist/.melange-python-cmj/std_exit.cmj ../../../stdlib-py/dist/.melange-python-cmj/stdlib.cmj ../../../stdlib-py/dist/.melange-python-cmj/string.cmj ../../../stdlib-py/dist/.melange-python-cmj/sys.cmj ../../../stdlib-py/dist/.melange-python-cmj/uchar.cmj ../../../stdlib-py/dist/.melange-python-cmj/unit.cmj dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Bool.py dist/.melange-python-cmj/bool.cmj dist/Buffer.py dist/.melange-python-cmj/buffer.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Float.py dist/.melange-python-cmj/float.cmj dist/Fun.py dist/.melange-python-cmj/fun.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Int32.py dist/.melange-python-cmj/int32.cmj dist/Int64.py dist/.melange-python-cmj/int64.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Option.py dist/.melange-python-cmj/option.cmj dist/Pair.py dist/.melange-python-cmj/pair.cmj dist/Printexc.py dist/.melange-python-cmj/printexc.cmj dist/Result.py dist/.melange-python-cmj/result.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Std_exit.py dist/.melange-python-cmj/std_exit.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/String.py dist/.melange-python-cmj/string.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/Unit.py dist/.melange-python-cmj/unit.cmj)
+ (deps main.ml (alias ../../../compiler/project-libs) (glob_files ../../../stdlib-py/dist/*.cmi) ../../../stdlib-py/dist/Array.py ../../../stdlib-py/dist/ArrayLabels.py ../../../stdlib-py/dist/Atomic.py ../../../stdlib-py/dist/Bool.py ../../../stdlib-py/dist/Buffer.py ../../../stdlib-py/dist/Bytes.py ../../../stdlib-py/dist/BytesLabels.py ../../../stdlib-py/dist/CamlinternalAtomic.py ../../../stdlib-py/dist/CamlinternalFormatBasics.py ../../../stdlib-py/dist/CamlinternalLazy.py ../../../stdlib-py/dist/Char.py ../../../stdlib-py/dist/Either.py ../../../stdlib-py/dist/Float.py ../../../stdlib-py/dist/Fun.py ../../../stdlib-py/dist/Int.py ../../../stdlib-py/dist/Int32.py ../../../stdlib-py/dist/Int64.py ../../../stdlib-py/dist/Lazy.py ../../../stdlib-py/dist/List.py ../../../stdlib-py/dist/ListLabels.py ../../../stdlib-py/dist/Option.py ../../../stdlib-py/dist/Pair.py ../../../stdlib-py/dist/Printexc.py ../../../stdlib-py/dist/Result.py ../../../stdlib-py/dist/Seq.py ../../../stdlib-py/dist/StdLabels.py ../../../stdlib-py/dist/Std_exit.py ../../../stdlib-py/dist/Stdlib.py ../../../stdlib-py/dist/String.py ../../../stdlib-py/dist/StringLabels.py ../../../stdlib-py/dist/Sys.py ../../../stdlib-py/dist/Uchar.py ../../../stdlib-py/dist/Unit.py ../../../stdlib-py/dist/.melange-python-cmj/array.cmj ../../../stdlib-py/dist/.melange-python-cmj/arrayLabels.cmj ../../../stdlib-py/dist/.melange-python-cmj/atomic.cmj ../../../stdlib-py/dist/.melange-python-cmj/bool.cmj ../../../stdlib-py/dist/.melange-python-cmj/buffer.cmj ../../../stdlib-py/dist/.melange-python-cmj/bytes.cmj ../../../stdlib-py/dist/.melange-python-cmj/bytesLabels.cmj ../../../stdlib-py/dist/.melange-python-cmj/camlinternalAtomic.cmj ../../../stdlib-py/dist/.melange-python-cmj/camlinternalFormatBasics.cmj ../../../stdlib-py/dist/.melange-python-cmj/camlinternalLazy.cmj ../../../stdlib-py/dist/.melange-python-cmj/char.cmj ../../../stdlib-py/dist/.melange-python-cmj/either.cmj ../../../stdlib-py/dist/.melange-python-cmj/float.cmj ../../../stdlib-py/dist/.melange-python-cmj/fun.cmj ../../../stdlib-py/dist/.melange-python-cmj/int.cmj ../../../stdlib-py/dist/.melange-python-cmj/int32.cmj ../../../stdlib-py/dist/.melange-python-cmj/int64.cmj ../../../stdlib-py/dist/.melange-python-cmj/lazy.cmj ../../../stdlib-py/dist/.melange-python-cmj/list.cmj ../../../stdlib-py/dist/.melange-python-cmj/listLabels.cmj ../../../stdlib-py/dist/.melange-python-cmj/option.cmj ../../../stdlib-py/dist/.melange-python-cmj/pair.cmj ../../../stdlib-py/dist/.melange-python-cmj/printexc.cmj ../../../stdlib-py/dist/.melange-python-cmj/result.cmj ../../../stdlib-py/dist/.melange-python-cmj/seq.cmj ../../../stdlib-py/dist/.melange-python-cmj/stdLabels.cmj ../../../stdlib-py/dist/.melange-python-cmj/std_exit.cmj ../../../stdlib-py/dist/.melange-python-cmj/stdlib.cmj ../../../stdlib-py/dist/.melange-python-cmj/string.cmj ../../../stdlib-py/dist/.melange-python-cmj/stringLabels.cmj ../../../stdlib-py/dist/.melange-python-cmj/sys.cmj ../../../stdlib-py/dist/.melange-python-cmj/uchar.cmj ../../../stdlib-py/dist/.melange-python-cmj/unit.cmj dist/Array.py dist/.melange-python-cmj/array.cmj dist/ArrayLabels.py dist/.melange-python-cmj/arrayLabels.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Bool.py dist/.melange-python-cmj/bool.cmj dist/Buffer.py dist/.melange-python-cmj/buffer.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/BytesLabels.py dist/.melange-python-cmj/bytesLabels.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Float.py dist/.melange-python-cmj/float.cmj dist/Fun.py dist/.melange-python-cmj/fun.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Int32.py dist/.melange-python-cmj/int32.cmj dist/Int64.py dist/.melange-python-cmj/int64.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/ListLabels.py dist/.melange-python-cmj/listLabels.cmj dist/Option.py dist/.melange-python-cmj/option.cmj dist/Pair.py dist/.melange-python-cmj/pair.cmj dist/Printexc.py dist/.melange-python-cmj/printexc.cmj dist/Result.py dist/.melange-python-cmj/result.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/StdLabels.py dist/.melange-python-cmj/stdLabels.cmj dist/Std_exit.py dist/.melange-python-cmj/std_exit.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/String.py dist/.melange-python-cmj/string.cmj dist/StringLabels.py dist/.melange-python-cmj/stringLabels.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/Unit.py dist/.melange-python-cmj/unit.cmj)
  (action
   (progn
    (run mkdir -p _py_main_ml)
@@ -320,4 +370,4 @@
 
 (alias
  (name py)
- (deps dist/Array.py dist/.melange-python-cmj/array.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Bool.py dist/.melange-python-cmj/bool.cmj dist/Buffer.py dist/.melange-python-cmj/buffer.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Float.py dist/.melange-python-cmj/float.cmj dist/Fun.py dist/.melange-python-cmj/fun.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Int32.py dist/.melange-python-cmj/int32.cmj dist/Int64.py dist/.melange-python-cmj/int64.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/Option.py dist/.melange-python-cmj/option.cmj dist/Pair.py dist/.melange-python-cmj/pair.cmj dist/Printexc.py dist/.melange-python-cmj/printexc.cmj dist/Result.py dist/.melange-python-cmj/result.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/Std_exit.py dist/.melange-python-cmj/std_exit.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/String.py dist/.melange-python-cmj/string.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/Unit.py dist/.melange-python-cmj/unit.cmj dist/main.cmi dist/Main.py dist/.melange-python-cmj/main.cmj dist/__init__.py dist/melange_runtime))
+ (deps dist/Array.py dist/.melange-python-cmj/array.cmj dist/ArrayLabels.py dist/.melange-python-cmj/arrayLabels.cmj dist/Atomic.py dist/.melange-python-cmj/atomic.cmj dist/Bool.py dist/.melange-python-cmj/bool.cmj dist/Buffer.py dist/.melange-python-cmj/buffer.cmj dist/Bytes.py dist/.melange-python-cmj/bytes.cmj dist/BytesLabels.py dist/.melange-python-cmj/bytesLabels.cmj dist/CamlinternalAtomic.py dist/.melange-python-cmj/camlinternalAtomic.cmj dist/CamlinternalFormatBasics.py dist/.melange-python-cmj/camlinternalFormatBasics.cmj dist/CamlinternalLazy.py dist/.melange-python-cmj/camlinternalLazy.cmj dist/Char.py dist/.melange-python-cmj/char.cmj dist/Either.py dist/.melange-python-cmj/either.cmj dist/Float.py dist/.melange-python-cmj/float.cmj dist/Fun.py dist/.melange-python-cmj/fun.cmj dist/Int.py dist/.melange-python-cmj/int.cmj dist/Int32.py dist/.melange-python-cmj/int32.cmj dist/Int64.py dist/.melange-python-cmj/int64.cmj dist/Lazy.py dist/.melange-python-cmj/lazy.cmj dist/List.py dist/.melange-python-cmj/list.cmj dist/ListLabels.py dist/.melange-python-cmj/listLabels.cmj dist/Option.py dist/.melange-python-cmj/option.cmj dist/Pair.py dist/.melange-python-cmj/pair.cmj dist/Printexc.py dist/.melange-python-cmj/printexc.cmj dist/Result.py dist/.melange-python-cmj/result.cmj dist/Seq.py dist/.melange-python-cmj/seq.cmj dist/StdLabels.py dist/.melange-python-cmj/stdLabels.cmj dist/Std_exit.py dist/.melange-python-cmj/std_exit.cmj dist/Stdlib.py dist/.melange-python-cmj/stdlib.cmj dist/String.py dist/.melange-python-cmj/string.cmj dist/StringLabels.py dist/.melange-python-cmj/stringLabels.cmj dist/Sys.py dist/.melange-python-cmj/sys.cmj dist/Uchar.py dist/.melange-python-cmj/uchar.cmj dist/Unit.py dist/.melange-python-cmj/unit.cmj dist/main.cmi dist/Main.py dist/.melange-python-cmj/main.cmj dist/__init__.py dist/melange_runtime))

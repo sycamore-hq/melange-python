@@ -10,6 +10,8 @@ UPSTREAM = ROOT / 'compiler/jscomp/stdlib'
 FLAGS = ['-D', 'MELANGE', '-D', 'MELANGE_RELEASE_BUILD', '-D', 'MELANGE_PYTHON',
          '-V', 'OCAML:5.3.0']
 PRELUDE = set('CamlinternalFormatBasics CamlinternalAtomic Stdlib Std_exit Sys Atomic CamlinternalLazy Lazy Either Seq Printexc Fun Bool Char Uchar Int Int32 Int64 Unit Pair Option Result Float Array List Bytes String Buffer'.split())
+COLLECTIONS = set('Array ArrayLabels Bytes BytesLabels String StringLabels List ListLabels Buffer StdLabels'.split())
+COMPILED = PRELUDE | COLLECTIONS
 BOOTSTRAP = {'stdlib', 'camlinternalFormatBasics', 'camlinternalAtomic'}
 
 
@@ -199,6 +201,7 @@ def generate(package):
     rules.append('(alias (name cmi) (deps ' + ' '.join(f'dist/{s}.cmi' for s in stems) + '))\n')
     rules.append('(alias (name py) (deps ' + ' '.join(f'dist/{s[0].upper() + s[1:]}.py dist/.melange-python-cmj/{s}.cmj' for s in stems) + '))\n')
     rules.append('(alias (name prelude) (deps ' + ' '.join(f'dist/{unit}.py dist/.melange-python-cmj/{unit[0].lower() + unit[1:]}.cmj' for unit in sorted(PRELUDE)) + '))\n')
+    rules.append('(alias (name collections) (deps ' + ' '.join(f'dist/{unit}.py dist/{unit[0].lower() + unit[1:]}.cmi dist/.melange-python-cmj/{unit[0].lower() + unit[1:]}.cmj' for unit in sorted(COLLECTIONS)) + '))\n')
     return '\n'.join(rules)
 
 

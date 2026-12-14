@@ -31,7 +31,7 @@ def test_repository_inventory():
     (lambda text: text.replace('| supported |', '| maybe |', 1), 'invalid status'),
     (lambda text: text.replace('| [NAT-812] |', '| [NAT-899] |', 1), 'invalid controlling issue'),
     (lambda text: text.replace(row('List'), row('List').replace('| yes |', '| no |')), 'exit selection'),
-    (lambda text: text.replace(row('List'), row('List').replace('| supported |', '| unsupported |').replace('| yes |', '| no |')), 'required M5'),
+    (lambda text: text.replace(row('List'), row('List').replace('| compiled |', '| unsupported |').replace('| yes |', '| no |')), 'required M5'),
     (lambda text: text.replace(row('Effect') + '\n', ''), 'exclusion'),
     (lambda text: text.replace(row('Unix'), '| Unix | unsupported | [NAT-801] | |'), 'missing unsupported reason'),
     (lambda text: text.replace('../compiler/jscomp/stdlib/list.ml)', '../compiler/jscomp/stdlib/stale.ml)'), 'source files'),

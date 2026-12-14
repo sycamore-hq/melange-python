@@ -37,13 +37,13 @@ owns import verification; these test issues add no Stdlib source modules.
 | Module | Source file(s) | Planned M5 status | Controlling issue | M5 exit (NAT-817) | Rationale / limits |
 | --- | --- | --- | --- | --- | --- |
 | Arg | [arg.ml](../compiler/jscomp/stdlib/arg.ml), [arg.mli](../compiler/jscomp/stdlib/arg.mli) | unsupported | [NAT-801] | no | Command-line parser is outside the selected M5 subset; no port/test owner. |
-| Array | [array.cppo.ml](../compiler/jscomp/stdlib/array.cppo.ml), [array.mli](../compiler/jscomp/stdlib/array.mli) | supported | [NAT-811] | yes | NAT-812 compiles this prerequisite early for the prelude/Float dependency closure (order below); NAT-811 owns the complete API/collection verification and recursion limits. |
-| ArrayLabels | [arrayLabels.ml](../compiler/jscomp/stdlib/arrayLabels.ml), [arrayLabels.mli](../compiler/jscomp/stdlib/arrayLabels.mli) | supported | [NAT-811] | yes | Collection or labelled facade; verify common operations and document non-tail-recursive limits in NAT-811. |
+| Array | [array.cppo.ml](../compiler/jscomp/stdlib/array.cppo.ml), [array.mli](../compiler/jscomp/stdlib/array.mli) | compiled | [NAT-811] | yes | NAT-812 compiles this prerequisite early for the prelude/Float dependency closure (order below); NAT-811 owns the complete API/collection verification and recursion limits. |
+| ArrayLabels | [arrayLabels.ml](../compiler/jscomp/stdlib/arrayLabels.ml), [arrayLabels.mli](../compiler/jscomp/stdlib/arrayLabels.mli) | compiled | [NAT-811] | yes | Collection or labelled facade; verify common operations and document non-tail-recursive limits in NAT-811. |
 | Atomic | [atomic.cppo.ml](../compiler/jscomp/stdlib/atomic.cppo.ml), [atomic.cppo.mli](../compiler/jscomp/stdlib/atomic.cppo.mli) | compiled | [NAT-812] | yes | Required by Seq and Lazy before NAT-813: sequential make/get/set/exchange/identity-CAS/fetch-add via CamlinternalAtomic; no cross-thread atomicity or memory ordering. |
 | Bool | [bool.cppo.ml](../compiler/jscomp/stdlib/bool.cppo.ml), [bool.mli](../compiler/jscomp/stdlib/bool.mli) | compiled | [NAT-812] | yes | Required prelude; runtime dependencies land before compilation. |
-| Buffer | [buffer.ml](../compiler/jscomp/stdlib/buffer.ml), [buffer.mli](../compiler/jscomp/stdlib/buffer.mli) | supported | [NAT-811] | yes | NAT-812 compiles this prerequisite early for the prelude/Float dependency closure (order below); NAT-811 owns the complete API/collection verification and recursion limits. |
-| Bytes | [bytes.ml](../compiler/jscomp/stdlib/bytes.ml), [bytes.mli](../compiler/jscomp/stdlib/bytes.mli) | supported | [NAT-811] | yes | NAT-812 compiles this prerequisite early for the prelude/Float dependency closure (order below); NAT-811 owns the complete API/collection verification and recursion limits. |
-| BytesLabels | [bytesLabels.ml](../compiler/jscomp/stdlib/bytesLabels.ml), [bytesLabels.mli](../compiler/jscomp/stdlib/bytesLabels.mli) | supported | [NAT-811] | yes | Collection or labelled facade; verify common operations and document non-tail-recursive limits in NAT-811. |
+| Buffer | [buffer.ml](../compiler/jscomp/stdlib/buffer.ml), [buffer.mli](../compiler/jscomp/stdlib/buffer.mli) | compiled | [NAT-811] | yes | NAT-812 compiles this prerequisite early for the prelude/Float dependency closure (order below); NAT-811 owns the complete API/collection verification and recursion limits. |
+| Bytes | [bytes.ml](../compiler/jscomp/stdlib/bytes.ml), [bytes.mli](../compiler/jscomp/stdlib/bytes.mli) | compiled | [NAT-811] | yes | NAT-812 compiles this prerequisite early for the prelude/Float dependency closure (order below); NAT-811 owns the complete API/collection verification and recursion limits. |
+| BytesLabels | [bytesLabels.ml](../compiler/jscomp/stdlib/bytesLabels.ml), [bytesLabels.mli](../compiler/jscomp/stdlib/bytesLabels.mli) | compiled | [NAT-811] | yes | Collection or labelled facade; verify common operations and document non-tail-recursive limits in NAT-811. |
 | Callback | [callback.ml](../compiler/jscomp/stdlib/callback.ml), [callback.mli](../compiler/jscomp/stdlib/callback.mli) | unsupported | [NAT-801] | no | Native C callback registration has no Python-target embedding contract. |
 | CamlinternalAtomic | [camlinternalAtomic.ml](../compiler/jscomp/stdlib/camlinternalAtomic.ml), [camlinternalAtomic.mli](../compiler/jscomp/stdlib/camlinternalAtomic.mli) | compiled | [NAT-812] | yes | Compile before Stdlib with -nopervasives; pin uses mutable v cells, %eq, %addint and %ignore. No JS config or domain-token primitive occurs in this module; no synchronization guarantees. |
 | CamlinternalFormat | [camlinternalFormat.cppo.ml](../compiler/jscomp/stdlib/camlinternalFormat.cppo.ml), [camlinternalFormat.mli](../compiler/jscomp/stdlib/camlinternalFormat.mli) | supported | [NAT-814] | yes | Formatting implementation; needs NAT-810 numeric text and NAT-809 channel output. |
@@ -71,8 +71,8 @@ owns import verification; these test issues add no Stdlib source modules.
 | Int64 | [int64.ml](../compiler/jscomp/stdlib/int64.ml), [int64.mli](../compiler/jscomp/stdlib/int64.mli) | compiled | [NAT-812] | yes | Numeric prelude dependency; signed-width arithmetic and text need NAT-808 and NAT-810. |
 | Lazy | [lazy.ml](../compiler/jscomp/stdlib/lazy.ml), [lazy.mli](../compiler/jscomp/stdlib/lazy.mli) | compiled | [NAT-812] | yes | Required by Seq.memoize: compile with Atomic and adapted CamlinternalLazy before Seq. Preserve from_fun/force, cached exceptions and Undefined; omit Mutexed from Python interface/implementation (native mutex/backtrace primitives). |
 | Lexing | [lexing.cppo.ml](../compiler/jscomp/stdlib/lexing.cppo.ml), [lexing.mli](../compiler/jscomp/stdlib/lexing.mli) | unsupported | [NAT-801] | no | Native lexer-engine primitives are outside the M5 core runtime subset. |
-| List | [list.ml](../compiler/jscomp/stdlib/list.ml), [list.mli](../compiler/jscomp/stdlib/list.mli) | supported | [NAT-811] | yes | NAT-812 compiles this prerequisite early for the prelude/Float dependency closure (order below); NAT-811 owns the complete API/collection verification and recursion limits. |
-| ListLabels | [listLabels.ml](../compiler/jscomp/stdlib/listLabels.ml), [listLabels.mli](../compiler/jscomp/stdlib/listLabels.mli) | supported | [NAT-811] | yes | Collection or labelled facade; verify common operations and document non-tail-recursive limits in NAT-811. |
+| List | [list.ml](../compiler/jscomp/stdlib/list.ml), [list.mli](../compiler/jscomp/stdlib/list.mli) | compiled | [NAT-811] | yes | NAT-812 compiles this prerequisite early for the prelude/Float dependency closure (order below); NAT-811 owns the complete API/collection verification and recursion limits. |
+| ListLabels | [listLabels.ml](../compiler/jscomp/stdlib/listLabels.ml), [listLabels.mli](../compiler/jscomp/stdlib/listLabels.mli) | compiled | [NAT-811] | yes | Collection or labelled facade; verify common operations and document non-tail-recursive limits in NAT-811. |
 | Map | [map.ml](../compiler/jscomp/stdlib/map.ml), [map.mli](../compiler/jscomp/stdlib/map.mli) | supported | [NAT-813] | yes | Container or labelled facade; hashing needs NAT-807 and single-domain dependencies below. |
 | Marshal | [marshal.ml](../compiler/jscomp/stdlib/marshal.ml), [marshal.mli](../compiler/jscomp/stdlib/marshal.mli) | unsupported | [NAT-801] | no | OCaml heap/binary serialization and closures are incompatible with Python values; explicitly excluded from release. |
 | MoreLabels | [moreLabels.ml](../compiler/jscomp/stdlib/moreLabels.ml), [moreLabels.mli](../compiler/jscomp/stdlib/moreLabels.mli) | supported | [NAT-813] | yes | Container or labelled facade; hashing needs NAT-807 and single-domain dependencies below. |
@@ -94,11 +94,11 @@ owns import verification; these test issues add no Stdlib source modules.
 | Seq | [seq.ml](../compiler/jscomp/stdlib/seq.ml), [seq.mli](../compiler/jscomp/stdlib/seq.mli) | compiled | [NAT-812] | yes | Compile only after Either, Lazy/CamlinternalLazy and Atomic/CamlinternalAtomic. memoize needs Lazy.from_fun/force; once needs Atomic.make/exchange. |
 | Set | [set.ml](../compiler/jscomp/stdlib/set.ml), [set.mli](../compiler/jscomp/stdlib/set.mli) | supported | [NAT-813] | yes | Container or labelled facade; hashing needs NAT-807 and single-domain dependencies below. |
 | Stack | [stack.ml](../compiler/jscomp/stdlib/stack.ml), [stack.mli](../compiler/jscomp/stdlib/stack.mli) | supported | [NAT-813] | yes | Container or labelled facade; hashing needs NAT-807 and single-domain dependencies below. |
-| StdLabels | [stdLabels.ml](../compiler/jscomp/stdlib/stdLabels.ml), [stdLabels.mli](../compiler/jscomp/stdlib/stdLabels.mli) | supported | [NAT-811] | yes | Collection or labelled facade; verify common operations and document non-tail-recursive limits in NAT-811. |
+| StdLabels | [stdLabels.ml](../compiler/jscomp/stdlib/stdLabels.ml), [stdLabels.mli](../compiler/jscomp/stdlib/stdLabels.mli) | compiled | [NAT-811] | yes | Collection or labelled facade; verify common operations and document non-tail-recursive limits in NAT-811. |
 | Std_exit | [std_exit.ml](../compiler/jscomp/stdlib/std_exit.ml), [std_exit.mli](../compiler/jscomp/stdlib/std_exit.mli) | compiled | [NAT-812] | yes | Exit-time channel flushing via NAT-809 only; native runtime shutdown hooks are outside scope. |
 | Stdlib | [stdlib.cppo.ml](../compiler/jscomp/stdlib/stdlib.cppo.ml), [stdlib.cppo.mli](../compiler/jscomp/stdlib/stdlib.cppo.mli) | compiled | [NAT-812] | yes | Selected prelude API only; Marshal input/output, unsafe heap operations and full native channel APIs remain excluded. Runtime dependencies land before compilation. |
-| String | [string.ml](../compiler/jscomp/stdlib/string.ml), [string.mli](../compiler/jscomp/stdlib/string.mli) | supported | [NAT-811] | yes | NAT-812 compiles this prerequisite early for the prelude/Float dependency closure (order below); NAT-811 owns the complete API/collection verification and recursion limits. |
-| StringLabels | [stringLabels.ml](../compiler/jscomp/stdlib/stringLabels.ml), [stringLabels.mli](../compiler/jscomp/stdlib/stringLabels.mli) | supported | [NAT-811] | yes | Collection or labelled facade; verify common operations and document non-tail-recursive limits in NAT-811. |
+| String | [string.ml](../compiler/jscomp/stdlib/string.ml), [string.mli](../compiler/jscomp/stdlib/string.mli) | compiled | [NAT-811] | yes | NAT-812 compiles this prerequisite early for the prelude/Float dependency closure (order below); NAT-811 owns the complete API/collection verification and recursion limits. |
+| StringLabels | [stringLabels.ml](../compiler/jscomp/stdlib/stringLabels.ml), [stringLabels.mli](../compiler/jscomp/stdlib/stringLabels.mli) | compiled | [NAT-811] | yes | Collection or labelled facade; verify common operations and document non-tail-recursive limits in NAT-811. |
 | Sys | [sys.cppo.ml](../compiler/jscomp/stdlib/sys.cppo.ml), [sys.cppo.mli](../compiler/jscomp/stdlib/sys.cppo.mli) | compiled | [NAT-809] | yes | Bootstrap interface includes getenv, argv, time, exit, file_exists, max_string_length, word_size and other required platform constants, plus Sys.opaque_identity (%opaque) needed by CamlinternalLazy.force; signals, process control and other native system operations are outside the selected runtime. |
 | Type | [type.ml](../compiler/jscomp/stdlib/type.ml), [type.mli](../compiler/jscomp/stdlib/type.mli) | unsupported | [NAT-801] | no | Type equality-witness/identifier library is outside the selected M5 subset; no port/test owner. |
 | Uchar | [uchar.ml](../compiler/jscomp/stdlib/uchar.ml), [uchar.mli](../compiler/jscomp/stdlib/uchar.mli) | compiled | [NAT-812] | yes | Required prelude; runtime dependencies land before compilation. |
@@ -285,3 +285,40 @@ the M5 import selection.
 [NAT-815]: https://linear.app/scull7/issue/NAT-815
 [NAT-816]: https://linear.app/scull7/issue/NAT-816
 [NAT-817]: https://linear.app/scull7/issue/NAT-817
+
+## NAT-811 collection build and stack audit
+
+All ten collection units build with `dune build @stdlib-py/collections`,
+including Python CMI and CMJ call metadata. Consumer package, golden and Cram
+rules publish the labelled facades with their implementation dependencies.
+The native-comparable `stdlib_collections` golden case checks all ten units.
+No runtime primitive is missing for these units (see [the census](runtime-prims.md)).
+
+Python-only `overrides/list.ml` preserves the pinned implementation except for
+`init`: its accumulator loop calls `f` in ascending index order then reverses.
+Generated `List.init`, `length_aux`, and `rev_append` contain self-tail loops;
+`ListLabels.init/length/rev` reference these same functions. Both modules handle
+100,000 elements with the default recursion limit and preserve negative/zero
+length behavior. No recursion-limit change is used. The original tail-mod-cons
+`init` helper shares its name with its exported wrapper; it raised
+`RecursionError` before this override. Upstream JavaScript sources are unchanged.
+
+Audit at CPython's default limit of 1,000 (3.12 and 3.14; exact failure depth
+also depends on caller frames):
+
+| List / ListLabels operation | Measured size/result | Remaining stack behavior |
+| --- | --- | --- |
+| `fold_right`, `combine`, `split`, `flatten` / `concat` | 500 succeeds; 1,000 raises `RecursionError` | Linear depth; flatten counts outer lists, tested with singleton inner lists. |
+| `merge` | Interleaved lists of 100 each succeed; 500 each raises `RecursionError` | Linear in merged prefix. |
+| `fold_right2`, `split_map`, `remove_assoc`, `remove_assq` | See regression audit | Non-tail recursion: linear in traversed prefix. |
+| `init`, `length`, `rev` | 100,000 succeeds | Self-tail loops; init uses an extra reversed accumulator. |
+| `map`, `append` / `@`, `filter`, `sort` | 10,000 succeeds | Map/filter/append use tail-mod-cons loops; sort/stable_sort/fast_sort use logarithmic divide depth and tail-loop merges, unlike public merge. |
+
+Array/ArrayLabels loops and conversions, String/StringLabels searches and
+concatenation, Bytes/BytesLabels searches and concatenation, and Buffer growth,
+UTF encoders and sequences were inspected: no linear non-tail recursion in
+these common operations. Array stable sorting has logarithmic divide depth;
+Buffer encoders retry once after resizing. StdLabels reexports the four labelled
+facades and inherits their limits. User callbacks and recursively composed Seq
+producers can add their own stack depth. These are measured supported-operation
+limits, not a guarantee that arbitrary callbacks or every library API is stack safe.

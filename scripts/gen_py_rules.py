@@ -85,9 +85,9 @@ def generate(package, *, ppx=None, py_library=False):
     melangelib = ':'.join(f'%{{workspace_root}}/{p}' for p in LIBRARIES)
     common = [f'(alias {root}/compiler/project-libs)'] + [
         f'(glob_files {root}/{lib}/*.{ext})' for lib in LIBRARIES for ext in ('cmi',)]
-    from stdlib_py import PRELUDE
-    common += [f'{root}/stdlib-py/dist/{unit}.py' for unit in sorted(PRELUDE)]
-    common += [f'{root}/stdlib-py/dist/.melange-python-cmj/{unit[0].lower() + unit[1:]}.cmj' for unit in sorted(PRELUDE)]
+    from stdlib_py import COMPILED
+    common += [f'{root}/stdlib-py/dist/{unit}.py' for unit in sorted(COMPILED)]
+    common += [f'{root}/stdlib-py/dist/.melange-python-cmj/{unit[0].lower() + unit[1:]}.cmj' for unit in sorted(COMPILED)]
     if py_library:
         common += [f'{root}/lib/py/Py.cmi', f'{root}/lib/py/Py.py',
                    f'{root}/lib/py/.melange-python-cmj/py.cmj']
@@ -102,9 +102,9 @@ def generate(package, *, ppx=None, py_library=False):
         rules.append(f'(subdir {directory}\n (rule\n  (target {target})\n  (action (copy %{{dep:{source}}} {target}))))\n')
         published.append(f'{directory}/{target}')
 
-    from stdlib_py import PRELUDE
+    from stdlib_py import COMPILED
     local_units = {Path(filename).stem.casefold() for filename in ordered}
-    for unit in sorted(PRELUDE):
+    for unit in sorted(COMPILED):
         if unit.casefold() not in local_units:
             copy_rule('dist', unit + '.py', f'../{root}/stdlib-py/dist/{unit}.py')
             cmj = unit[0].lower() + unit[1:] + '.cmj'

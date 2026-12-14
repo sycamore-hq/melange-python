@@ -1,5 +1,16 @@
 (cram
  (deps
+  ../../stdlib-py/dist/ArrayLabels.py
+  ../../stdlib-py/dist/.melange-python-cmj/arrayLabels.cmj
+  ../../stdlib-py/dist/BytesLabels.py
+  ../../stdlib-py/dist/.melange-python-cmj/bytesLabels.cmj
+  ../../stdlib-py/dist/ListLabels.py
+  ../../stdlib-py/dist/.melange-python-cmj/listLabels.cmj
+  ../../stdlib-py/dist/StringLabels.py
+  ../../stdlib-py/dist/.melange-python-cmj/stringLabels.cmj
+  ../../stdlib-py/dist/StdLabels.py
+  ../../stdlib-py/dist/.melange-python-cmj/stdLabels.cmj
+  (alias ../../stdlib-py/collections)
   (alias ../../stdlib-py/prelude)
   ../../stdlib-py/dist/.melange-python-cmj/array.cmj
   ../../stdlib-py/dist/.melange-python-cmj/atomic.cmj
