@@ -97,7 +97,7 @@ RULES = [
     ('marshal', r'\bMarshal\b', 'Marshal outside M7'),
     ('unix', r'\bUnix\b', 'Unix outside M7'),
     ('str', r'\bStr\s*\.', 'Str outside M7'),
-    ('react', r'\b(?:React|ReasonReact)\b|\[\s*@@?\s*(?:react\.component|JSX)\b', 'React/JSX dependency'),
+    ('react', r'\[\s*@{1,3}\s*(?:react\.component|JSX)\b', 'React/JSX dependency'),
     ('recursive_modules', r'\bmodule\s+rec\b', 'recursive modules unsupported (docs/unsupported.md)'),
 ]
 # The explicit M5/M6 scope, not a list of currently failing test cases.
@@ -128,15 +128,44 @@ def module_imports(code: str, literals: dict[int, str]):
         yield match, ''.join(raw).strip(), value, len(payload)
 
 
+# These categories require a resolved external module, not merely its spelling.
+MODULE_CATEGORIES = {
+    'promises': {'Js'}, 'javascript_api': {'Js', 'Dom', 'Node'},
+    'effects': {'Effect', 'Thread', 'Condition'}, 'marshal': {'Marshal'},
+    'unix': {'Unix'}, 'str': {'Str'},
+}
+
+
+def module_root(name):
+    parts = name.split('.')
+    return parts[1] if parts[0] == 'Stdlib' and len(parts) > 1 else parts[0]
+
+
+def source_references(source):
+    result = subprocess.run(
+        ['ocaml', '-noinit', '-I', '+compiler-libs', 'ocamlcommon.cma',
+         str(ROOT / 'scripts/melange_test_entrypoints.ml'), '--source-references'],
+        input=source, capture_output=True, text=True, check=True)
+    return [(int(line), name) for _, line, name in
+            (row.split('\t') for row in result.stdout.splitlines())]
+
+
 def exclusion(code: str, literals: dict[int, str], *, object_line=0, free_units=None, references=None):
     for category, pattern, explanation in RULES:
-        match = re.search(pattern, code)
-        if match:
-            return category, f'{explanation}: {match[0]!r} (line {code.count(chr(10), 0, match.start()) + 1})'
+        for match in re.finditer(pattern, code):
+            line = code.count(chr(10), 0, match.start()) + 1
+            if (references is not None and category in MODULE_CATEGORIES
+                    and not re.match(r'effect\s', match[0])
+                    and not any(loc == line and module_root(name) in MODULE_CATEGORIES[category]
+                                for loc, name in references)):
+                continue
+            return category, f'{explanation}: {match[0]!r} (line {line})'
     if references is not None:
         for line, name in references:
             parts = name.split('.')
             category = None
+            if module_root(name) in {'React', 'ReasonReact'}:
+                return 'react', f'Resolved React/JSX dependency: {name!r} (line {line})'
             if parts[0] == 'Domain' and len(parts) > 1 and parts[1] in {'spawn', 'join'}:
                 category = 'effects'
             elif parts[0] == 'Belt' and len(parts) > 1 and parts[1] not in BELT_MODULES:
@@ -169,7 +198,9 @@ def exclusion(code: str, literals: dict[int, str], *, object_line=0, free_units=
     ]:
         for match in re.finditer(pattern, code):
             unit = re.search(r'(?:' + '|'.join(EXCLUDED_STDLIB) + r')\b', match[0])[0]
-            if free_units is None or unit in free_units:
+            line = code.count(chr(10), 0, match.start()) + 1
+            resolved = references is None or any(loc == line and module_root(name) == unit for loc, name in references)
+            if resolved and (free_units is None or unit in free_units):
                 return category, f'{explanation}: {match[0]!r} (line {code.count(chr(10), 0, match.start()) + 1})'
     if object_line:
         return 'excluded_stdlib', f'OCaml object runtime CamlinternalOO outside M5 scope: object/class declaration (line {object_line})'
@@ -197,6 +228,11 @@ def exclusion(code: str, literals: dict[int, str], *, object_line=0, free_units=
 
 def classify(source: str, *, support: bool = False, object_line=0, free_units=None, references=None) -> dict:
     code, literals = lexical_code(source)
+    if references is None and (re.search(r'\b(?:React|ReasonReact|Belt(?:_\w+)?)\b', code)
+            or any(re.search(pattern, code) for category, pattern, _ in RULES
+                   if category in MODULE_CATEGORIES)
+            or any(re.search(r'\b' + name + r'\b', code) for name in EXCLUDED_STDLIB)):
+        references = source_references(source)
     found = exclusion(code, literals, object_line=object_line, free_units=free_units, references=references)
     if support:
         detail = f'; implementation contains {found[1]}' if found else ''

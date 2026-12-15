@@ -470,3 +470,57 @@ def test_all_upstream_belt_exports_under_open(tmp_path):
     for name in exports:
         expected = 'applicable' if name in classifier.BELT_MODULES else 'skip'
         assert entries[name.lower()]['status'] == expected, entries[name.lower()]
+
+
+def test_pinned_local_react_component_evidence(pinned_inventory, tmp_path):
+    entry = pinned_inventory['gpr_3519_jsx_test.ml']
+    assert entry['status'] == 'skip'
+    assert entry['reason_category'] == 'react'
+    assert "'[@@react.component' (line 9)" in entry['reason']
+    source = (ROOT / entry['path']).read_text()
+    import re
+    portable = re.sub(r'\[@@react\.component\s*\]', '', source)
+    assert classifier.classify(portable)['status'] == 'applicable'
+    tree = tmp_path / classifier.SOURCE
+    tree.mkdir(parents=True)
+    (tree / 'case.ml').write_text(portable)
+    assert classifier.inventory(tmp_path)[0]['status'] == 'applicable'
+
+
+@pytest.mark.parametrize('module', [
+    'React', 'ReasonReact', 'Js', 'Dom', 'Node', 'Unix', 'Marshal',
+    'Effect', 'Thread', 'Condition', 'Str', 'Complex', 'Belt',
+])
+def test_local_module_names_are_portable(module, tmp_path):
+    source = (f'module {module} = struct let x = 1 end\n'
+              f'module Alias = {module}\nlet answer = {module}.x + Alias.x')
+    assert classifier.classify(source)['status'] == 'applicable'
+    tree = tmp_path / classifier.SOURCE
+    tree.mkdir(parents=True)
+    (tree / 'case.ml').write_text(source)
+    assert classifier.inventory(tmp_path)[0]['status'] == 'applicable'
+
+
+@pytest.mark.parametrize('attribute', ['[@react.component]', '[@@react.component]',
+                                      '[@@@react.component]', '[@JSX]', '[@@JSX]'])
+def test_react_attributes_are_independent_exclusions(attribute):
+    entry = classifier.classify('module React = struct let x = 1 end\nlet y = 1 ' + attribute)
+    assert entry['reason_category'] == 'react'
+    assert attribute[:-1] in entry['reason']
+    assert '(line 2)' in entry['reason']
+
+
+def test_module_evidence_physical_lines_and_constructors(pinned_inventory, tmp_path):
+    # Bundle #line directives must not hide actual references or shift evidence
+    # to the original (rather than inventory) source line.
+    assert pinned_inventory['acyc/x.ml']['reason_category'] == 'javascript_api'
+    assert '(line 33)' in pinned_inventory['acyc/x.ml']['reason']
+    tree = tmp_path / classifier.SOURCE
+    tree.mkdir(parents=True)
+    (tree / 'directive.ml').write_text('# 900 "original.ml"\nlet log x = Js.log x')
+    (tree / 'constructor.ml').write_text('let fail x = raise (Arg.Bad x)')
+    (tree / 'local_constructor.ml').write_text('type t = React | Marshal | Unix\nlet x = React')
+    entries = {Path(e['path']).stem: e for e in classifier.inventory(tmp_path)}
+    assert entries['directive']['reason'].endswith('(line 2)')
+    assert entries['constructor']['reason_category'] == 'excluded_stdlib'
+    assert entries['local_constructor']['status'] == 'applicable'

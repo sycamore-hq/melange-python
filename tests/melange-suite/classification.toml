@@ -1749,7 +1749,7 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 path = "compiler/jscomp/test/gpr_3519_jsx_test.ml"
 status = "skip"
 reason_category = "react"
-reason = "React/JSX dependency: 'React' (line 1)"
+reason = "React/JSX dependency: '[@@react.component' (line 9)"
 
 [[files]]
 path = "compiler/jscomp/test/gpr_3519_test.ml"

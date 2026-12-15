@@ -145,6 +145,24 @@ and Result. Both mutable queue/stack families are tested with local modules
 before and after the open. Status and reason-category counts are unchanged;
 module-payload reasons and foreign-module records have been corrected.
 
+## Round-4 correction
+
+React/JSX attributes are independent syntax exclusions. The local React module
+in gpr_3519_jsx_test.ml is ordinary OCaml; its actual exclusion is the
+react.component attribute at physical line 9. Removing both component attributes
+makes that fixture applicable. Direct React/ReasonReact references are checked
+through the scoped AST resolver, preserving local modules and aliases.
+
+The other module-name rules were audited too. Js, Dom, Node, Unix, Marshal,
+Effect, Thread, Condition, Str and excluded Stdlib module matches now require
+resolved external references at the evidence line; local module declarations
+and uses do not suffice. Tests cover both standalone classification and the
+full inventory for portable local names. Bare variant constructors are not
+module references; qualified exception constructors and record labels are.
+The inspector maps locations to physical source lines so bundled #line
+fixtures retain accurate evidence. All status and reason-category counts are
+unchanged; the React fixture's reason now cites its line-9 attribute.
+
 ## Audit findings
 
 The Worker inspected all 100 sampled files against their recorded reasons and

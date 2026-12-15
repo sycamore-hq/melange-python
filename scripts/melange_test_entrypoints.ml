@@ -4,6 +4,27 @@
 open Asttypes
 open Parsetree
 
+(* Source inventories report physical source lines, even in bundled fixtures
+   containing #line directives for their original compilation units. *)
+let source_newlines = ref [||]
+let source_lexbuf channel filename =
+  let source = In_channel.input_all channel in
+  let offsets = ref [] in
+  String.iteri (fun i c -> if c = '\n' then offsets := i :: !offsets) source;
+  source_newlines := Array.of_list (List.rev !offsets);
+  let lexbuf = Lexing.from_string source in
+  Location.init lexbuf filename;
+  lexbuf
+
+let physical_line loc =
+  let offset = loc.Location.loc_start.Lexing.pos_cnum in
+  let rec search low high =
+    if low >= high then low else
+    let mid = (low + high) / 2 in
+    if (!source_newlines).(mid) < offset then search (mid + 1) high
+    else search low mid
+  in 1 + search 0 (Array.length !source_newlines)
+
 let rec path = function
   | Longident.Lident name -> name
   | Longident.Ldot (prefix, name) -> path prefix ^ "." ^ name
@@ -46,7 +67,7 @@ let has_tests structure =
 let object_runtime_line structure =
   let line = ref 0 in
   let record loc =
-    if !line = 0 then line := loc.Location.loc_start.Lexing.pos_lnum
+    if !line = 0 then line := physical_line loc
   in
   let iterator = { Ast_iterator.default_iterator with
     expr = (fun self expression ->
@@ -95,7 +116,10 @@ let references structure =
       String.concat "." (fst !latest :: rest)
   in
   let record loc name =
-    found := (loc.Location.loc_start.Lexing.pos_lnum, resolve name) :: !found
+    found := (physical_line loc, resolve name) :: !found
+  in
+  let qualified loc name =
+    match name with Longident.Lident _ -> () | _ -> record loc (path name)
   in
   let scoped f =
     let b = !bindings and o = !opens and v = !values in
@@ -144,6 +168,11 @@ let references structure =
       | _ -> Ast_iterator.default_iterator.module_expr self e);
     expr = (fun self e -> match e.pexp_desc with
       | Pexp_ident n -> record n.loc (path n.txt)
+      | Pexp_construct (n, _) | Pexp_field (_, n) | Pexp_setfield (_, n, _) ->
+          qualified n.loc n.txt; Ast_iterator.default_iterator.expr self e
+      | Pexp_record (fields, _) ->
+          List.iter (fun (n, _) -> qualified n.loc n.txt) fields;
+          Ast_iterator.default_iterator.expr self e
       | Pexp_function (params, constraint_, body) -> scoped (fun () ->
           List.iter (fun param -> match param.pparam_desc with
             | Pparam_val (_, default, pattern) ->
@@ -167,6 +196,15 @@ let references structure =
           List.iter (fun vb -> self.value_binding self vb) defs;
           bind_values names; self.expr self body)
       | _ -> Ast_iterator.default_iterator.expr self e);
+    pat = (fun self p ->
+      (match p.ppat_desc with
+       | Ppat_construct (n, _) | Ppat_type n -> qualified n.loc n.txt
+       | Ppat_record (fields, _) -> List.iter (fun (n, _) -> qualified n.loc n.txt) fields
+       | _ -> ());
+      Ast_iterator.default_iterator.pat self p);
+    module_type = (fun self typ ->
+      (match typ.pmty_desc with Pmty_ident n | Pmty_alias n -> record n.loc (path n.txt) | _ -> ());
+      Ast_iterator.default_iterator.module_type self typ);
     case = (fun self case -> scoped (fun () ->
       self.pat self case.pc_lhs;
       bind_values (pattern_names case.pc_lhs);
@@ -180,15 +218,20 @@ let references structure =
   List.sort_uniq compare !found
 
 let () =
-  let objects = Array.length Sys.argv > 1 && Sys.argv.(1) = "--objects" in
-  let refs = Array.length Sys.argv > 1 && Sys.argv.(1) = "--references" in
-  Array.iteri (fun i filename -> if i > (if objects || refs then 1 else 0) then (
-    let channel = open_in filename in
-    let structure = Fun.protect ~finally:(fun () -> close_in channel) (fun () ->
-      let lexbuf = Lexing.from_channel channel in
-      Location.init lexbuf filename;
-      Parse.implementation lexbuf) in
-    if refs then List.iter (fun (line, name) -> Printf.printf "%s\t%d\t%s\n" filename line name) (references structure)
-    else if objects then Printf.printf "%s\t%d\n" filename (object_runtime_line structure)
-    else Printf.printf "%s\t%b\n" filename (has_tests structure)
-  )) Sys.argv
+  if Array.length Sys.argv > 1 && Sys.argv.(1) = "--source-references" then (
+    let lexbuf = source_lexbuf stdin "<stdin>" in
+    List.iter (fun (line, name) -> Printf.printf "<stdin>\t%d\t%s\n" line name)
+      (references (Parse.implementation lexbuf))
+  ) else (
+    let objects = Array.length Sys.argv > 1 && Sys.argv.(1) = "--objects" in
+    let refs = Array.length Sys.argv > 1 && Sys.argv.(1) = "--references" in
+    Array.iteri (fun i filename -> if i > (if objects || refs then 1 else 0) then (
+      let channel = open_in filename in
+      let structure = Fun.protect ~finally:(fun () -> close_in channel) (fun () ->
+        let lexbuf = source_lexbuf channel filename in
+        Parse.implementation lexbuf) in
+      if refs then List.iter (fun (line, name) -> Printf.printf "%s\t%d\t%s\n" filename line name) (references structure)
+      else if objects then Printf.printf "%s\t%d\n" filename (object_runtime_line structure)
+      else Printf.printf "%s\t%b\n" filename (has_tests structure)
+    )) Sys.argv
+  )
