@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 UPSTREAM = ROOT / 'compiler/belt'
 M6 = 'belt belt_List belt_Array belt_Option belt_Int belt_Float belt_Id belt_Range'.split()
 STEMS = M6 + ['belt_SortArray', 'belt_SortArrayInt', 'belt_SortArrayString', 'js']
-READY = ['belt_Range']
+READY = [s for s in STEMS if s != 'js']
 
 
 def source(stem, ext):
@@ -25,10 +25,11 @@ def prepare(stem, ext, target):
         text = "(* SPDX-License-Identifier: MIT *)\n(* Signature only: no JS values or adapters are provided. *)\ntype 'a undefined\n"
     else:
         name = source(stem, ext)
-        text = (UPSTREAM / name).read_text()
+        override = ROOT / 'belt-py/overrides' / name
+        text = (override if override.exists() and ext == 'ml' else UPSTREAM / name).read_text()
         if stem == 'belt':
             # Retain only M6 public aliases, with original source line anchors.
-            names = {s[0].upper() + s[1:] for s in M6 if s != 'belt'}
+            names = {s[0].upper() + s[1:] for s in STEMS if s not in ('belt', 'js')}
             header = text[:text.index('(** A stdlib')]
             text = header + '\n' + '\n'.join(
                 f'# {i} "compiler/belt/belt.ml"\n{line}'
@@ -41,12 +42,13 @@ def prepare(stem, ext, target):
         else:
             text = f'# 1 "compiler/belt/{name}"\n' + text
     # Python has ordinary curried callbacks. Preserve line counts and locations.
+    text = text.replace("'a Js.undefined", "'a option")
     text = re.sub(r'\[@u\]', '', text)
     if ext == 'mli':
         # Foreign declarations remain value contracts only; no JS lowering is
         # promised by an interface build. Drop the injected JS-only argument.
-        if stem == 'belt_Id':
-            text = re.sub(r'^external (.*?) = "%identity"', r'val \1', text, flags=re.M)
+        if stem in ('belt_Id', 'belt_Int', 'belt_Float', 'belt_Option', 'belt_Array'):
+            text = re.sub(r'^external (.*?) = "%[^"\n]+"', r'val \1', text, flags=re.M)
         text = text.replace(' -> (_[@mel.as 0])', '')
         text = re.sub(r'^external (.*?) = "(?!%)[^"\n]+"', r'val \1', text, flags=re.M)
         text = re.sub(r'\[@@mel\.(?:new|send|set)\]', '', text)
@@ -61,6 +63,9 @@ def generate():
             for ext in ('ml', 'mli') if stem != 'js' else ('mli',):
                 prepare(stem, ext, temp / f'{stem}.{ext}')
                 dep = '' if stem == 'js' else '../compiler/belt/' + source(stem, ext)
+                override = ROOT / 'belt-py/overrides' / source(stem, ext)
+                if ext == 'ml' and override.exists():
+                    dep += ' overrides/' + override.name
                 rules.append(f'''(rule (target {stem}.{ext})
  (deps ../scripts/belt_py.py ../scripts/stdlib_py.py {dep})
  (action (run python3 %{{dep:../scripts/belt_py.py}} --prepare {stem} {ext} %{{target}})))''')
