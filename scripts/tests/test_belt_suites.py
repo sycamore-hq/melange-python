@@ -11,7 +11,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = 'tests/belt'
 # Counts are assertions against silent loss of ported cases.
-EXPECTED = {'Bs_list_test': 189, 'Bs_array_test': 147, 'Belt_option_test': 209}
+EXPECTED = {'Bs_list_test': 189, 'Bs_array_test': 147, 'Belt_option_test': 211}
 
 
 def run(command):

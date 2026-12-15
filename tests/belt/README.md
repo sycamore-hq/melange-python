@@ -2,8 +2,8 @@
 # Belt M6 exit tests
 
 Run `dune test tests/belt` under the project's opam switch. The Python Mt
-harness reports 189 List cases, 147 Array cases and 209 authored Option cases
-(545 total). `make test` includes these through `@runtest`, together with
+harness reports 189 List cases, 147 Array cases and 211 authored Option cases
+(547 total). `make test` includes these through `@runtest`, together with
 100,000 mutual tail calls in `tests/tco/` and the non-tail `Stack_overflow`
 checks in `tests/tco/overflow/`. No runtime or compiler fix was necessary.
 
@@ -56,7 +56,12 @@ including U variants, absence without callback execution, callback effects,
 transforming maps, comparison callback results and exact `Not_found` from
 `getExn None`. Payload probes include integers, unit, None, Some integer,
 Some None and Some (Some integer), checking that extraction removes one level.
-`getUnsafe` is exercised on present options only.
+`getUnsafe` is exercised on present options only. Present `getWithDefault`
+probes use distinct fallbacks, including nested None/Some and unit payloads
+wrapped in options (unit itself has only one value). Every present
+`mapWithDefault`/`mapWithDefaultU` probe uses a fallback distinct from its
+mapped result, and every present `orElse` probe has a distinct fallback,
+including competing nested `Some None` / `Some (Some 1)` values.
 
 The remaining M6 modules have existing natural coverage:
 

@@ -13,7 +13,6 @@ let payload x =
   eq "getUnsafe payload" (O.getUnsafe (Some x)) x;
   eq "isSome payload" (O.isSome (Some x)) true;
   eq "isNone payload" (O.isNone (Some x)) false;
-  eq "getWithDefault payload" (O.getWithDefault (Some x) x) x;
   eq "orElse payload" (O.orElse (Some x) None) (Some x);
   List.iter (fun map ->
     eq "map absent" (map None absent) None;
@@ -25,8 +24,9 @@ let payload x =
     eq "flatMap erase" (flat (Some x) (fun _ -> None)) None
   ) [O.flatMap; O.flatMapU];
   List.iter (fun map ->
-    eq "mapWithDefault absent" (map None x absent) x;
-    eq "mapWithDefault payload" (map (Some x) x (fun v -> v)) x
+    (* Distinguish fallback from the mapped result even for unit payloads. *)
+    eq "mapWithDefault absent" (map None None absent) None;
+    eq "mapWithDefault payload" (map (Some x) None (fun v -> Some v)) (Some x)
   ) [O.mapWithDefault; O.mapWithDefaultU];
   List.iter (fun keep ->
     eq "keep absent" (keep None absent) None;
@@ -47,6 +47,18 @@ let () =
   eq "isNone None" (O.isNone None) true;
   eq "getExn None is Not_found"
     (try ignore (O.getExn None); false with Not_found -> true | _ -> false) true;
+  (* A unit has only one value, so use distinct nested-option fallbacks to
+     test its preservation. Every present default probe must discriminate. *)
+  eq "getWithDefault present" (O.getWithDefault (Some 7) 42) 7;
+  eq "getWithDefault nested None" (O.getWithDefault (Some None) (Some 1)) None;
+  eq "getWithDefault nested Some" (O.getWithDefault (Some (Some 1)) None) (Some 1);
+  eq "getWithDefault deeper None"
+    (O.getWithDefault (Some (Some None)) (Some (Some 1))) (Some None);
+  eq "getWithDefault deeper Some"
+    (O.getWithDefault (Some (Some (Some 1))) None) (Some (Some 1));
+  eq "getWithDefault nested unit" (O.getWithDefault (Some (Some ())) None) (Some ());
+  eq "orElse nested None wins" (O.orElse (Some None) (Some (Some 1))) (Some None);
+  eq "orElse nested Some wins" (O.orElse (Some (Some 1)) (Some None)) (Some (Some 1));
   eq "getWithDefault None" (O.getWithDefault None 42) 42;
   eq "orElse None None" (O.orElse None None) None;
   eq "orElse None Some" (O.orElse None (Some 2)) (Some 2);
