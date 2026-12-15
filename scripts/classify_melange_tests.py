@@ -6,7 +6,9 @@ Paths are repository relative; [[files]] is the runner/auditor inventory.
 Rules are ordered: the first exclusion supplies the primary reason. Helpers
 retain support status even if their implementation needs a Python replacement.
 No filename suffix is required for a test: unreferenced compile-only fixtures
-remain applicable. Imported modules without assertions/entrypoints are support.
+remain applicable. Imported modules without standalone entrypoints are support.
+Dependencies use the pinned toolchain ocamldep (on PATH via opam exec), in one
+batch without preprocessing, so functor/local module scopes are resolved by OCaml.
 """
 from __future__ import annotations
 
@@ -15,6 +17,7 @@ from collections import Counter
 import json
 from pathlib import Path
 import re
+import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = Path('compiler/jscomp/test')
@@ -83,7 +86,10 @@ def lexical_code(source: str) -> tuple[str, dict[int, str]]:
 RULES = [
     ('raw_javascript', r'\[\s*%%?\s*(?:mel\.)?raw\b', 'raw JavaScript extension'),
     ('promises', r'\bJs\s*\.\s*Promise\b', 'JavaScript promise API'),
-    ('javascript_api', r'\b(?:Js|Dom|Node)\s*\.|\b(?:open|include)\s+(?:Js|Dom|Node)\b|=\s*(?:Js|Dom|Node)\b', 'JavaScript/DOM/Node API'),
+    ('javascript_api', r'\b(?:Js|Dom|Node)\s*\.|\b(?:open|include)\s+(?:Js|Dom|Node)\b|\bmodule\s+[A-Z][\w\']*\s*=\s*(?:Js|Dom|Node)\b', 'JavaScript/DOM/Node API'),
+    # Ppxlib also accepts the unqualified forms of mel.* extensions. These
+    # handlers in compiler/ppx/melange_ppx.cppo.ml require the JS target.
+    ('javascript_extension', r'\[\s*%%?\s*(?:mel\.)?(?:time|debugger|re|obj|external|node)\b', 'JavaScript-only PPX extension'),
     ('javascript_ffi', r'\[\s*[@%]{1,3}\s*(?:mel\.[A-Za-z_][\w.]*|u\b)|##|#=', 'JavaScript FFI syntax'),
     ('effects', r'\b(?:Effect|Domain|Thread|Mutex|Condition)\b|\bperform\b|\beffect\s+[A-Z]', 'effects, domains or threads outside M7'),
     ('marshal', r'\bMarshal\b', 'Marshal outside M7'),
@@ -93,7 +99,7 @@ RULES = [
     ('recursive_modules', r'\bmodule\s+rec\b', 'recursive modules unsupported (docs/unsupported.md)'),
 ]
 ENTRYPOINT = re.compile(
-    r'\bassert\b|\b(?:from_(?:pair_|promise_)?suites|collect_(?:eq|neq|approx))\b'
+    r'^assert\b|^let\s+[a-z][\w\']*\s*=\s*assert\b|\b(?:from_(?:pair_|promise_)?suites|collect_(?:eq|neq|approx))\b'
     r'|^let\s+(?:\(\s*\)|_)\s*=|^;;\s*\S', re.MULTILINE)
 HARNESS = {'mt.ml', 'mt_global.ml'}
 
@@ -128,20 +134,38 @@ def classify(source: str, *, support: bool = False) -> dict:
                 reason='OCaml test/compile fixture; no authorized M7 exclusion matched')
 
 
+def dependencies(root: Path, paths: list[Path]) -> dict[Path, list[Path]]:
+    """Use OCaml's parser for free unit references, including functor arguments.
+
+    One subprocess per inventory avoids startup overhead per file. No PPX is
+    run: source exclusions still inspect the original syntax. Fail closed on
+    parser errors rather than silently substituting incomplete dependencies.
+    """
+    modules = {p.stem[0].upper() + p.stem[1:]: p for p in paths}
+    result = subprocess.run(
+        ['ocamldep', '-modules', '-one-line',
+         *(p.relative_to(root).as_posix() for p in paths)],
+        cwd=root, capture_output=True, text=True, check=True)
+    imports = {}
+    for line in result.stdout.splitlines():
+        filename, names = line.split(':', 1)
+        p = root / filename
+        if p in imports:
+            raise ValueError(f'Duplicate ocamldep output: {filename}')
+        imports[p] = sorted({modules[m] for m in names.split()
+                             if m in modules and modules[m] != p})
+    if set(imports) != set(paths):
+        raise ValueError('ocamldep output does not cover the source inventory')
+    return imports
+
+
 def inventory(root: Path = ROOT) -> list[dict]:
     paths = sorted((root / SOURCE).rglob('*.ml'))
     if not paths:
         raise ValueError(f'No .ml sources in {root / SOURCE}')
     sources = {p: p.read_text() for p in paths}
     codes = {p: lexical_code(s)[0] for p, s in sources.items()}
-    modules = {p.stem[0].upper() + p.stem[1:]: p for p in paths}
-    deps = {}
-    for p, code in codes.items():
-        local = set(re.findall(r"\bmodule\s+(?:type\s+|rec\s+)?([A-Z][\w']*)", code))
-        refs = set(re.findall(r"\b([A-Z][\w']*)\s*\.", code))
-        refs.update(re.findall(r"\b(?:open|include)\s+([A-Z][\w']*)", code))
-        refs.update(re.findall(r"\bmodule\s+[A-Z][\w']*\s*=\s*([A-Z][\w']*)", code))
-        deps[p] = sorted({modules[m] for m in refs - local if m in modules and modules[m] != p})
+    deps = dependencies(root, paths)
     imported = {d for values in deps.values() for d in values}
     entries = []
     for p in paths:

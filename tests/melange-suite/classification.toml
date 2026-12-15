@@ -9,14 +9,15 @@ source_directory = "compiler/jscomp/test"
 
 [summary]
 total = 677
-test_total = 631
-applicable = 305
-skip = 326
-support = 46
+test_total = 626
+applicable = 304
+skip = 322
+support = 51
 
 [summary.skip_by_reason]
-javascript_api = 192
-javascript_ffi = 87
+javascript_api = 183
+javascript_extension = 19
+javascript_ffi = 73
 promises = 5
 raw_javascript = 36
 react = 1
@@ -34,6 +35,7 @@ path = "compiler/jscomp/test/a.ml"
 status = "applicable"
 reason_category = "portable_ocaml"
 reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+support_deps = ["compiler/jscomp/test/test_order.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/a_filename_test.ml"
@@ -169,7 +171,7 @@ reason = "Imported helper or Mt harness; no standalone test entrypoint"
 path = "compiler/jscomp/test/arity_deopt_helper.ml"
 status = "support"
 reason_category = "support_module"
-reason = "Imported helper or Mt harness; no standalone test entrypoint; implementation contains JavaScript/DOM/Node API: '= Js' (line 4)"
+reason = "Imported helper or Mt harness; no standalone test entrypoint; implementation contains JavaScript/DOM/Node API: 'Js.' (line 4)"
 
 [[files]]
 path = "compiler/jscomp/test/arity_deopt_test.ml"
@@ -233,8 +235,8 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 [[files]]
 path = "compiler/jscomp/test/ast_js_mapper_test.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '[@mel.as' (line 34)"
+reason_category = "javascript_extension"
+reason = "JavaScript-only PPX extension: '[%obj' (line 12)"
 
 [[files]]
 path = "compiler/jscomp/test/ast_mapper_defensive_test.ml"
@@ -251,9 +253,9 @@ reason = "JavaScript/DOM/Node API: 'Js.' (line 39)"
 
 [[files]]
 path = "compiler/jscomp/test/b.ml"
-status = "support"
-reason_category = "support_module"
-reason = "Imported helper or Mt harness; no standalone test entrypoint"
+status = "applicable"
+reason_category = "portable_ocaml"
+reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 
 [[files]]
 path = "compiler/jscomp/test/bal_set_mini.ml"
@@ -272,7 +274,7 @@ path = "compiler/jscomp/test/basic_module_test.ml"
 status = "applicable"
 reason_category = "portable_ocaml"
 reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
-support_deps = ["compiler/jscomp/test/mt.ml", "compiler/jscomp/test/mt_global.ml", "compiler/jscomp/test/offset.ml", "compiler/jscomp/test/pr6726.ml", "compiler/jscomp/test/test.ml"]
+support_deps = ["compiler/jscomp/test/mt.ml", "compiler/jscomp/test/mt_global.ml", "compiler/jscomp/test/offset.ml", "compiler/jscomp/test/pr6726.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/bb.ml"
@@ -282,9 +284,9 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 
 [[files]]
 path = "compiler/jscomp/test/bdd.ml"
-status = "skip"
-reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Node' (line 91)"
+status = "applicable"
+reason_category = "portable_ocaml"
+reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 
 [[files]]
 path = "compiler/jscomp/test/belt_internal_test.ml"
@@ -413,7 +415,7 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 path = "compiler/jscomp/test/bs_list_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 11)"
+reason = "JavaScript/DOM/Node API: 'module J = Js' (line 11)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -488,14 +490,14 @@ reason = "JavaScript/DOM/Node API: 'Js.' (line 8)"
 path = "compiler/jscomp/test/bs_queue_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 149)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 149)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/bs_rbset_int_bench.ml"
 status = "skip"
-reason_category = "javascript_api"
-reason = "dependency compiler/jscomp/test/rbset.ml: JavaScript/DOM/Node API: '=\\n  Node' (line 50)"
+reason_category = "javascript_extension"
+reason = "JavaScript-only PPX extension: '[%time' (line 7)"
 support_deps = ["compiler/jscomp/test/rbset.ml"]
 
 [[files]]
@@ -506,9 +508,9 @@ reason = "raw JavaScript extension: '[%%mel.raw' (line 1)"
 
 [[files]]
 path = "compiler/jscomp/test/bs_set_bench.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "javascript_extension"
+reason = "JavaScript-only PPX extension: '[%time' (line 7)"
 
 [[files]]
 path = "compiler/jscomp/test/bs_set_int_test.ml"
@@ -519,9 +521,9 @@ support_deps = ["compiler/jscomp/test/array_data_util.ml", "compiler/jscomp/test
 
 [[files]]
 path = "compiler/jscomp/test/bs_sort_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "javascript_extension"
+reason = "JavaScript-only PPX extension: '[%time' (line 80)"
 support_deps = ["compiler/jscomp/test/array_data_util.ml", "compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -568,7 +570,7 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 path = "compiler/jscomp/test/caml_compare_bigint_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 46)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 46)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -595,8 +597,8 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 [[files]]
 path = "compiler/jscomp/test/chain_code_test.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '##' (line 9)"
+reason_category = "javascript_extension"
+reason = "JavaScript-only PPX extension: '[%obj' (line 28)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -684,7 +686,7 @@ reason = "JavaScript/DOM/Node API: 'Js.' (line 4)"
 path = "compiler/jscomp/test/coercion_module_alias_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 1)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 1)"
 
 [[files]]
 path = "compiler/jscomp/test/compare_test.ml"
@@ -791,8 +793,8 @@ reason = "JavaScript/DOM/Node API: 'Js.' (line 5)"
 [[files]]
 path = "compiler/jscomp/test/debug_keep_test.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '[%mel.debugger' (line 1)"
+reason_category = "javascript_extension"
+reason = "JavaScript-only PPX extension: '[%mel.debugger' (line 1)"
 
 [[files]]
 path = "compiler/jscomp/test/debug_tmp.ml"
@@ -804,7 +806,7 @@ reason = "JavaScript FFI syntax: '[@@@mel.config' (line 1)"
 path = "compiler/jscomp/test/debugger_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '=\\n  Js' (line 1)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 2)"
 
 [[files]]
 path = "compiler/jscomp/test/default_export_test.ml"
@@ -880,14 +882,14 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 path = "compiler/jscomp/test/earger_curry_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '=\\n                                                       \\n  Js' (line 92)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 94)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/effect.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 5)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 5)"
 
 [[files]]
 path = "compiler/jscomp/test/empty_obj.ml"
@@ -1043,9 +1045,9 @@ support_deps = ["compiler/jscomp/test/ext_pervasives_test.ml", "compiler/jscomp/
 
 [[files]]
 path = "compiler/jscomp/test/ext_list_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "support"
+reason_category = "support_module"
+reason = "Imported helper or Mt harness; no standalone test entrypoint"
 support_deps = ["compiler/jscomp/test/ext_string_test.ml"]
 
 [[files]]
@@ -1137,7 +1139,7 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 path = "compiler/jscomp/test/ffi_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 14)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 14)"
 
 [[files]]
 path = "compiler/jscomp/test/fib.ml"
@@ -1241,14 +1243,14 @@ reason = "JavaScript/DOM/Node API: 'Js.' (line 56)"
 path = "compiler/jscomp/test/functor_app_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "dependency compiler/jscomp/test/functor_def.ml: JavaScript/DOM/Node API: '=\\n      Js' (line 13)"
-support_deps = ["compiler/jscomp/test/functor_def.ml", "compiler/jscomp/test/mt.ml"]
+reason = "dependency compiler/jscomp/test/functor_def.ml: JavaScript/DOM/Node API: 'Js.' (line 14)"
+support_deps = ["compiler/jscomp/test/functor_def.ml", "compiler/jscomp/test/functor_inst.ml", "compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/functor_def.ml"
 status = "support"
 reason_category = "support_module"
-reason = "Imported helper or Mt harness; no standalone test entrypoint; implementation contains JavaScript/DOM/Node API: '=\\n      Js' (line 13)"
+reason = "Imported helper or Mt harness; no standalone test entrypoint; implementation contains JavaScript/DOM/Node API: 'Js.' (line 14)"
 
 [[files]]
 path = "compiler/jscomp/test/functor_ffi.ml"
@@ -1258,16 +1260,15 @@ reason = "JavaScript/DOM/Node API: 'Js.' (line 10)"
 
 [[files]]
 path = "compiler/jscomp/test/functor_inst.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "support"
+reason_category = "support_module"
+reason = "Imported helper or Mt harness; no standalone test entrypoint"
 
 [[files]]
 path = "compiler/jscomp/test/functors.ml"
-status = "skip"
-reason_category = "javascript_api"
-reason = "dependency compiler/jscomp/test/acyc/x.ml: JavaScript/DOM/Node API: 'Js.' (line 33)"
-support_deps = ["compiler/jscomp/test/acyc/x.ml"]
+status = "applicable"
+reason_category = "portable_ocaml"
+reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 
 [[files]]
 path = "compiler/jscomp/test/gbk.ml"
@@ -1336,7 +1337,7 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 path = "compiler/jscomp/test/google_closure_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "dependency compiler/jscomp/test/test_google_closure.ml: JavaScript/DOM/Node API: '= Js' (line 20)"
+reason = "dependency compiler/jscomp/test/test_google_closure.ml: JavaScript/DOM/Node API: 'Js.' (line 20)"
 support_deps = ["compiler/jscomp/test/mt.ml", "compiler/jscomp/test/test_google_closure.ml"]
 
 [[files]]
@@ -1399,7 +1400,7 @@ reason = "JavaScript/DOM/Node API: 'Js.' (line 8)"
 path = "compiler/jscomp/test/gpr_1268.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 26)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 26)"
 
 [[files]]
 path = "compiler/jscomp/test/gpr_1285_test.ml"
@@ -1419,7 +1420,7 @@ support_deps = ["compiler/jscomp/test/mt.ml", "compiler/jscomp/test/string_set.m
 path = "compiler/jscomp/test/gpr_1423_app_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 11)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 11)"
 support_deps = ["compiler/jscomp/test/gpr_1423_nav.ml", "compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -1496,7 +1497,7 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 path = "compiler/jscomp/test/gpr_1698_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 51)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 51)"
 
 [[files]]
 path = "compiler/jscomp/test/gpr_1701_test.ml"
@@ -1520,8 +1521,8 @@ reason = "recursive modules unsupported (docs/unsupported.md): 'module rec' (lin
 [[files]]
 path = "compiler/jscomp/test/gpr_1728_test.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '##' (line 14)"
+reason_category = "javascript_extension"
+reason = "JavaScript-only PPX extension: '[%obj' (line 17)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -1574,8 +1575,8 @@ reason = "JavaScript/DOM/Node API: 'Js.' (line 30)"
 [[files]]
 path = "compiler/jscomp/test/gpr_1943_test.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '##' (line 10)"
+reason_category = "javascript_extension"
+reason = "JavaScript-only PPX extension: '[%obj' (line 21)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -1627,7 +1628,7 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 path = "compiler/jscomp/test/gpr_2503_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 11)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 11)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -1659,7 +1660,7 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 path = "compiler/jscomp/test/gpr_2652_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Node' (line 2)"
+reason = "JavaScript/DOM/Node API: 'Node.' (line 2)"
 
 [[files]]
 path = "compiler/jscomp/test/gpr_2682_test.ml"
@@ -1710,7 +1711,7 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 path = "compiler/jscomp/test/gpr_3154_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 6)"
+reason = "JavaScript/DOM/Node API: 'module J = Js' (line 6)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -1761,7 +1762,7 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 path = "compiler/jscomp/test/gpr_3548_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 7)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 7)"
 
 [[files]]
 path = "compiler/jscomp/test/gpr_3549_test.ml"
@@ -1774,14 +1775,14 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 path = "compiler/jscomp/test/gpr_3566_drive_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "dependency compiler/jscomp/test/gpr_3566_test.ml: JavaScript/DOM/Node API: '= Js' (line 11)"
+reason = "dependency compiler/jscomp/test/gpr_3566_test.ml: JavaScript/DOM/Node API: 'Js.' (line 11)"
 support_deps = ["compiler/jscomp/test/gpr_3566_test.ml", "compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/gpr_3566_test.ml"
 status = "support"
 reason_category = "support_module"
-reason = "Imported helper or Mt harness; no standalone test entrypoint; implementation contains JavaScript/DOM/Node API: '= Js' (line 11)"
+reason = "Imported helper or Mt harness; no standalone test entrypoint; implementation contains JavaScript/DOM/Node API: 'Js.' (line 11)"
 
 [[files]]
 path = "compiler/jscomp/test/gpr_3595_test.ml"
@@ -1818,21 +1819,21 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 path = "compiler/jscomp/test/gpr_3852_alias.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "dependency compiler/jscomp/test/gpr_3852_effect.ml: JavaScript/DOM/Node API: '= Js' (line 3)"
+reason = "dependency compiler/jscomp/test/gpr_3852_effect.ml: JavaScript/DOM/Node API: 'Js.' (line 3)"
 support_deps = ["compiler/jscomp/test/gpr_3852_effect.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/gpr_3852_alias_reify.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "dependency compiler/jscomp/test/gpr_3852_effect.ml: JavaScript/DOM/Node API: '= Js' (line 3)"
+reason = "dependency compiler/jscomp/test/gpr_3852_effect.ml: JavaScript/DOM/Node API: 'Js.' (line 3)"
 support_deps = ["compiler/jscomp/test/gpr_3852_effect.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/gpr_3852_effect.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 3)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 3)"
 
 [[files]]
 path = "compiler/jscomp/test/gpr_3875_test.ml"
@@ -1944,8 +1945,8 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 [[files]]
 path = "compiler/jscomp/test/gpr_459_test.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '[@@@mel.config' (line 1)"
+reason_category = "javascript_extension"
+reason = "JavaScript-only PPX extension: '[%mel.obj' (line 12)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -1965,12 +1966,14 @@ path = "compiler/jscomp/test/gpr_4900_test.ml"
 status = "applicable"
 reason_category = "portable_ocaml"
 reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/gpr_4924_test.ml"
 status = "applicable"
 reason_category = "portable_ocaml"
 reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/gpr_4931.ml"
@@ -1993,8 +1996,8 @@ reason = "JavaScript FFI syntax: '[@@@mel.config' (line 1)"
 [[files]]
 path = "compiler/jscomp/test/gpr_627_test.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '[@u' (line 11)"
+reason_category = "javascript_extension"
+reason = "JavaScript-only PPX extension: '[%mel.obj' (line 17)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -2018,8 +2021,8 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 [[files]]
 path = "compiler/jscomp/test/gpr_904_test.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '##' (line 10)"
+reason_category = "javascript_extension"
+reason = "JavaScript-only PPX extension: '[%obj' (line 23)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -2136,7 +2139,7 @@ support_deps = ["compiler/jscomp/test/side_effect_free.ml"]
 path = "compiler/jscomp/test/incomplete_toplevel_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 3)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 3)"
 
 [[files]]
 path = "compiler/jscomp/test/infer_type_test.ml"
@@ -2148,13 +2151,13 @@ reason = "JavaScript/DOM/Node API: 'Js.' (line 7)"
 path = "compiler/jscomp/test/inline_const.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 47)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 47)"
 
 [[files]]
 path = "compiler/jscomp/test/inline_const_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "dependency compiler/jscomp/test/inline_const.ml: JavaScript/DOM/Node API: '= Js' (line 47)"
+reason = "dependency compiler/jscomp/test/inline_const.ml: JavaScript/DOM/Node API: 'Js.' (line 47)"
 support_deps = ["compiler/jscomp/test/inline_const.ml", "compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -2166,15 +2169,15 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 [[files]]
 path = "compiler/jscomp/test/inline_map2_test.ml"
 status = "skip"
-reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Node' (line 67)"
+reason_category = "javascript_ffi"
+reason = "JavaScript external binding: \"console.log\" (line 356)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/inline_map_test.ml"
 status = "skip"
-reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Node' (line 22)"
+reason_category = "javascript_ffi"
+reason = "JavaScript external binding: \"console.log\" (line 295)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -2214,7 +2217,7 @@ reason = "Imported helper or Mt harness; no standalone test entrypoint"
 path = "compiler/jscomp/test/inner_unused.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 2)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 2)"
 
 [[files]]
 path = "compiler/jscomp/test/installation_test.ml"
@@ -2241,7 +2244,7 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 path = "compiler/jscomp/test/int64_string_bench.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '=\\n  Js' (line 1)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 2)"
 
 [[files]]
 path = "compiler/jscomp/test/int64_string_test.ml"
@@ -2308,7 +2311,7 @@ path = "compiler/jscomp/test/js_blob_test.ml"
 status = "skip"
 reason_category = "promises"
 reason = "JavaScript promise API: 'Js.Promise' (line 55)"
-support_deps = ["compiler/jscomp/test/mt.ml", "compiler/jscomp/test/promise.ml"]
+support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/js_bool_test.ml"
@@ -2321,7 +2324,7 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 path = "compiler/jscomp/test/js_date_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 1)"
+reason = "JavaScript/DOM/Node API: 'module N = Js' (line 1)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -2342,7 +2345,7 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 path = "compiler/jscomp/test/js_file_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '=\\n    Js' (line 26)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 27)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -2357,7 +2360,7 @@ path = "compiler/jscomp/test/js_formdata_test.ml"
 status = "skip"
 reason_category = "promises"
 reason = "JavaScript promise API: 'Js.Promise' (line 44)"
-support_deps = ["compiler/jscomp/test/mt.ml", "compiler/jscomp/test/promise.ml"]
+support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/js_global_test.ml"
@@ -2377,14 +2380,14 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 path = "compiler/jscomp/test/js_json_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 2)"
+reason = "JavaScript/DOM/Node API: 'module J = Js' (line 2)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/js_map_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 4)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 4)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -2427,7 +2430,7 @@ path = "compiler/jscomp/test/js_promise_basic_test.ml"
 status = "skip"
 reason_category = "promises"
 reason = "JavaScript promise API: 'Js.Promise' (line 10)"
-support_deps = ["compiler/jscomp/test/mt.ml", "compiler/jscomp/test/promise.ml"]
+support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/js_re_test.ml"
@@ -2440,7 +2443,7 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 path = "compiler/jscomp/test/js_set_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 3)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 3)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -2481,7 +2484,7 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 path = "compiler/jscomp/test/js_weakset_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 3)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 3)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -2500,14 +2503,14 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 [[files]]
 path = "compiler/jscomp/test/key_word_property.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '[@@mel.module' (line 11)"
+reason_category = "javascript_extension"
+reason = "JavaScript-only PPX extension: '[%obj' (line 25)"
 
 [[files]]
 path = "compiler/jscomp/test/key_word_property2.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '##' (line 2)"
+reason_category = "javascript_extension"
+reason = "JavaScript-only PPX extension: '[%obj' (line 1)"
 support_deps = ["compiler/jscomp/test/export_keyword.ml"]
 
 [[files]]
@@ -2551,8 +2554,8 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 [[files]]
 path = "compiler/jscomp/test/lazy_test.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '[%mel.debugger' (line 67)"
+reason_category = "javascript_extension"
+reason = "JavaScript-only PPX extension: '[%mel.debugger' (line 67)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -2676,8 +2679,8 @@ reason = "JavaScript FFI syntax: '##' (line 4)"
 [[files]]
 path = "compiler/jscomp/test/method_name_test.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '##' (line 10)"
+reason_category = "javascript_extension"
+reason = "JavaScript-only PPX extension: '[%mel.obj' (line 32)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -2696,14 +2699,14 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 path = "compiler/jscomp/test/mock_mt.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '=\\n  Js' (line 15)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 16)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/module_alias_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 14)"
+reason = "JavaScript/DOM/Node API: 'module J = Js' (line 14)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -2768,7 +2771,6 @@ path = "compiler/jscomp/test/mt.ml"
 status = "support"
 reason_category = "support_module"
 reason = "Imported helper or Mt harness; no standalone test entrypoint; implementation contains JavaScript promise API: 'Js.Promise' (line 4)"
-support_deps = ["compiler/jscomp/test/promise.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/mt_global.ml"
@@ -2824,8 +2826,8 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 [[files]]
 path = "compiler/jscomp/test/nested_obj_literal.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '[%mel.obj' (line 2)"
+reason_category = "javascript_extension"
+reason = "JavaScript-only PPX extension: '[%mel.obj' (line 2)"
 
 [[files]]
 path = "compiler/jscomp/test/nested_obj_test.ml"
@@ -2855,7 +2857,7 @@ reason = "JavaScript/DOM/Node API: 'Node.' (line 5)"
 path = "compiler/jscomp/test/node_path_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 4)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 4)"
 
 [[files]]
 path = "compiler/jscomp/test/null_list_test.ml"
@@ -2872,8 +2874,8 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 [[files]]
 path = "compiler/jscomp/test/obj_literal_ppx.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '[%mel.obj' (line 1)"
+reason_category = "javascript_extension"
+reason = "JavaScript-only PPX extension: '[%mel.obj' (line 1)"
 
 [[files]]
 path = "compiler/jscomp/test/obj_literal_ppx_test.ml"
@@ -2918,7 +2920,7 @@ path = "compiler/jscomp/test/ocaml_parsetree_test.ml"
 status = "skip"
 reason_category = "promises"
 reason = "JavaScript promise API: 'Js.Promise' (line 2680)"
-support_deps = ["compiler/jscomp/test/nativeint.ml", "compiler/jscomp/test/promise.ml"]
+support_deps = ["compiler/jscomp/test/nativeint.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/ocaml_proto_test.ml"
@@ -2939,7 +2941,7 @@ path = "compiler/jscomp/test/ocaml_typedtree_test.ml"
 status = "skip"
 reason_category = "promises"
 reason = "JavaScript promise API: 'Js.Promise' (line 11601)"
-support_deps = ["compiler/jscomp/test/nativeint.ml", "compiler/jscomp/test/promise.ml"]
+support_deps = ["compiler/jscomp/test/nativeint.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/of_string_test.ml"
@@ -2985,7 +2987,7 @@ reason = "JavaScript FFI syntax: '[@@@mel.config' (line 1)"
 path = "compiler/jscomp/test/option_repr_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '=\\n   Js' (line 26)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 27)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -3063,7 +3065,7 @@ reason = "raw JavaScript extension: '[%raw' (line 6)"
 path = "compiler/jscomp/test/polyvar_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 15)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 15)"
 
 [[files]]
 path = "compiler/jscomp/test/ppx_apply_test.ml"
@@ -3076,14 +3078,14 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 path = "compiler/jscomp/test/ppx_this_obj_field.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '=\\n      Js' (line 22)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 23)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/ppx_this_obj_test.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '##' (line 12)"
+reason_category = "javascript_extension"
+reason = "JavaScript-only PPX extension: '[%mel.obj' (line 37)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -3196,9 +3198,9 @@ reason = "raw JavaScript extension: '[%%raw' (line 1)"
 
 [[files]]
 path = "compiler/jscomp/test/rbset.ml"
-status = "skip"
-reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '=\\n  Node' (line 50)"
+status = "support"
+reason_category = "support_module"
+reason = "Imported helper or Mt harness; no standalone test entrypoint"
 
 [[files]]
 path = "compiler/jscomp/test/rebind_module.ml"
@@ -3231,20 +3233,20 @@ path = "compiler/jscomp/test/rec_module_test.ml"
 status = "skip"
 reason_category = "recursive_modules"
 reason = "recursive modules unsupported (docs/unsupported.md): 'module rec' (line 1)"
-support_deps = ["compiler/jscomp/test/b.ml", "compiler/jscomp/test/mt.ml"]
+support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/rec_value_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '=\\n  Js' (line 178)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 179)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/record_debug_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 53)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 53)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -3340,9 +3342,9 @@ support_deps = ["compiler/jscomp/test/mt.ml", "compiler/jscomp/test/mt_global.ml
 
 [[files]]
 path = "compiler/jscomp/test/set_gen.ml"
-status = "skip"
-reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Node' (line 263)"
+status = "support"
+reason_category = "support_module"
+reason = "Imported helper or Mt harness; no standalone test entrypoint"
 
 [[files]]
 path = "compiler/jscomp/test/sexp.ml"
@@ -3352,9 +3354,9 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 
 [[files]]
 path = "compiler/jscomp/test/sexpm.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "support"
+reason_category = "support_module"
+reason = "Imported helper or Mt harness; no standalone test entrypoint"
 
 [[files]]
 path = "compiler/jscomp/test/sexpm_test.ml"
@@ -3481,9 +3483,9 @@ support_deps = ["compiler/jscomp/test/set_gen.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/string_set_test.ml"
-status = "skip"
-reason_category = "javascript_api"
-reason = "dependency compiler/jscomp/test/string_set.ml: dependency compiler/jscomp/test/set_gen.ml: JavaScript/DOM/Node API: '= Node' (line 263)"
+status = "applicable"
+reason_category = "portable_ocaml"
+reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 support_deps = ["compiler/jscomp/test/mt.ml", "compiler/jscomp/test/string_set.ml"]
 
 [[files]]
@@ -3509,13 +3511,13 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 path = "compiler/jscomp/test/submodule.ml"
 status = "support"
 reason_category = "support_module"
-reason = "Imported helper or Mt harness; no standalone test entrypoint; implementation contains JavaScript/DOM/Node API: '= Js' (line 2)"
+reason = "Imported helper or Mt harness; no standalone test entrypoint; implementation contains JavaScript/DOM/Node API: 'Js.' (line 2)"
 
 [[files]]
 path = "compiler/jscomp/test/submodule_call.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "dependency compiler/jscomp/test/submodule.ml: JavaScript/DOM/Node API: '= Js' (line 2)"
+reason = "dependency compiler/jscomp/test/submodule.ml: JavaScript/DOM/Node API: 'Js.' (line 2)"
 support_deps = ["compiler/jscomp/test/submodule.ml"]
 
 [[files]]
@@ -3534,9 +3536,9 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/test.ml"
-status = "support"
-reason_category = "support_module"
-reason = "Imported helper or Mt harness; no standalone test entrypoint"
+status = "applicable"
+reason_category = "portable_ocaml"
+reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 
 [[files]]
 path = "compiler/jscomp/test/test_alias.ml"
@@ -3571,9 +3573,9 @@ reason = "JavaScript FFI syntax: '[@@mel.new' (line 1)"
 
 [[files]]
 path = "compiler/jscomp/test/test_bool_equal.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "support"
+reason_category = "support_module"
+reason = "Imported helper or Mt harness; no standalone test entrypoint"
 
 [[files]]
 path = "compiler/jscomp/test/test_bs_this.ml"
@@ -3769,7 +3771,7 @@ reason = "Imported helper or Mt harness; no standalone test entrypoint"
 path = "compiler/jscomp/test/test_google_closure.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 20)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 20)"
 
 [[files]]
 path = "compiler/jscomp/test/test_http_server.ml"
@@ -3783,6 +3785,7 @@ path = "compiler/jscomp/test/test_include.ml"
 status = "applicable"
 reason_category = "portable_ocaml"
 reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+support_deps = ["compiler/jscomp/test/test_order.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/test_incomplete.ml"
@@ -3907,9 +3910,9 @@ reason = "JavaScript/DOM/Node API: 'Js.' (line 11)"
 
 [[files]]
 path = "compiler/jscomp/test/test_order.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "support"
+reason_category = "support_module"
+reason = "Imported helper or Mt harness; no standalone test entrypoint"
 
 [[files]]
 path = "compiler/jscomp/test/test_order_tailcall.ml"
@@ -3987,8 +3990,8 @@ reason = "JavaScript FFI syntax: '[@@mel.obj' (line 20)"
 [[files]]
 path = "compiler/jscomp/test/test_regex.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '[%mel.re' (line 1)"
+reason_category = "javascript_extension"
+reason = "JavaScript-only PPX extension: '[%mel.re' (line 1)"
 
 [[files]]
 path = "compiler/jscomp/test/test_require.ml"
@@ -4016,9 +4019,9 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 
 [[files]]
 path = "compiler/jscomp/test/test_set.ml"
-status = "skip"
-reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Node' (line 120)"
+status = "applicable"
+reason_category = "portable_ocaml"
+reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 
 [[files]]
 path = "compiler/jscomp/test/test_side_effect_functor.ml"
@@ -4151,7 +4154,7 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 path = "compiler/jscomp/test/test_unsafe_cmp.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= \\n  Js' (line 3)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 4)"
 
 [[files]]
 path = "compiler/jscomp/test/test_unsafe_obj_ffi.ml"
@@ -4246,7 +4249,7 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 path = "compiler/jscomp/test/typeof_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= Js' (line 2)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 2)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -4354,7 +4357,7 @@ reason = "JavaScript/DOM/Node API: 'Js.' (line 7)"
 path = "compiler/jscomp/test/update_record_test.ml"
 status = "skip"
 reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: '= \\n  Js' (line 3)"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 4)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]

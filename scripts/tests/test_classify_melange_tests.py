@@ -122,3 +122,68 @@ def test_excluded_dependency_and_harness_replacement(tmp_path):
     assert entries['case.ml']['reason_category'] == 'javascript_api'
     assert 'dependency compiler/jscomp/test/helper.ml' in entries['case.ml']['reason']
     assert entries['portable.ml']['status'] == 'applicable'
+
+
+@pytest.fixture(scope='module')
+def pinned_inventory():
+    return {Path(e['path']).relative_to(classifier.SOURCE).as_posix(): e
+            for e in classifier.inventory(ROOT)}
+
+
+def test_pinned_constructor_and_support_invariants(pinned_inventory):
+    assert pinned_inventory['set_gen.ml']['status'] == 'support'
+    assert pinned_inventory['string_set.ml']['status'] == 'support'
+    assert pinned_inventory['string_set_test.ml']['status'] == 'applicable'
+    assert classifier.classify('type t = Node of int\nlet singleton x = Node(x)')['status'] == 'applicable'
+    assert classifier.classify('module N = Node')['status'] == 'skip'
+
+
+def test_pinned_functor_dependencies(pinned_inventory):
+    assert pinned_inventory['functors.ml']['status'] == 'applicable'
+    assert not pinned_inventory['functors.ml'].get('support_deps')
+    assert pinned_inventory['test_order.ml']['status'] == 'support'
+    for consumer in ('a.ml', 'test_include.ml'):
+        assert str(classifier.SOURCE / 'test_order.ml') in pinned_inventory[consumer]['support_deps']
+
+
+@pytest.mark.parametrize('name', ['bs_set_bench.ml', 'bs_sort_test.ml'])
+def test_pinned_time_extension(pinned_inventory, name):
+    entry = pinned_inventory[name]
+    assert entry['status'] == 'skip'
+    assert entry['reason_category'] == 'javascript_extension'
+    assert '[%time' in entry['reason']
+
+
+@pytest.mark.parametrize('name', ['time', 'debugger', 're', 'obj', 'external', 'node'])
+@pytest.mark.parametrize('prefix', ['', 'mel.'])
+def test_js_only_ppx_extensions(name, prefix):
+    entry = classifier.classify(f'let x = [%{prefix}{name} "payload"]')
+    assert entry['status'] == 'skip'
+    assert entry['reason_category'] == 'javascript_extension'
+    assert f'[%{prefix}{name}' in entry['reason']
+
+
+def test_free_module_references_and_internal_assertions(tmp_path):
+    tree = tmp_path / classifier.SOURCE
+    tree.mkdir(parents=True)
+    sources = {
+        'helper.ml': 'let check x = assert (x > 0)\nlet impossible () = assert false',
+        'case.ml': 'let () = Helper.check 1',
+        'x.ml': 'let f = Js.log',
+        'functor_case.ml': 'module F(X : sig val f : int end) = struct let y = X.f end',
+        'argument.ml': 'type t = int',
+        'consumer.ml': 'module Make(X : sig type t end) = struct end\nmodule M = Make(Argument)',
+        # The X below is free before the functor parameter binds the same name.
+        'scope.ml': 'let f = X.f\nmodule F(X : sig val f : int end) = struct let y = X.f end',
+    }
+    for name, source in sources.items():
+        (tree / name).write_text(source)
+    entries = {Path(e['path']).name: e for e in classifier.inventory(tmp_path)}
+    assert entries['helper.ml']['status'] == 'support'
+    assert entries['case.ml']['status'] == 'applicable'
+    assert entries['functor_case.ml']['status'] == 'applicable'
+    assert not entries['functor_case.ml'].get('support_deps')
+    assert entries['argument.ml']['status'] == 'support'
+    assert entries['consumer.ml']['support_deps'] == [str(classifier.SOURCE / 'argument.ml')]
+    assert entries['scope.ml']['status'] == 'skip'
+    assert entries['scope.ml']['support_deps'] == [str(classifier.SOURCE / 'x.ml')]
