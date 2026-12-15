@@ -187,3 +187,50 @@ def test_free_module_references_and_internal_assertions(tmp_path):
     assert entries['consumer.ml']['support_deps'] == [str(classifier.SOURCE / 'argument.ml')]
     assert entries['scope.ml']['status'] == 'skip'
     assert entries['scope.ml']['support_deps'] == [str(classifier.SOURCE / 'x.ml')]
+
+
+def test_pinned_parser_helpers_and_consumers(pinned_inventory):
+    assert pinned_inventory['arith_parser.ml']['status'] == 'support'
+    lexer = pinned_inventory['lexer_test.ml']
+    assert lexer['status'] == 'applicable'
+    assert str(classifier.SOURCE / 'arith_parser.ml') in lexer['support_deps']
+    assert pinned_inventory['parser_api.ml']['status'] == 'support'
+    parser_test = pinned_inventory['parser_api_test.ml']
+    assert parser_test['status'] == 'skip'
+    assert parser_test['reason_category'] == 'javascript_ffi'
+    assert 'dependency compiler/jscomp/test/parser_api.ml:' in parser_test['reason']
+    # Audit of the other imported initializer-only cases: declarations differ
+    # from actual output, including output in eagerly initialized submodules.
+    assert pinned_inventory['promise.ml']['status'] == 'support'
+    for name in ('gpr_3852_effect.ml', 'inline_const.ml', 'test_google_closure.ml',
+                 'side_effect.ml', 'submodule.ml'):
+        assert pinned_inventory[name]['status'] == 'skip'
+
+
+def test_ast_entrypoints_distinguish_initialization_from_tests(tmp_path):
+    snippets = {
+        'wildcard.ml': ('let _ = parse_error;;\n# 1 "generated.ml"\nlet x = 1', False),
+        'callback.ml': ('let () = Printexc.register_printer (fun _ -> assert false)', False),
+        'defaults.ml': ('let () = defaults := 42', False),
+        'invariant.ml': ('let check x = assert (x > 0)', False),
+        'lazy_value.ml': ('let x = lazy (assert false)', False),
+        'functor.ml': ('module F(X : sig end) = struct let () = assert false end', False),
+        'assertion.ml': ('let () = assert true', True),
+        'wild_assertion.ml': ('let _ = assert true', True),
+        'bare_assertion.ml': ('assert true;;', True),
+        'suite.ml': ('let () = Mt.from_pair_suites "case" []', True),
+        'ounit.ml': ('let () = OUnit2.run_test_tt_main suite', True),
+        'alcotest.ml': ('let () = Alcotest.run "case" []', True),
+        'output.ml': ('let () = print_endline "test output"', True),
+        'js_output.ml': ('Js.log "test output"', True),
+        'nested_output.ml': ('module M = struct let () = Js.log "test output" end', True),
+    }
+    paths = []
+    expected = set()
+    for name, (source, is_test) in snippets.items():
+        path = tmp_path / name
+        path.write_text(source)
+        paths.append(path)
+        if is_test:
+            expected.add(path)
+    assert classifier.test_entrypoints(tmp_path, sorted(paths)) == expected

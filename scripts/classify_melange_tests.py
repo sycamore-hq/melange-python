@@ -98,9 +98,6 @@ RULES = [
     ('react', r'\b(?:React|ReasonReact)\b|\[\s*@@?\s*(?:react\.component|JSX)\b', 'React/JSX dependency'),
     ('recursive_modules', r'\bmodule\s+rec\b', 'recursive modules unsupported (docs/unsupported.md)'),
 ]
-ENTRYPOINT = re.compile(
-    r'^assert\b|^let\s+[a-z][\w\']*\s*=\s*assert\b|\b(?:from_(?:pair_|promise_)?suites|collect_(?:eq|neq|approx))\b'
-    r'|^let\s+(?:\(\s*\)|_)\s*=|^;;\s*\S', re.MULTILINE)
 HARNESS = {'mt.ml', 'mt_global.ml'}
 
 
@@ -159,6 +156,29 @@ def dependencies(root: Path, paths: list[Path]) -> dict[Path, list[Path]]:
     return imports
 
 
+def test_entrypoints(root: Path, paths: list[Path]) -> set[Path]:
+    """Inspect executed AST initializers, skipping function/callback bodies.
+
+    Parser declarations, wildcard bindings and unit initializers are not test
+    evidence themselves. Use compiler-libs from the same pinned toolchain as
+    ocamldep; one interpreter invocation analyzes the imported modules.
+    """
+    result = subprocess.run(
+        ['ocaml', '-noinit', '-I', '+compiler-libs', 'ocamlcommon.cma',
+         str(ROOT / 'scripts/melange_test_entrypoints.ml'),
+         *(p.relative_to(root).as_posix() for p in paths)],
+        cwd=root, capture_output=True, text=True, check=True)
+    answers = {}
+    for line in result.stdout.splitlines():
+        filename, answer = line.split('\t')
+        if answer not in {'true', 'false'} or root / filename in answers:
+            raise ValueError(f'Invalid entrypoint analysis: {line}')
+        answers[root / filename] = answer == 'true'
+    if set(answers) != set(paths):
+        raise ValueError('Entrypoint analysis does not cover imported modules')
+    return {p for p, answer in answers.items() if answer}
+
+
 def inventory(root: Path = ROOT) -> list[dict]:
     paths = sorted((root / SOURCE).rglob('*.ml'))
     if not paths:
@@ -167,9 +187,10 @@ def inventory(root: Path = ROOT) -> list[dict]:
     codes = {p: lexical_code(s)[0] for p, s in sources.items()}
     deps = dependencies(root, paths)
     imported = {d for values in deps.values() for d in values}
+    standalone = test_entrypoints(root, sorted(imported)) if imported else set()
     entries = []
     for p in paths:
-        support = p.name in HARNESS or (p in imported and not ENTRYPOINT.search(codes[p]))
+        support = p.name in HARNESS or (p in imported and p not in standalone)
         entry = dict(path=p.relative_to(root).as_posix(), **classify(sources[p], support=support))
         if deps[p]:
             entry['support_deps'] = [d.relative_to(root).as_posix() for d in deps[p]]

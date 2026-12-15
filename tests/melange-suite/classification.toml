@@ -9,15 +9,15 @@ source_directory = "compiler/jscomp/test"
 
 [summary]
 total = 677
-test_total = 626
-applicable = 304
+test_total = 625
+applicable = 303
 skip = 322
-support = 51
+support = 52
 
 [summary.skip_by_reason]
-javascript_api = 183
+javascript_api = 184
 javascript_extension = 19
-javascript_ffi = 73
+javascript_ffi = 72
 promises = 5
 raw_javascript = 36
 react = 1
@@ -156,9 +156,9 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/arith_parser.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "support"
+reason_category = "support_module"
+reason = "Imported helper or Mt harness; no standalone test entrypoint"
 support_deps = ["compiler/jscomp/test/arith_syntax.ml"]
 
 [[files]]
@@ -3006,9 +3006,9 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/parser_api.ml"
-status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '[@@@mel.config' (line 1)"
+status = "support"
+reason_category = "support_module"
+reason = "Imported helper or Mt harness; no standalone test entrypoint; implementation contains JavaScript FFI syntax: '[@@@mel.config' (line 1)"
 support_deps = ["compiler/jscomp/test/nativeint.ml"]
 
 [[files]]
@@ -3147,9 +3147,9 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/promise.ml"
-status = "skip"
-reason_category = "javascript_api"
-reason = "JavaScript/DOM/Node API: 'Js.' (line 10)"
+status = "support"
+reason_category = "support_module"
+reason = "Imported helper or Mt harness; no standalone test entrypoint; implementation contains JavaScript/DOM/Node API: 'Js.' (line 10)"
 
 [[files]]
 path = "compiler/jscomp/test/promise_catch_test.ml"
@@ -3367,9 +3367,9 @@ support_deps = ["compiler/jscomp/test/mt.ml", "compiler/jscomp/test/sexpm.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/side_effect.ml"
-status = "support"
-reason_category = "support_module"
-reason = "Imported helper or Mt harness; no standalone test entrypoint; implementation contains JavaScript/DOM/Node API: 'Js.' (line 1)"
+status = "skip"
+reason_category = "javascript_api"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 1)"
 
 [[files]]
 path = "compiler/jscomp/test/side_effect_free.ml"
@@ -3509,9 +3509,9 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 
 [[files]]
 path = "compiler/jscomp/test/submodule.ml"
-status = "support"
-reason_category = "support_module"
-reason = "Imported helper or Mt harness; no standalone test entrypoint; implementation contains JavaScript/DOM/Node API: 'Js.' (line 2)"
+status = "skip"
+reason_category = "javascript_api"
+reason = "JavaScript/DOM/Node API: 'Js.' (line 2)"
 
 [[files]]
 path = "compiler/jscomp/test/submodule_call.ml"
