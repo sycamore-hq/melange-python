@@ -1,0 +1,745 @@
+{
+  "spdx": "SPDX-License-Identifier: MIT",
+  "base_commit": "b591ece7c7a8cc3ef17e8c645ea868ecc6a16042",
+  "files": [
+    {
+      "path": "compiler/jscomp/test/unitest_string.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/gpr_858_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/test_while_closure.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/small_inline_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/buffer_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/gpr_2642_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/match_case_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/gpr_1749_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/a_scope_bug.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/printf_sim.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/string_bound_get_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/const_defs_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched",
+      "support_deps": [
+        "compiler/jscomp/test/const_defs.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/belt_result_alias_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/test_order_tailcall.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/gpr_1822_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/test_trywith.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/gpr_1762_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/if_used_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/glob/glob_test_u.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched",
+      "support_deps": [
+        "compiler/jscomp/test/glob/glob_u.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/glob/xlob_x.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/argv_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/string_constant_compare.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/floatarray_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/single_module_alias.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/test_runtime_encoding.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/gpr_1716_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/test_pervasive.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/demo_int_map.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/int32_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched",
+      "support_deps": [
+        "compiler/jscomp/test/ext_array_test.ml",
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/gpr_4639_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/complex_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/test_unsupported_primitive.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/big_polyvar_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/int_switch_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/test_cps.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/gpr_2700_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/gpr_2608_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/libqueue_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/to_string_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/test_string_switch.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/nested_pattern_match_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/stack_comp_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml",
+        "compiler/jscomp/test/mt_global.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/hash_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml",
+        "compiler/jscomp/test/mt_global.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/test_include.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched",
+      "support_deps": [
+        "compiler/jscomp/test/test_order.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/test_pack.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/default_export_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/stringmatch_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/test_nested_print.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/bdd.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/stdlib_bytes_utf8_test.ml",
+      "status": "applicable",
+      "reason_category": "portable_ocaml",
+      "reason": "OCaml test/compile fixture; no authorized M7 exclusion matched"
+    },
+    {
+      "path": "compiler/jscomp/test/test_per.ml",
+      "status": "skip",
+      "reason_category": "javascript_ffi",
+      "reason": "JavaScript external binding: \"%bs_ref_field0\" (line 226)"
+    },
+    {
+      "path": "compiler/jscomp/test/gpr_3492_test.ml",
+      "status": "skip",
+      "reason_category": "raw_javascript",
+      "reason": "raw JavaScript extension: '[%%mel.raw' (line 5)",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/flow_parser_reg_test.ml",
+      "status": "skip",
+      "reason_category": "raw_javascript",
+      "reason": "raw JavaScript extension: '[%mel.raw' (line 13335)",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/gpr_3519_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_ffi",
+      "reason": "JavaScript FFI syntax: '[@@mel.obj' (line 3)"
+    },
+    {
+      "path": "compiler/jscomp/test/gpr_1484.ml",
+      "status": "skip",
+      "reason_category": "javascript_ffi",
+      "reason": "JavaScript FFI syntax: '[@mel.as' (line 3)"
+    },
+    {
+      "path": "compiler/jscomp/test/demo_page.ml",
+      "status": "skip",
+      "reason_category": "javascript_ffi",
+      "reason": "JavaScript FFI syntax: '[@@mel.send' (line 28)"
+    },
+    {
+      "path": "compiler/jscomp/test/bs_poly_set_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'Js.' (line 38)",
+      "support_deps": [
+        "compiler/jscomp/test/array_data_util.ml",
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/custom_error_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'Js.' (line 5)"
+    },
+    {
+      "path": "compiler/jscomp/test/gpr_1891_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'Js.' (line 30)"
+    },
+    {
+      "path": "compiler/jscomp/test/test_unsafe_obj_ffi_ppx.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'Js.' (line 7)"
+    },
+    {
+      "path": "compiler/jscomp/test/bs_rest_test.ml",
+      "status": "skip",
+      "reason_category": "raw_javascript",
+      "reason": "raw JavaScript extension: '[%%mel.raw' (line 1)"
+    },
+    {
+      "path": "compiler/jscomp/test/test_case_set.ml",
+      "status": "skip",
+      "reason_category": "javascript_ffi",
+      "reason": "JavaScript FFI syntax: '##' (line 5)"
+    },
+    {
+      "path": "compiler/jscomp/test/gpr_1717_test.ml",
+      "status": "skip",
+      "reason_category": "recursive_modules",
+      "reason": "recursive modules unsupported (docs/unsupported.md): 'module rec' (line 3)"
+    },
+    {
+      "path": "compiler/jscomp/test/caml_compare_test.ml",
+      "status": "skip",
+      "reason_category": "raw_javascript",
+      "reason": "raw JavaScript extension: '[%mel.raw' (line 63)",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/unboxed_crash.ml",
+      "status": "skip",
+      "reason_category": "javascript_ffi",
+      "reason": "JavaScript FFI syntax: '[@@@mel.config' (line 1)"
+    },
+    {
+      "path": "compiler/jscomp/test/bs_mutable_set_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'Js.' (line 26)",
+      "support_deps": [
+        "compiler/jscomp/test/array_data_util.ml",
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/obj_magic_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'Js.' (line 3)",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/unboxed_use_case.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'Js.' (line 23)"
+    },
+    {
+      "path": "compiler/jscomp/test/test_scope.ml",
+      "status": "skip",
+      "reason_category": "javascript_ffi",
+      "reason": "JavaScript external binding: \"x\" (line 3)"
+    },
+    {
+      "path": "compiler/jscomp/test/config2_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'Js.' (line 16)"
+    },
+    {
+      "path": "compiler/jscomp/test/string_get_set_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_ffi",
+      "reason": "JavaScript FFI syntax: '[@@@mel.config' (line 1)",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/bs_rbset_int_bench.ml",
+      "status": "skip",
+      "reason_category": "javascript_extension",
+      "reason": "JavaScript-only PPX extension: '[%time' (line 7)",
+      "support_deps": [
+        "compiler/jscomp/test/rbset.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/rec_module_test.ml",
+      "status": "skip",
+      "reason_category": "recursive_modules",
+      "reason": "recursive modules unsupported (docs/unsupported.md): 'module rec' (line 1)",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/ocaml_parsetree_test.ml",
+      "status": "skip",
+      "reason_category": "promises",
+      "reason": "JavaScript promise API: 'Js.Promise' (line 2680)",
+      "support_deps": [
+        "compiler/jscomp/test/nativeint.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/gpr_4491_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'Js.' (line 4)"
+    },
+    {
+      "path": "compiler/jscomp/test/js_int_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'open Js' (line 1)",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/gpr_1728_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_extension",
+      "reason": "JavaScript-only PPX extension: '[%obj' (line 17)",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/exception_value_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'Js.' (line 31)"
+    },
+    {
+      "path": "compiler/jscomp/test/fun_pattern_match.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'Js.' (line 56)"
+    },
+    {
+      "path": "compiler/jscomp/test/inline_map2_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_ffi",
+      "reason": "JavaScript external binding: \"console.log\" (line 356)",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/js_formdata_test.ml",
+      "status": "skip",
+      "reason_category": "promises",
+      "reason": "JavaScript promise API: 'Js.Promise' (line 44)",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/unsafe_this.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'Js.' (line 7)"
+    },
+    {
+      "path": "compiler/jscomp/test/es6_tests/es6_import.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'Js.' (line 1)",
+      "support_deps": [
+        "compiler/jscomp/test/es6_tests/es6_export.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/map_find_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_ffi",
+      "reason": "JavaScript external binding: \"console.log\" (line 17)",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/earger_curry_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'Js.' (line 94)",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/format_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_ffi",
+      "reason": "JavaScript FFI syntax: '[@@mel.scope' (line 22)",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/parser_api_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_ffi",
+      "reason": "dependency compiler/jscomp/test/parser_api.ml: JavaScript FFI syntax: '[@@@mel.config' (line 1)",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml",
+        "compiler/jscomp/test/parser_api.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/polyvar_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'Js.' (line 15)"
+    },
+    {
+      "path": "compiler/jscomp/test/caml_compare_bigint_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'Js.' (line 46)",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/js_promise_basic_test.ml",
+      "status": "skip",
+      "reason_category": "promises",
+      "reason": "JavaScript promise API: 'Js.Promise' (line 10)",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/bs_list_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'module J = Js' (line 11)",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/ffi_js_test.ml",
+      "status": "skip",
+      "reason_category": "raw_javascript",
+      "reason": "raw JavaScript extension: '[%mel.raw' (line 1)",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/pipe_send_readline.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'Js.' (line 15)"
+    },
+    {
+      "path": "compiler/jscomp/test/class_type_ffi_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'Js.' (line 4)"
+    },
+    {
+      "path": "compiler/jscomp/test/gpr_2652_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'Node.' (line 2)"
+    },
+    {
+      "path": "compiler/jscomp/test/gpr_3566_drive_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "dependency compiler/jscomp/test/gpr_3566_test.ml: JavaScript/DOM/Node API: 'Js.' (line 11)",
+      "support_deps": [
+        "compiler/jscomp/test/gpr_3566_test.ml",
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/ppx_apply_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_ffi",
+      "reason": "JavaScript FFI syntax: '[@u' (line 9)",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/js_map_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'Js.' (line 4)",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    },
+    {
+      "path": "compiler/jscomp/test/gpr_2352_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_ffi",
+      "reason": "JavaScript FFI syntax: '##' (line 4)"
+    },
+    {
+      "path": "compiler/jscomp/test/gpr_1658_test.ml",
+      "status": "skip",
+      "reason_category": "javascript_api",
+      "reason": "JavaScript/DOM/Node API: 'Js.' (line 11)",
+      "support_deps": [
+        "compiler/jscomp/test/mt.ml"
+      ]
+    }
+  ]
+}
