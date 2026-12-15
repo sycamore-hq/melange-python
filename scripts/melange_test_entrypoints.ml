@@ -63,14 +63,125 @@ let object_runtime_line structure =
   iterator.structure iterator structure;
   !line
 
+(* Resolve source module paths without loading JavaScript CMIs. Local structures
+   are opaque; aliases retain their origin. Opens apply only to known exported
+   names, so an unrelated open cannot turn an ordinary identifier into an API. *)
+let references structure =
+  let bindings = ref [] and opens = ref [] and values = ref [] in
+  let found = ref [] in
+  let belt_names = ["Id"; "Array"; "List"; "Option"; "Int"; "Float"; "Range";
+    "SortArray"; "Result"; "Map"; "Set"; "MutableMap"; "MutableSet";
+    "HashMap"; "HashSet"] in
+  let resolve name =
+    match String.split_on_char '.' name with
+    | [] -> name
+    | root :: rest ->
+      let origin = match List.assoc_opt root !bindings with
+        | Some origin -> origin
+        | None ->
+          let opened = List.find_opt (fun m ->
+            (m = "Belt" && List.mem root belt_names) ||
+            (m = "Domain" && List.mem root ["spawn"; "join"; "DLS"; "get_id"; "self"])) !opens in
+          match opened with Some prefix -> prefix ^ "." ^ root | None -> root
+      in String.concat "." (origin :: rest)
+  in
+  let record loc name =
+    let root = List.hd (String.split_on_char '.' name) in
+    if not (List.mem root !values) then
+      found := (loc.Location.loc_start.Lexing.pos_lnum, resolve name) :: !found
+  in
+  let scoped f =
+    let b = !bindings and o = !opens and v = !values in
+    Fun.protect ~finally:(fun () -> bindings := b; opens := o; values := v) f
+  in
+  let bind name origin = match name with None -> () | Some n -> bindings := (n, origin) :: !bindings in
+  let pattern_names pattern =
+    let names = ref [] in
+    let it = { Ast_iterator.default_iterator with pat = (fun self p ->
+      (match p.ppat_desc with Ppat_var n | Ppat_alias (_, n) -> names := n.txt :: !names | _ -> ());
+      Ast_iterator.default_iterator.pat self p) } in
+    it.pat it pattern; !names
+  in
+  let origin expression =
+    let rec get e = match e.pmod_desc with
+      | Pmod_ident n -> resolve (path n.txt)
+      | Pmod_constraint (e, _) -> get e
+      | _ -> "<local>"
+    in get expression
+  in
+  let add_open expression =
+    match expression.pmod_desc with Pmod_ident n -> opens := resolve (path n.txt) :: !opens | _ -> ()
+  in
+  let iterator = { Ast_iterator.default_iterator with
+    structure = (fun self items -> scoped (fun () -> List.iter (self.structure_item self) items));
+    structure_item = (fun self item ->
+      match item.pstr_desc with
+      | Pstr_module mb ->
+        let target = origin mb.pmb_expr in
+        self.module_expr self mb.pmb_expr; bind mb.pmb_name.txt target
+      | Pstr_recmodule modules ->
+        List.iter (fun mb -> bind mb.pmb_name.txt "<local>") modules;
+        List.iter (fun mb -> self.module_expr self mb.pmb_expr) modules
+      | Pstr_open od -> self.module_expr self od.popen_expr; add_open od.popen_expr
+      | Pstr_include incl -> self.module_expr self incl.pincl_mod; add_open incl.pincl_mod
+      | Pstr_value (flag, defs) ->
+        let names = List.concat_map (fun vb -> pattern_names vb.pvb_pat) defs in
+        if flag = Recursive then values := names @ !values;
+        List.iter (fun vb -> self.value_binding self vb) defs;
+        values := names @ !values
+      | _ -> Ast_iterator.default_iterator.structure_item self item);
+    module_expr = (fun self e -> match e.pmod_desc with
+      | Pmod_ident n -> record n.loc (path n.txt)
+      | Pmod_functor (Named (n, typ), body) -> scoped (fun () ->
+          self.module_type self typ; bind n.txt "<local>"; self.module_expr self body)
+      | _ -> Ast_iterator.default_iterator.module_expr self e);
+    expr = (fun self e -> match e.pexp_desc with
+      | Pexp_ident n -> record n.loc (path n.txt)
+      | Pexp_function (params, constraint_, body) -> scoped (fun () ->
+          List.iter (fun param -> match param.pparam_desc with
+            | Pparam_val (_, default, pattern) ->
+              Option.iter (self.expr self) default;
+              self.pat self pattern;
+              values := pattern_names pattern @ !values
+            | Pparam_newtype _ -> ()) params;
+          Option.iter (function
+            | Pconstraint t -> self.typ self t
+            | Pcoerce (a, b) -> Option.iter (self.typ self) a; self.typ self b) constraint_;
+          match body with
+          | Pfunction_body e -> self.expr self e
+          | Pfunction_cases (cases, _, _) -> self.cases self cases)
+      | Pexp_open (od, body) -> scoped (fun () ->
+          self.module_expr self od.popen_expr; add_open od.popen_expr; self.expr self body)
+      | Pexp_letmodule (n, m, body) -> scoped (fun () ->
+          let target = origin m in self.module_expr self m; bind n.txt target; self.expr self body)
+      | Pexp_let (flag, defs, body) -> scoped (fun () ->
+          let names = List.concat_map (fun vb -> pattern_names vb.pvb_pat) defs in
+          if flag = Recursive then values := names @ !values;
+          List.iter (fun vb -> self.value_binding self vb) defs;
+          values := names @ !values; self.expr self body)
+      | _ -> Ast_iterator.default_iterator.expr self e);
+    case = (fun self case -> scoped (fun () ->
+      self.pat self case.pc_lhs;
+      values := pattern_names case.pc_lhs @ !values;
+      Option.iter (self.expr self) case.pc_guard;
+      self.expr self case.pc_rhs));
+    typ = (fun self t ->
+      (match t.ptyp_desc with Ptyp_constr (n, _) -> record n.loc (path n.txt) | _ -> ());
+      Ast_iterator.default_iterator.typ self t)
+  } in
+  iterator.structure iterator structure;
+  List.sort_uniq compare !found
+
 let () =
   let objects = Array.length Sys.argv > 1 && Sys.argv.(1) = "--objects" in
-  Array.iteri (fun i filename -> if i > (if objects then 1 else 0) then (
+  let refs = Array.length Sys.argv > 1 && Sys.argv.(1) = "--references" in
+  Array.iteri (fun i filename -> if i > (if objects || refs then 1 else 0) then (
     let channel = open_in filename in
     let structure = Fun.protect ~finally:(fun () -> close_in channel) (fun () ->
       let lexbuf = Lexing.from_channel channel in
       Location.init lexbuf filename;
       Parse.implementation lexbuf) in
-    if objects then Printf.printf "%s\t%d\n" filename (object_runtime_line structure)
+    if refs then List.iter (fun (line, name) -> Printf.printf "%s\t%d\t%s\n" filename line name) (references structure)
+    else if objects then Printf.printf "%s\t%d\n" filename (object_runtime_line structure)
     else Printf.printf "%s\t%b\n" filename (has_tests structure)
   )) Sys.argv

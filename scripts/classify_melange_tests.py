@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 import json
+import keyword
 from pathlib import Path
 import re
 import subprocess
@@ -91,8 +92,8 @@ RULES = [
     # handlers in compiler/ppx/melange_ppx.cppo.ml require the JS target.
     ('javascript_extension', r'\[\s*%%?\s*(?:mel\.)?(?:time|debugger|re|obj|external|node)\b', 'JavaScript-only PPX extension'),
     ('javascript_deriving', r'\[\s*@@?\s*deriving\b[^\]]*\bjsConverter\b', 'JavaScript converter derivation (generates JS FFI)'),
-    ('javascript_ffi', r'\[\s*[@%]{1,3}\s*(?:mel\.[A-Za-z_][\w.]*|u\b)|##|#=', 'JavaScript FFI syntax'),
-    ('effects', r'\b(?:Effect|Thread|Condition)\s*\.|\bDomain\s*\.\s*(?:spawn|join)\b|\b(?:open|include)\s+(?:Effect|Thread|Condition)\b|\beffect\s+[A-Z]', 'effects or concurrency outside M7'),
+    ('javascript_ffi', r'\[\s*[@%]{1,3}\s*(?:mel\.(?!(?:module|send)\b(?!\.))[A-Za-z_][\w.]*|u\b)|##|#=', 'JavaScript FFI syntax'),
+    ('effects', r'\b(?:Effect|Thread|Condition)\s*\.|\b(?:open|include)\s+(?:Effect|Thread|Condition)\b|\beffect\s+[A-Z]', 'effects or concurrency outside M7'),
     ('marshal', r'\bMarshal\b', 'Marshal outside M7'),
     ('unix', r'\bUnix\b', 'Unix outside M7'),
     ('str', r'\bStr\s*\.', 'Str outside M7'),
@@ -110,11 +111,38 @@ BELT_MODULES = {'Id', 'Array', 'List', 'Option', 'Int', 'Float', 'Range',
 HARNESS = {'mt.ml', 'mt_global.ml'}
 
 
-def exclusion(code: str, literals: dict[int, str], *, object_line=0, free_units=None):
+def exclusion(code: str, literals: dict[int, str], *, object_line=0, free_units=None, references=None):
     for category, pattern, explanation in RULES:
         match = re.search(pattern, code)
         if match:
             return category, f'{explanation}: {match[0]!r} (line {code.count(chr(10), 0, match.start()) + 1})'
+    if references is not None:
+        for line, name in references:
+            parts = name.split('.')
+            category = None
+            if parts[0] == 'Domain' and len(parts) > 1 and parts[1] in {'spawn', 'join'}:
+                category = 'effects'
+            elif parts[0] == 'Belt' and len(parts) > 1 and parts[1] not in BELT_MODULES:
+                category = 'excluded_belt'
+            elif parts[0].startswith('Belt_') and parts[0][5:] not in BELT_MODULES:
+                category = 'excluded_belt'
+            elif parts[0].startswith('Caml_'):
+                stem = parts[0][0].lower() + parts[0][1:]
+                dependency = ROOT / 'compiler/jscomp/runtime' / (stem + '.ml')
+                if dependency.exists():
+                    return 'javascript_runtime', f'Upstream JS runtime dependency {dependency.relative_to(ROOT)}: {name!r} (line {line})'
+            if category:
+                return category, f'Resolved out-of-scope API: {name!r} (line {line})'
+    # Supported alias attributes are not evidence of JS dependence. Check their
+    # module payload independently; unknown valid Python module names remain
+    # applicable (execution/embedding supplies dependencies, as for py.module).
+    for match in re.finditer(r'\[\s*@@?\s*mel\.module\b', code):
+        end = code.find(']', match.end())
+        payload = [(p, v) for p, v in literals.items() if match.end() <= p < end]
+        value = payload[0][1].strip('"') if len(payload) == 1 else ''
+        valid = value and all(part.isidentifier() and not keyword.iskeyword(part) for part in value.split('.'))
+        if not valid or value in {'react', 'react-dom', 'fs', 'path', 'util', 'child_process'}:
+            return 'javascript_module', f'JS/npm or unsupported module import: {value!r} (line {code.count(chr(10), 0, match.start()) + 1})'
     # Keep qualified calls, opens and aliases visible, but not constructors.
     for category, pattern, explanation in [
         ('excluded_stdlib', r'\b(?:' + '|'.join(EXCLUDED_STDLIB) + r')\s*\.|\b(?:open|include)\s+(?:' + '|'.join(EXCLUDED_STDLIB) + r')\b|\bmodule\s+[A-Z][\w\']*\s*=\s*(?:' + '|'.join(EXCLUDED_STDLIB) + r')\b',
@@ -128,7 +156,7 @@ def exclusion(code: str, literals: dict[int, str], *, object_line=0, free_units=
         return 'excluded_stdlib', f'OCaml object runtime CamlinternalOO outside M5 scope: object/class declaration (line {object_line})'
     for match in re.finditer(r'\bBelt\s*\.\s*([A-Z][\w]*)|\bBelt_([A-Z][\w]*)', code):
         unit = 'Belt' if match[1] else 'Belt_' + match[2]
-        if (free_units is None or unit in free_units) and (match[1] or match[2]) not in BELT_MODULES:
+        if references is None and (free_units is None or unit in free_units) and (match[1] or match[2]) not in BELT_MODULES:
             return 'excluded_belt', f'Belt module outside selected M6 scope: {match[0]!r} (line {code.count(chr(10), 0, match.start()) + 1})'
     # OCaml built-in/runtime primitives are not JS FFI merely because external
     # syntax was used. Unadorned named globals in this upstream suite are JS.
@@ -139,14 +167,18 @@ def exclusion(code: str, literals: dict[int, str], *, object_line=0, free_units=
             value = literal[1].strip('"')
             if re.match(r'caml_(?:input_value|output_value|marshal|unmarshal)', value):
                 return 'marshal', f'Marshal runtime primitive outside M7: {literal[1]} (line {code.count(chr(10), 0, match.start()) + 1})'
+            declaration_end = re.search(r'(?<![\w.])(?:external|let|type|module)\b', code[literal[0]:])
+            end = literal[0] + declaration_end.start() if declaration_end else len(code)
+            if re.search(r'\[\s*@@?\s*(?:mel\.(?:module|send)|py\.(?:module|send|get|set|scope))\b', code[literal[0]:end]):
+                continue
             if (not value.startswith(('%', 'caml_'))) or value.startswith(('%bs', '%mel', '#')):
                 return 'javascript_ffi', f'JavaScript external binding: {literal[1]} (line {code.count(chr(10), 0, match.start()) + 1})'
     return None
 
 
-def classify(source: str, *, support: bool = False, object_line=0, free_units=None) -> dict:
+def classify(source: str, *, support: bool = False, object_line=0, free_units=None, references=None) -> dict:
     code, literals = lexical_code(source)
-    found = exclusion(code, literals, object_line=object_line, free_units=free_units)
+    found = exclusion(code, literals, object_line=object_line, free_units=free_units, references=references)
     if support:
         detail = f'; implementation contains {found[1]}' if found else ''
         return dict(status='support', reason_category='support_module',
@@ -224,18 +256,44 @@ def inventory(root: Path = ROOT) -> list[dict]:
                     (row.split('\t') for row in result.stdout.splitlines())}
     if set(object_lines) != set(paths):
         raise ValueError('Object-runtime analysis does not cover inventory')
+    result = subprocess.run(
+        ['ocaml', '-noinit', '-I', '+compiler-libs', 'ocamlcommon.cma',
+         str(ROOT / 'scripts/melange_test_entrypoints.ml'), '--references',
+         *(p.relative_to(root).as_posix() for p in paths)],
+        cwd=root, capture_output=True, text=True, check=True)
+    references = {p: [] for p in paths}
+    for row in result.stdout.splitlines():
+        name, line, reference = row.split('\t')
+        references[root / name].append((int(line), reference))
     imported = {d for values in deps.values() for d in values}
     standalone = test_entrypoints(root, sorted(imported)) if imported else set()
     entries = []
     for p in paths:
         support = p.name in HARNESS or (p in imported and p not in standalone)
-        entry = dict(path=p.relative_to(root).as_posix(), **classify(sources[p], support=support, object_line=object_lines[p], free_units=free_units[p]))
+        entry = dict(path=p.relative_to(root).as_posix(), **classify(sources[p], support=support, object_line=object_lines[p], free_units=free_units[p], references=references[p]))
+        runtime_deps = set()
+        for _, reference in references[p]:
+            unit = reference.split('.')[0]
+            if unit.startswith('Caml_') and unit in free_units[p]:
+                dependency = Path('compiler/jscomp/runtime') / (unit[0].lower() + unit[1:] + '.ml')
+                if (ROOT / dependency).is_file():
+                    runtime_deps.add(dependency.as_posix())
+        if runtime_deps:
+            entry['runtime_deps'] = sorted(runtime_deps)
+        code, literals = lexical_code(sources[p])
+        foreign = []
+        for match in re.finditer(r'\[\s*@@?\s*(?:mel|py)\.module\b', code):
+            end = code.find(']', match.end())
+            foreign.extend(v.strip('"') for pos, v in literals.items()
+                           if match.end() <= pos < end)
+        if foreign:
+            entry['foreign_modules'] = sorted(set(foreign))
         if deps[p]:
             entry['support_deps'] = [d.relative_to(root).as_posix() for d in deps[p]]
         entries.append(entry)
     # Follow source exclusions through imports, including helpers. Mt is
     # replaced by the Python harness (M6), so its Node implementation is exempt.
-    blocked = {p: exclusion(codes[p], lexical_code(sources[p])[1], object_line=object_lines[p], free_units=free_units[p]) for p in paths}
+    blocked = {p: exclusion(codes[p], lexical_code(sources[p])[1], object_line=object_lines[p], free_units=free_units[p], references=references[p]) for p in paths}
     blocked = {p: reason for p, reason in blocked.items() if reason and p.name not in HARNESS}
     changed = True
     while changed:

@@ -23,6 +23,9 @@ the applicable denominator; NAT-828 owns execution.
    class declarations/object expressions (including deferred ones), without
    mistaking class types for runtime objects. New library rules use free
    unit references from ocamldep to retain locally shadowed module names.
+   A scoped AST reference pass resolves module aliases, opens and local opens
+   for Belt families, Domain concurrency operations and upstream Caml_* units.
+   Concrete local modules and functor parameters shadow external unit names.
 4. Imported modules without standalone test entrypoints, plus Mt/Mt_global,
    are `support`. Unreferenced compile fixtures remain `applicable`, including
    empty files. A file with an authorized exclusion is `skip`; other tests
@@ -49,7 +52,9 @@ selected API or generated program passes execution.
 | javascript_api | Js, Node or Dom API references, opens and aliases |
 | javascript_extension | JS-only time/debugger/re/obj/external/node PPX extensions |
 | javascript_deriving | jsConverter derivation emits JS index/mapper operations |
-| javascript_ffi | JS attributes, uncurried calls, property syntax, named JS externals |
+| javascript_ffi | Rejected JS attributes (excluding supported module/send aliases), uncurried calls, property syntax, bare named JS externals |
+| javascript_module | JS/npm module paths or imports outside the shared alias contract |
+| javascript_runtime | Resolved external Caml_* dependency in compiler/jscomp/runtime, with concrete source path |
 | effects | Effect/Thread/Condition APIs, effect syntax, Domain.spawn/join; sequential Domain.DLS and Mutex remain selected |
 | marshal | Marshal API or direct serialization runtime primitive |
 | unix | Unix API |
@@ -60,8 +65,10 @@ selected API or generated program passes execution.
 | excluded_belt | Belt family outside Id/Array/List/Option/Int/Float/Range/SortArray and its Int/String specializations |
 
 Ordinary `%`/`caml_` primitives are not automatically JS externals. Serialization
-primitives are excluded explicitly. The suite's named external globals and
-`mel.*`/`[@u]` declarations target JavaScript; Python FFI tests belong separately.
+primitives are excluded explicitly. Bare named external globals and `[@u]` declarations require JS support.
+ADR 0004 permits only `mel.module` and receiver-first `mel.send` aliases;
+`mel.get`, `mel.set`, `mel.scope`, `mel.send.pipe`, and other JS-only modifiers
+remain excluded. Supported `py.*` forms remain applicable.
 
 From the repository root, regenerate and check using the same toolchain:
 
@@ -86,12 +93,42 @@ post-fix statuses. Run this one-line command from the repository root:
 python3 -c 'import hashlib,subprocess,tomllib; d=tomllib.loads(subprocess.check_output(["git","show","b591ece7c7a8cc3ef17e8c645ea868ecc6a16042:tests/melange-suite/classification.toml"],text=True)); [print(s,e["path"]) for s in ("applicable","skip") for e in sorted((e for e in d["files"] if e["status"]==s),key=lambda e:hashlib.sha256(e["path"].encode()).hexdigest())[:50]]'
 ```
 
+The committed [audit-sample.json](audit-sample.json) preserves the exact 100
+historical entries for automated checks without requiring Git history. The
+historical command above remains available in a full checkout (fetch the base
+commit first in a shallow clone). Test execution does not fetch or use Git.
+
+## Round-2 corrections
+
+Independent review found that the original automated audit test required a
+historical Git object unavailable in depth-one CI. Tests now consume the
+committed immutable sample and exercise a repository lacking that object.
+The historical reproduction command remains unchanged.
+
+Opened Belt.MutableSet/MutableMap cases now resolve through the AST; aliases,
+local opens and local module shadowing are covered by synthetic regressions.
+External Caml_int64/Caml_string/Caml_bytes references now cite their upstream
+JS runtime source dependency. Each direct source dependency is also recorded
+in runtime_deps (both Caml_string and Caml_bytes for string_runtime_test.ml).
+A local Caml_obj remains ordinary OCaml.
+
+Supported mel.send/mel.module attributes are no longer sufficient skip evidence.
+For demo_page.ml, mel.obj (line 39), mel.variadic (line 62) and React/DOM imports
+provide actual exclusions. test_ari.ml becomes applicable: U and VV are valid
+Python import names with no supplied Python implementations; their requirements
+are recorded in foreign_modules. NAT-828 must record missing imports as runtime
+failures, rather than infer JS from an arbitrary valid module name. Known Node/
+React imports and invalid Python module paths remain specifically excluded.
+Domain.spawn/join now resolve through opens and aliases; local modules with
+those names and selected DLS/Mutex operations remain applicable.
+
 ## Audit findings
 
 The Worker inspected all 100 sampled files against their recorded reasons and
 the milestone rules. The tables retain each exact initial reason; unchanged
 applicable entries use the same full reason, rather than an abbreviated label.
-The 50 initial skips all have valid concrete exclusions. The two dependency
+The 50 initial skips all remain excluded; Round 2 corrects demo_page.ml
+evidence from supported mel.send to mel.obj/variadic and React/DOM imports. The two dependency
 cases were checked in both consumer and dependency sources. No sampled skip
 was restored to applicable. Six initial applicable files need exclusions:
 Belt.Result, Arg, Complex, CamlinternalOO classes, direct Marshal primitives,
@@ -100,12 +137,12 @@ helper under the documented imported-module/entrypoint definition.
 
 Corrections apply to the entire inventory, not just these samples: selected
 Stdlib/Belt scope, implicit object runtime, Marshal runtime symbols and
-jsConverter derivations. The old effects rule also rejected any `Domain`,
+jsConverter derivations. The initial effects rule also rejected any `Domain`,
 `Mutex`, or identifier `perform`; it now preserves selected sequential APIs
 and ordinary identifiers while excluding actual effects/concurrency.
-This last narrowing does not change any pinned entry. Existing JS config,
-uncurried syntax and JS external exclusions remain valid for the original
-upstream sources. No generic or empty reason was found across the complete
+The initial narrowing did not change any pinned entry. Round 2 resolves
+Domain opens, local opens and aliases, preserving local module shadowing. Existing JS config and uncurried exclusions remain valid. Shared aliases
+are checked against ADR 0004 rather than classified as JS syntax. No generic or empty reason was found across the complete
 pre-audit skip set; all final skips likewise have category and located evidence.
 
 ### 50 initial applicable files
@@ -172,7 +209,7 @@ pre-audit skip set; all final skips likewise have category and located evidence.
 | [compiler/jscomp/test/flow_parser_reg_test.ml](../../compiler/jscomp/test/flow_parser_reg_test.ml) | skip | raw JavaScript extension: '[%mel.raw' (line 13335) | Confirmed: raw JavaScript extension: '[%mel.raw' (line 13335) | skip |
 | [compiler/jscomp/test/gpr_3519_test.ml](../../compiler/jscomp/test/gpr_3519_test.ml) | skip | JavaScript FFI syntax: '[@@mel.obj' (line 3) | Confirmed: JavaScript FFI syntax: '[@@mel.obj' (line 3) | skip |
 | [compiler/jscomp/test/gpr_1484.ml](../../compiler/jscomp/test/gpr_1484.ml) | skip | JavaScript FFI syntax: '[@mel.as' (line 3) | Confirmed: JavaScript FFI syntax: '[@mel.as' (line 3) | skip |
-| [compiler/jscomp/test/demo_page.ml](../../compiler/jscomp/test/demo_page.ml) | skip | JavaScript FFI syntax: '[@@mel.send' (line 28) | Confirmed: JavaScript FFI syntax: '[@@mel.send' (line 28) | skip |
+| [compiler/jscomp/test/demo_page.ml](../../compiler/jscomp/test/demo_page.ml) | skip | JavaScript FFI syntax: '[@@mel.send' (line 28) | Corrected evidence: mel.send is supported; mel.obj at line 39, mel.variadic at line 62, and React/DOM imports exclude this file | skip |
 | [compiler/jscomp/test/bs_poly_set_test.ml](../../compiler/jscomp/test/bs_poly_set_test.ml) | skip | JavaScript/DOM/Node API: 'Js.' (line 38) | Confirmed: JavaScript/DOM/Node API: 'Js.' (line 38) | skip |
 | [compiler/jscomp/test/custom_error_test.ml](../../compiler/jscomp/test/custom_error_test.ml) | skip | JavaScript/DOM/Node API: 'Js.' (line 5) | Confirmed: JavaScript/DOM/Node API: 'Js.' (line 5) | skip |
 | [compiler/jscomp/test/gpr_1891_test.ml](../../compiler/jscomp/test/gpr_1891_test.ml) | skip | JavaScript/DOM/Node API: 'Js.' (line 30) | Confirmed: JavaScript/DOM/Node API: 'Js.' (line 30) | skip |
@@ -224,26 +261,29 @@ Before: total 677, test_total 625, applicable 303, skip 322, support 52.
 Before skip reasons: javascript_api 184, javascript_extension 19,
 javascript_ffi 72, promises 5, raw_javascript 36, react 1,
 recursive_modules 5. The final generated summary is reproduced verbatim below;
-status and reason totals are checked by pytest.
+status and reason totals are checked by pytest. Round-1 counts were 264
+applicable, 361 skip, 52 support; the table below is the Round-2 inventory.
 
 ```toml
 [summary]
 total = 677
 test_total = 625
-applicable = 264
-skip = 361
+applicable = 261
+skip = 364
 support = 52
 
 [summary.skip_by_reason]
-excluded_belt = 5
+excluded_belt = 7
 excluded_stdlib = 32
 javascript_api = 184
 javascript_deriving = 5
 javascript_extension = 19
-javascript_ffi = 68
+javascript_ffi = 64
+javascript_module = 2
+javascript_runtime = 2
 marshal = 1
 promises = 5
 raw_javascript = 36
 react = 1
-recursive_modules = 5
+recursive_modules = 6
 ```

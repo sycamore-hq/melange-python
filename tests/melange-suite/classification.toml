@@ -10,22 +10,24 @@ source_directory = "compiler/jscomp/test"
 [summary]
 total = 677
 test_total = 625
-applicable = 264
-skip = 361
+applicable = 261
+skip = 364
 support = 52
 
 [summary.skip_by_reason]
-excluded_belt = 5
+excluded_belt = 7
 excluded_stdlib = 32
 javascript_api = 184
 javascript_deriving = 5
 javascript_extension = 19
-javascript_ffi = 68
+javascript_ffi = 64
+javascript_module = 2
+javascript_runtime = 2
 marshal = 1
 promises = 5
 raw_javascript = 36
 react = 1
-recursive_modules = 5
+recursive_modules = 6
 
 [[files]]
 path = "compiler/jscomp/test/406_primitive_test.ml"
@@ -302,7 +304,7 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 path = "compiler/jscomp/test/belt_result_alias_test.ml"
 status = "skip"
 reason_category = "excluded_belt"
-reason = "Belt module outside selected M6 scope: 'Belt.Result' (line 5)"
+reason = "Resolved out-of-scope API: 'Belt.Result.map' (line 5)"
 
 [[files]]
 path = "compiler/jscomp/test/bench.ml"
@@ -379,14 +381,14 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 path = "compiler/jscomp/test/bs_hashmap_test.ml"
 status = "skip"
 reason_category = "excluded_belt"
-reason = "Belt module outside selected M6 scope: 'Belt.HashMap' (line 5)"
+reason = "Resolved out-of-scope API: 'Belt.HashMap' (line 5)"
 support_deps = ["compiler/jscomp/test/array_data_util.ml", "compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/bs_hashset_int_test.ml"
 status = "skip"
 reason_category = "excluded_belt"
-reason = "Belt module outside selected M6 scope: 'Belt.HashSet' (line 5)"
+reason = "Resolved out-of-scope API: 'Belt.HashSet.Int' (line 5)"
 support_deps = ["compiler/jscomp/test/array_data_util.ml", "compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -433,7 +435,7 @@ support_deps = ["compiler/jscomp/test/array_data_util.ml", "compiler/jscomp/test
 path = "compiler/jscomp/test/bs_map_test.ml"
 status = "skip"
 reason_category = "excluded_belt"
-reason = "Belt module outside selected M6 scope: 'Belt.Map' (line 14)"
+reason = "Resolved out-of-scope API: 'Belt.Map.Int' (line 14)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -467,7 +469,7 @@ support_deps = ["compiler/jscomp/test/array_data_util.ml", "compiler/jscomp/test
 path = "compiler/jscomp/test/bs_poly_mutable_map_test.ml"
 status = "skip"
 reason_category = "excluded_belt"
-reason = "Belt module outside selected M6 scope: 'Belt.MutableMap' (line 11)"
+reason = "Resolved out-of-scope API: 'Belt.MutableMap' (line 11)"
 support_deps = ["compiler/jscomp/test/array_data_util.ml", "compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -489,6 +491,7 @@ path = "compiler/jscomp/test/bs_qualified.ml"
 status = "skip"
 reason_category = "javascript_api"
 reason = "JavaScript/DOM/Node API: 'Js.' (line 8)"
+foreign_modules = ["X", "Z", "ZZ", "gl-matrix", "vscode", "x", "z"]
 
 [[files]]
 path = "compiler/jscomp/test/bs_queue_test.ml"
@@ -829,6 +832,7 @@ path = "compiler/jscomp/test/demo.ml"
 status = "skip"
 reason_category = "javascript_api"
 reason = "JavaScript/DOM/Node API: 'Js.' (line 5)"
+foreign_modules = ["@blp/ui", "@ui", "BUI", "UI"]
 support_deps = ["compiler/jscomp/test/demo_binding.ml"]
 
 [[files]]
@@ -836,6 +840,7 @@ path = "compiler/jscomp/test/demo_binding.ml"
 status = "support"
 reason_category = "support_module"
 reason = "Imported helper or Mt harness; no standalone test entrypoint; implementation contains JavaScript/DOM/Node API: 'Js.' (line 46)"
+foreign_modules = ["@runtime", "Runtime"]
 
 [[files]]
 path = "compiler/jscomp/test/demo_int_map.ml"
@@ -847,7 +852,8 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 path = "compiler/jscomp/test/demo_page.ml"
 status = "skip"
 reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '[@@mel.send' (line 28)"
+reason = "JavaScript FFI syntax: '[@@mel.obj' (line 39)"
+foreign_modules = ["react", "react-dom"]
 
 [[files]]
 path = "compiler/jscomp/test/demo_pipe.ml"
@@ -1137,6 +1143,7 @@ path = "compiler/jscomp/test/ffi_splice_test.ml"
 status = "skip"
 reason_category = "raw_javascript"
 reason = "raw JavaScript extension: '[%%raw' (line 12)"
+foreign_modules = ["path"]
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -1235,6 +1242,7 @@ path = "compiler/jscomp/test/fs_test.ml"
 status = "skip"
 reason_category = "javascript_api"
 reason = "JavaScript/DOM/Node API: 'open Node' (line 29)"
+foreign_modules = ["fs"]
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -1468,8 +1476,8 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 [[files]]
 path = "compiler/jscomp/test/gpr_1539_test.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '[@@mel.send' (line 12)"
+reason_category = "recursive_modules"
+reason = "recursive modules unsupported (docs/unsupported.md): 'module rec' (line 4)"
 
 [[files]]
 path = "compiler/jscomp/test/gpr_1600_test.ml"
@@ -1693,9 +1701,9 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/gpr_2863_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_belt"
+reason = "Resolved out-of-scope API: 'Belt.MutableSet.Int.make' (line 3)"
 
 [[files]]
 path = "compiler/jscomp/test/gpr_2931_test.ml"
@@ -1896,9 +1904,9 @@ reason = "JavaScript/DOM/Node API: 'Js.' (line 3)"
 
 [[files]]
 path = "compiler/jscomp/test/gpr_4265_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_belt"
+reason = "Resolved out-of-scope API: 'Belt.MutableMap.Int.make' (line 7)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -2124,6 +2132,7 @@ path = "compiler/jscomp/test/imm_map_bench.ml"
 status = "skip"
 reason_category = "javascript_api"
 reason = "JavaScript/DOM/Node API: 'Js.' (line 20)"
+foreign_modules = ["immutable"]
 
 [[files]]
 path = "compiler/jscomp/test/include_side_effect.ml"
@@ -2259,9 +2268,10 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/int64_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "javascript_runtime"
+reason = "Upstream JS runtime dependency compiler/jscomp/runtime/caml_int64.ml: 'Caml_int64.discard_sign' (line 141)"
+runtime_deps = ["compiler/jscomp/runtime/caml_int64.ml"]
 support_deps = ["compiler/jscomp/test/ext_array_test.ml", "compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -2296,6 +2306,7 @@ path = "compiler/jscomp/test/internal_unused_test.ml"
 status = "skip"
 reason_category = "javascript_api"
 reason = "JavaScript/DOM/Node API: 'Js.' (line 5)"
+foreign_modules = ["./x"]
 
 [[files]]
 path = "compiler/jscomp/test/io_test.ml"
@@ -2474,8 +2485,9 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 [[files]]
 path = "compiler/jscomp/test/js_val.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '[@@mel.module' (line 5)"
+reason_category = "javascript_module"
+reason = "JS/npm or unsupported module import: '' (line 7)"
+foreign_modules = ["U", "x"]
 
 [[files]]
 path = "compiler/jscomp/test/js_weakmap_test.ml"
@@ -2509,6 +2521,7 @@ path = "compiler/jscomp/test/key_word_property.ml"
 status = "skip"
 reason_category = "javascript_extension"
 reason = "JavaScript-only PPX extension: '[%obj' (line 25)"
+foreign_modules = ["./ome-es6-module", "some-es6-module", "vscode"]
 
 [[files]]
 path = "compiler/jscomp/test/key_word_property2.ml"
@@ -2718,6 +2731,7 @@ path = "compiler/jscomp/test/module_as_class_ffi.ml"
 status = "skip"
 reason_category = "javascript_ffi"
 reason = "JavaScript FFI syntax: '[@@mel.new' (line 4)"
+foreign_modules = ["xx/foo_class"]
 
 [[files]]
 path = "compiler/jscomp/test/module_as_function.ml"
@@ -2775,6 +2789,7 @@ path = "compiler/jscomp/test/mt.ml"
 status = "support"
 reason_category = "support_module"
 reason = "Imported helper or Mt harness; no standalone test entrypoint; implementation contains JavaScript promise API: 'Js.Promise' (line 4)"
+foreign_modules = ["assert"]
 
 [[files]]
 path = "compiler/jscomp/test/mt_global.ml"
@@ -2862,6 +2877,7 @@ path = "compiler/jscomp/test/node_path_test.ml"
 status = "skip"
 reason_category = "javascript_api"
 reason = "JavaScript/DOM/Node API: 'Js.' (line 4)"
+foreign_modules = ["path"]
 
 [[files]]
 path = "compiler/jscomp/test/null_list_test.ml"
@@ -2924,6 +2940,7 @@ path = "compiler/jscomp/test/ocaml_parsetree_test.ml"
 status = "skip"
 reason_category = "promises"
 reason = "JavaScript promise API: 'Js.Promise' (line 2680)"
+foreign_modules = ["assert"]
 support_deps = ["compiler/jscomp/test/nativeint.ml"]
 
 [[files]]
@@ -2945,6 +2962,7 @@ path = "compiler/jscomp/test/ocaml_typedtree_test.ml"
 status = "skip"
 reason_category = "promises"
 reason = "JavaScript promise API: 'Js.Promise' (line 11601)"
+foreign_modules = ["assert"]
 support_deps = ["compiler/jscomp/test/nativeint.ml"]
 
 [[files]]
@@ -3154,6 +3172,7 @@ path = "compiler/jscomp/test/promise.ml"
 status = "support"
 reason_category = "support_module"
 reason = "Imported helper or Mt harness; no standalone test entrypoint; implementation contains JavaScript/DOM/Node API: 'Js.' (line 10)"
+foreign_modules = ["sys-bluebird"]
 
 [[files]]
 path = "compiler/jscomp/test/promise_catch_test.ml"
@@ -3309,8 +3328,9 @@ reason = "JavaScript external binding: \"JSON.stringify\" (line 2)"
 [[files]]
 path = "compiler/jscomp/test/relative_path.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '[@@mel.module' (line 4)"
+reason_category = "javascript_module"
+reason = "JS/npm or unsupported module import: './File.js' (line 4)"
+foreign_modules = ["./File.js"]
 
 [[files]]
 path = "compiler/jscomp/test/return_check.ml"
@@ -3473,9 +3493,10 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/string_runtime_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "javascript_runtime"
+reason = "Upstream JS runtime dependency compiler/jscomp/runtime/caml_string.ml: 'Caml_string' (line 1)"
+runtime_deps = ["compiler/jscomp/runtime/caml_bytes.ml", "compiler/jscomp/runtime/caml_string.ml"]
 support_deps = ["compiler/jscomp/test/mt.ml", "compiler/jscomp/test/test_char.ml"]
 
 [[files]]
@@ -3553,9 +3574,10 @@ support_deps = ["compiler/jscomp/test/test_global_print.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/test_ari.ml"
-status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '[@@mel.module' (line 22)"
+status = "applicable"
+reason_category = "portable_ocaml"
+reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+foreign_modules = ["U", "VV"]
 
 [[files]]
 path = "compiler/jscomp/test/test_array.ml"
@@ -3984,6 +4006,7 @@ path = "compiler/jscomp/test/test_react.ml"
 status = "skip"
 reason_category = "javascript_api"
 reason = "JavaScript/DOM/Node API: 'Js.' (line 10)"
+foreign_modules = ["a/b/c", "b/c", "c", "react", "react-dom", "xxx"]
 
 [[files]]
 path = "compiler/jscomp/test/test_react_case.ml"
@@ -4381,3 +4404,4 @@ path = "compiler/jscomp/test/webpack_config.ml"
 status = "skip"
 reason_category = "javascript_api"
 reason = "JavaScript/DOM/Node API: 'Js.' (line 2)"
+foreign_modules = ["../../../webpack.config.js", "../../../webpack.middleware.config.js", "./local", "List", "reactV", "reactX"]

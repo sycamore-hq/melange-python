@@ -78,7 +78,7 @@ def test_portable(source):
     ('open Js', 'javascript_api', 'open Js'),
     ('let x = [%raw {| Unix |}]', 'raw_javascript', '[%raw'),
     ('[%%mel.raw "x"]', 'raw_javascript', '[%%mel.raw'),
-    ('external f : int -> int = "f" [@@mel.send]', 'javascript_ffi', '[@@mel.send'),
+    ('external f : int -> int = "f" [@@mel.variadic]', 'javascript_ffi', '[@@mel.variadic'),
     ('external f : int -> int = "console.log"', 'javascript_ffi', '"console.log"'),
     ('let f = Effect.perform', 'effects', 'Effect'),
     ('let f = Marshal.to_string', 'marshal', 'Marshal'),
@@ -259,7 +259,7 @@ def test_excluded_scope_tables():
     assert excluded == set(classifier.EXCLUDED_STDLIB) | {'Marshal'}
     for name in classifier.EXCLUDED_STDLIB:
         assert classifier.classify(f'open {name}')['reason_category'] == 'excluded_stdlib'
-    assert classifier.classify('Domain.spawn f')['reason_category'] == 'effects'
+
     assert classifier.classify('let perform x = x')['status'] == 'applicable'
 
 
@@ -290,15 +290,16 @@ def test_audit_document_and_specific_reasons():
     document = tomllib.loads((ROOT / classifier.OUTPUT).read_text())
     documented = tomllib.loads(re.search(r'```toml\n(.*?)```', text, re.S)[1])
     assert documented['summary'] == document['summary']
-    valid = {r[0] for r in classifier.RULES} | {'excluded_stdlib', 'excluded_belt'}
+    valid = {r[0] for r in classifier.RULES} | {'excluded_stdlib', 'excluded_belt', 'javascript_runtime', 'javascript_module'}
     for entry in document['files']:
         if entry['status'] == 'skip':
             assert entry['reason_category'] in valid
             assert re.search(r': .+\(line [1-9][0-9]*\)$', entry['reason'])
-    base = 'b591ece7c7a8cc3ef17e8c645ea868ecc6a16042'
-    before = tomllib.loads(subprocess.check_output(
-        ['git', 'show', f'{base}:tests/melange-suite/classification.toml'],
-        cwd=ROOT, text=True))
+    import json
+    before = json.loads((readme.parent / 'audit-sample.json').read_text())
+    assert before['base_commit'] == 'b591ece7c7a8cc3ef17e8c645ea868ecc6a16042'
+    assert len(before['files']) == 100
+    assert len({e['path'] for e in before['files']}) == 100
     current = {e['path']: e for e in document['files']}
     for status in ('applicable', 'skip'):
         sample = sorted((e for e in before['files'] if e['status'] == status),
@@ -310,3 +311,96 @@ def test_audit_document_and_specific_reasons():
             assert f'[{entry["path"]}]' in row
             assert entry['reason'].replace('|', '&#124;') in row
             assert row.endswith(f'| {current[entry["path"]]["status"]} |')
+
+
+@pytest.mark.parametrize('name,category', [
+    ('gpr_2863_test.ml', 'excluded_belt'),
+    ('gpr_4265_test.ml', 'excluded_belt'),
+    ('int64_test.ml', 'javascript_runtime'),
+    ('string_runtime_test.ml', 'javascript_runtime'),
+])
+def test_round2_pinned_exclusions(pinned_inventory, name, category):
+    entry = pinned_inventory[name]
+    assert entry['status'] == 'skip'
+    assert entry['reason_category'] == category
+    if category == 'javascript_runtime':
+        assert 'compiler/jscomp/runtime/caml_' in entry['reason']
+
+
+def test_round2_pinned_alias_evidence(pinned_inventory):
+    assert pinned_inventory['block_alias_test.ml']['status'] == 'applicable'
+    assert not pinned_inventory['block_alias_test.ml'].get('runtime_deps')
+    assert pinned_inventory['string_runtime_test.ml']['runtime_deps'] == [
+        'compiler/jscomp/runtime/caml_bytes.ml',
+        'compiler/jscomp/runtime/caml_string.ml',
+    ]
+    assert pinned_inventory['test_ari.ml']['status'] == 'applicable'
+    assert pinned_inventory['test_ari.ml']['foreign_modules'] == ['U', 'VV']
+    entry = pinned_inventory['demo_page.ml']
+    assert entry['status'] == 'skip'
+    assert 'mel.send' not in entry['reason']
+    assert 'mel.obj' in entry['reason']
+
+
+@pytest.mark.parametrize('attribute', ['mel.send', 'mel.module "math"',
+                                      'py.get', 'py.set', 'py.scope "service"'])
+def test_supported_ffi_attributes(attribute):
+    assert classifier.classify(f'external f : int -> int = "f" [@@{attribute}]')['status'] == 'applicable'
+
+
+@pytest.mark.parametrize('attribute', ['mel.get', 'mel.set', 'mel.scope "Math"',
+                                      'mel.send.pipe', 'mel.variadic', 'mel.obj'])
+def test_rejected_ffi_attributes(attribute):
+    assert classifier.classify(f'external f : int -> int = "f" [@@{attribute}]')['status'] == 'skip'
+
+
+def test_resolved_open_alias_and_shadowing(tmp_path):
+    tree = tmp_path / classifier.SOURCE
+    tree.mkdir(parents=True)
+    sources = {
+        'opened.ml': ('open Domain\nlet x = spawn f', 'skip'),
+        'local_open.ml': ('let x = Domain.(spawn f)', 'skip'),
+        'alias.ml': ('module D = Domain\nlet x = D.spawn f', 'skip'),
+        'value_shadow.ml': ('open Domain\nlet spawn f = f ()\nlet x = spawn f', 'applicable'),
+        'param_shadow.ml': ('open Domain\nlet apply spawn f = spawn f', 'applicable'),
+        'shadow.ml': ('module Domain = struct let spawn f = f () end\nlet x = Domain.spawn f', 'applicable'),
+        'sequential.ml': ('let x = Domain.DLS.new_key f\nlet m = Mutex.create ()', 'applicable'),
+        'belt_open.ml': ('open Belt\nlet x = MutableSet.Int.make ()', 'skip'),
+        'belt_alias.ml': ('module B = Belt\nlet x = B.(MutableMap.Int.make ())', 'skip'),
+        'belt_shadow.ml': ('module Belt = struct module MutableSet = struct let x = 1 end end\nopen Belt\nlet x = MutableSet.x', 'applicable'),
+        'collection_shadow.ml': ('open Belt\nmodule MutableSet = struct let x = 1 end\nlet x = MutableSet.x', 'applicable'),
+        'runtime_shadow.ml': ('module Caml_obj = struct let x = 1 end\nlet x = Caml_obj.x', 'applicable'),
+    }
+    for name, (source, _) in sources.items():
+        (tree / name).write_text(source)
+    entries = {Path(e['path']).name: e for e in classifier.inventory(tmp_path)}
+    for name, (_, status) in sources.items():
+        assert entries[name]['status'] == status, entries[name]
+
+
+def test_audit_without_historical_git_object(tmp_path, monkeypatch):
+    import shutil
+    subprocess.run(['git', 'init', '-q', str(tmp_path)], check=True)
+    base = 'b591ece7c7a8cc3ef17e8c645ea868ecc6a16042'
+    assert subprocess.run(['git', '-C', str(tmp_path), 'cat-file', '-e', base],
+                          capture_output=True).returncode != 0
+    for directory in ('scripts', 'compiler', 'docs', 'belt-py'):
+        (tmp_path / directory).symlink_to(ROOT / directory, target_is_directory=True)
+    destination = tmp_path / 'tests/melange-suite'
+    destination.mkdir(parents=True)
+    for name in ('README.md', 'classification.toml', 'audit-sample.json'):
+        shutil.copyfile(ROOT / 'tests/melange-suite' / name, destination / name)
+    monkeypatch.setattr(sys.modules[__name__], 'ROOT', tmp_path)
+    test_audit_document_and_specific_reasons()
+
+
+@pytest.mark.parametrize('module', ['react', 'react-dom', 'fs', '@scope/pkg', './helper'])
+def test_js_module_requirements(module):
+    entry = classifier.classify(f'external f : int -> int = "f" [@@mel.module "{module}"]')
+    assert entry['status'] == 'skip'
+    assert entry['reason_category'] == 'javascript_module'
+
+
+@pytest.mark.parametrize('module', ['math', 'os.path', 'U', 'VV'])
+def test_valid_python_module_requirements(module):
+    assert classifier.classify(f'external f : int -> int = "f" [@@mel.module "{module}"]')['status'] == 'applicable'
