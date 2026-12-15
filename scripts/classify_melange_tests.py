@@ -111,6 +111,23 @@ BELT_MODULES = {'Id', 'Array', 'List', 'Option', 'Int', 'Float', 'Range',
 HARNESS = {'mt.ml', 'mt_global.ml'}
 
 
+def module_imports(code: str, literals: dict[int, str]):
+    """Retain module attribute payloads; a second string is a JS binding hint.
+
+    Reinsert literals into the blanked lexical slice so evidence preserves the
+    actual tuple, including punctuation. Only the first string names an import.
+    """
+    for match in re.finditer(r'\[\s*@@?\s*(mel|bs|py)\.module\b(?!\.)', code):
+        end = code.find(']', match.end())
+        payload = [(p, v) for p, v in literals.items() if match.end() <= p < end]
+        raw = list(code[match.end():end])
+        for pos, literal in payload:
+            offset = pos - match.end()
+            raw[offset:offset + len(literal)] = literal
+        value = payload[0][1].strip('"') if payload else None
+        yield match, ''.join(raw).strip(), value, len(payload)
+
+
 def exclusion(code: str, literals: dict[int, str], *, object_line=0, free_units=None, references=None):
     for category, pattern, explanation in RULES:
         match = re.search(pattern, code)
@@ -136,13 +153,15 @@ def exclusion(code: str, literals: dict[int, str], *, object_line=0, free_units=
     # Supported alias attributes are not evidence of JS dependence. Check their
     # module payload independently; unknown valid Python module names remain
     # applicable (execution/embedding supplies dependencies, as for py.module).
-    for match in re.finditer(r'\[\s*@@?\s*mel\.module\b', code):
-        end = code.find(']', match.end())
-        payload = [(p, v) for p, v in literals.items() if match.end() <= p < end]
-        value = payload[0][1].strip('"') if len(payload) == 1 else ''
+    for match, payload, value, count in module_imports(code, literals):
+        if match[1] == 'py':
+            continue
+        line = code.count(chr(10), 0, match.start()) + 1
+        if count != 1 or match[1] == 'bs':
+            return 'javascript_module', f'Unsupported {match[1]}.module payload: {payload!r} (line {line})'
         valid = value and all(part.isidentifier() and not keyword.iskeyword(part) for part in value.split('.'))
         if not valid or value in {'react', 'react-dom', 'fs', 'path', 'util', 'child_process'}:
-            return 'javascript_module', f'JS/npm or unsupported module import: {value!r} (line {code.count(chr(10), 0, match.start()) + 1})'
+            return 'javascript_module', f'JS/npm or unsupported module import: {payload!r} (line {line})'
     # Keep qualified calls, opens and aliases visible, but not constructors.
     for category, pattern, explanation in [
         ('excluded_stdlib', r'\b(?:' + '|'.join(EXCLUDED_STDLIB) + r')\s*\.|\b(?:open|include)\s+(?:' + '|'.join(EXCLUDED_STDLIB) + r')\b|\bmodule\s+[A-Z][\w\']*\s*=\s*(?:' + '|'.join(EXCLUDED_STDLIB) + r')\b',
@@ -282,10 +301,9 @@ def inventory(root: Path = ROOT) -> list[dict]:
             entry['runtime_deps'] = sorted(runtime_deps)
         code, literals = lexical_code(sources[p])
         foreign = []
-        for match in re.finditer(r'\[\s*@@?\s*(?:mel|py)\.module\b', code):
-            end = code.find(']', match.end())
-            foreign.extend(v.strip('"') for pos, v in literals.items()
-                           if match.end() <= pos < end)
+        for _, _, module, _ in module_imports(code, literals):
+            if module:
+                foreign.append(module)
         if foreign:
             entry['foreign_modules'] = sorted(set(foreign))
         if deps[p]:

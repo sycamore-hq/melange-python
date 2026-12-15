@@ -122,6 +122,29 @@ React imports and invalid Python module paths remain specifically excluded.
 Domain.spawn/join now resolve through opens and aliases; local modules with
 those names and selected DLS/Mutex operations remain applicable.
 
+## Round-3 corrections
+
+Module import records now distinguish a module path from a JS binding-name
+hint. For js_val.ml the unsupported payload at line 7 is preserved exactly as
+`"x", "U"`; foreign_modules records only x. The complete source inventory was
+checked for mel.module/bs.module payloads. Binding hints were removed from
+bs_qualified.ml, demo.ml, demo_binding.ml and js_val.ml; webpack_config.ml
+retains List because it also has a separate actual import of that module.
+No active bs.module attributes occur in the pin; synthetic coverage checks
+that legacy spelling too. The original audit sample remains unchanged.
+
+The AST resolver now compares module bindings, value bindings and opens in
+lexical order. A later open Domain overrides an earlier spawn binding; a
+later local spawn binding still shadows the open. Module names follow the same
+ordering. Tests cover both orders and local opens.
+
+All 17 module exports in the pinned Belt root are checked under open Belt.
+The eight selected aliases remain applicable. The nine excluded exports are
+MutableQueue, MutableStack, Set, Map, MutableSet, MutableMap, HashSet, HashMap
+and Result. Both mutable queue/stack families are tested with local modules
+before and after the open. Status and reason-category counts are unchanged;
+module-payload reasons and foreign-module records have been corrected.
+
 ## Audit findings
 
 The Worker inspected all 100 sampled files against their recorded reasons and

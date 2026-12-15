@@ -69,32 +69,39 @@ let object_runtime_line structure =
 let references structure =
   let bindings = ref [] and opens = ref [] and values = ref [] in
   let found = ref [] in
+  let clock = ref 0 in
+  let tick () = incr clock; !clock in
+  let bind_values names =
+    let time = tick () in
+    values := List.map (fun name -> name, time) names @ !values
+  in
   let belt_names = ["Id"; "Array"; "List"; "Option"; "Int"; "Float"; "Range";
     "SortArray"; "Result"; "Map"; "Set"; "MutableMap"; "MutableSet";
-    "HashMap"; "HashSet"] in
+    "HashMap"; "HashSet"; "MutableQueue"; "MutableStack"] in
   let resolve name =
     match String.split_on_char '.' name with
     | [] -> name
     | root :: rest ->
-      let origin = match List.assoc_opt root !bindings with
-        | Some origin -> origin
-        | None ->
-          let opened = List.find_opt (fun m ->
-            (m = "Belt" && List.mem root belt_names) ||
-            (m = "Domain" && List.mem root ["spawn"; "join"; "DLS"; "get_id"; "self"])) !opens in
-          match opened with Some prefix -> prefix ^ "." ^ root | None -> root
-      in String.concat "." (origin :: rest)
+      let latest = ref (root, -1) in
+      let consider (origin, time) =
+        if time > snd !latest then latest := origin, time
+      in
+      Option.iter consider (List.assoc_opt root !bindings);
+      Option.iter (fun time -> consider ("<local>", time)) (List.assoc_opt root !values);
+      List.iter (fun (m, time) ->
+        if (m = "Belt" && List.mem root belt_names) ||
+           (m = "Domain" && List.mem root ["spawn"; "join"; "DLS"; "get_id"; "self"])
+        then consider (m ^ "." ^ root, time)) !opens;
+      String.concat "." (fst !latest :: rest)
   in
   let record loc name =
-    let root = List.hd (String.split_on_char '.' name) in
-    if not (List.mem root !values) then
-      found := (loc.Location.loc_start.Lexing.pos_lnum, resolve name) :: !found
+    found := (loc.Location.loc_start.Lexing.pos_lnum, resolve name) :: !found
   in
   let scoped f =
     let b = !bindings and o = !opens and v = !values in
     Fun.protect ~finally:(fun () -> bindings := b; opens := o; values := v) f
   in
-  let bind name origin = match name with None -> () | Some n -> bindings := (n, origin) :: !bindings in
+  let bind name origin = match name with None -> () | Some n -> bindings := (n, (origin, tick ())) :: !bindings in
   let pattern_names pattern =
     let names = ref [] in
     let it = { Ast_iterator.default_iterator with pat = (fun self p ->
@@ -110,7 +117,7 @@ let references structure =
     in get expression
   in
   let add_open expression =
-    match expression.pmod_desc with Pmod_ident n -> opens := resolve (path n.txt) :: !opens | _ -> ()
+    match expression.pmod_desc with Pmod_ident n -> opens := (resolve (path n.txt), tick ()) :: !opens | _ -> ()
   in
   let iterator = { Ast_iterator.default_iterator with
     structure = (fun self items -> scoped (fun () -> List.iter (self.structure_item self) items));
@@ -126,9 +133,9 @@ let references structure =
       | Pstr_include incl -> self.module_expr self incl.pincl_mod; add_open incl.pincl_mod
       | Pstr_value (flag, defs) ->
         let names = List.concat_map (fun vb -> pattern_names vb.pvb_pat) defs in
-        if flag = Recursive then values := names @ !values;
+        if flag = Recursive then bind_values names;
         List.iter (fun vb -> self.value_binding self vb) defs;
-        values := names @ !values
+        bind_values names
       | _ -> Ast_iterator.default_iterator.structure_item self item);
     module_expr = (fun self e -> match e.pmod_desc with
       | Pmod_ident n -> record n.loc (path n.txt)
@@ -142,7 +149,7 @@ let references structure =
             | Pparam_val (_, default, pattern) ->
               Option.iter (self.expr self) default;
               self.pat self pattern;
-              values := pattern_names pattern @ !values
+              bind_values (pattern_names pattern)
             | Pparam_newtype _ -> ()) params;
           Option.iter (function
             | Pconstraint t -> self.typ self t
@@ -156,13 +163,13 @@ let references structure =
           let target = origin m in self.module_expr self m; bind n.txt target; self.expr self body)
       | Pexp_let (flag, defs, body) -> scoped (fun () ->
           let names = List.concat_map (fun vb -> pattern_names vb.pvb_pat) defs in
-          if flag = Recursive then values := names @ !values;
+          if flag = Recursive then bind_values names;
           List.iter (fun vb -> self.value_binding self vb) defs;
-          values := names @ !values; self.expr self body)
+          bind_values names; self.expr self body)
       | _ -> Ast_iterator.default_iterator.expr self e);
     case = (fun self case -> scoped (fun () ->
       self.pat self case.pc_lhs;
-      values := pattern_names case.pc_lhs @ !values;
+      bind_values (pattern_names case.pc_lhs);
       Option.iter (self.expr self) case.pc_guard;
       self.expr self case.pc_rhs));
     typ = (fun self t ->

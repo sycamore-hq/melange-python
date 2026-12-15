@@ -404,3 +404,69 @@ def test_js_module_requirements(module):
 @pytest.mark.parametrize('module', ['math', 'os.path', 'U', 'VV'])
 def test_valid_python_module_requirements(module):
     assert classifier.classify(f'external f : int -> int = "f" [@@mel.module "{module}"]')['status'] == 'applicable'
+
+
+def test_pinned_module_binding_hints(pinned_inventory):
+    entry = pinned_inventory['js_val.ml']
+    assert entry['reason_category'] == 'javascript_module'
+    assert '"x", "U"' in entry['reason']
+    assert '(line 7)' in entry['reason']
+    assert entry['foreign_modules'] == ['x']
+    # Cover every module attribute in the pin, including multi-string forms.
+    for item in pinned_inventory.values():
+        code, literals = classifier.lexical_code((ROOT / item['path']).read_text())
+        imports = list(classifier.module_imports(code, literals))
+        expected = sorted({module for _, _, module, _ in imports if module})
+        assert item.get('foreign_modules', []) == expected
+
+
+@pytest.mark.parametrize('prefix', ['mel', 'bs'])
+def test_module_payload_preserves_binding_hint(prefix, tmp_path):
+    source = f'external value : int = "value" [@@{prefix}.module "package", "BindingHint"]'
+    entry = classifier.classify(source)
+    assert entry['reason_category'] == 'javascript_module'
+    assert '"package", "BindingHint"' in entry['reason']
+    tree = tmp_path / classifier.SOURCE
+    tree.mkdir(parents=True)
+    (tree / 'case.ml').write_text(source)
+    assert classifier.inventory(tmp_path)[0]['foreign_modules'] == ['package']
+
+
+def test_binding_and_open_order(tmp_path):
+    tree = tmp_path / classifier.SOURCE
+    tree.mkdir(parents=True)
+    local_value = 'let spawn () = 0\n'
+    call = 'let worker : int Domain.t = spawn (fun () -> 1)'
+    sources = {
+        'domain_open_after.ml': (local_value + 'open Domain\n' + call, 'skip'),
+        'domain_value_after.ml': ('open Domain\n' + local_value + 'let x = spawn ()', 'applicable'),
+        'domain_local_open_after.ml': (local_value + 'let x = Domain.(spawn (fun () -> 1))', 'skip'),
+        'domain_param_before_open.ml': ('let f spawn = Domain.(spawn (fun () -> 1))', 'skip'),
+    }
+    for family in ('MutableQueue', 'MutableStack'):
+        local = f'module {family} = struct let make () = 0 end\n'
+        use = f'let create () = {family}.make ()'
+        sources[family.lower() + '_before.ml'] = (local + 'open Belt\n' + use, 'skip')
+        sources[family.lower() + '_after.ml'] = ('open Belt\n' + local + use, 'applicable')
+    for name, (source, _) in sources.items():
+        (tree / name).write_text(source)
+    entries = {Path(e['path']).name: e for e in classifier.inventory(tmp_path)}
+    for name, (_, status) in sources.items():
+        assert entries[name]['status'] == status, entries[name]
+
+
+def test_all_upstream_belt_exports_under_open(tmp_path):
+    import re
+    upstream, _ = classifier.lexical_code((ROOT / 'compiler/belt/belt.ml').read_text())
+    exports = re.findall(r'\bmodule\s+(\w+)\s*=\s*Belt_\w+', upstream)
+    assert len(exports) == 17
+    assert {'MutableQueue', 'MutableStack'} <= set(exports)
+    tree = tmp_path / classifier.SOURCE
+    tree.mkdir(parents=True)
+    for name in exports:
+        (tree / (name.lower() + '.ml')).write_text(
+            f'open Belt\nlet create () = {name}.make ()')
+    entries = {Path(e['path']).stem: e for e in classifier.inventory(tmp_path)}
+    for name in exports:
+        expected = 'applicable' if name in classifier.BELT_MODULES else 'skip'
+        assert entries[name.lower()]['status'] == expected, entries[name.lower()]

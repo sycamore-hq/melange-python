@@ -491,7 +491,7 @@ path = "compiler/jscomp/test/bs_qualified.ml"
 status = "skip"
 reason_category = "javascript_api"
 reason = "JavaScript/DOM/Node API: 'Js.' (line 8)"
-foreign_modules = ["X", "Z", "ZZ", "gl-matrix", "vscode", "x", "z"]
+foreign_modules = ["X", "gl-matrix", "vscode", "x", "z"]
 
 [[files]]
 path = "compiler/jscomp/test/bs_queue_test.ml"
@@ -832,7 +832,7 @@ path = "compiler/jscomp/test/demo.ml"
 status = "skip"
 reason_category = "javascript_api"
 reason = "JavaScript/DOM/Node API: 'Js.' (line 5)"
-foreign_modules = ["@blp/ui", "@ui", "BUI", "UI"]
+foreign_modules = ["@blp/ui", "@ui"]
 support_deps = ["compiler/jscomp/test/demo_binding.ml"]
 
 [[files]]
@@ -840,7 +840,7 @@ path = "compiler/jscomp/test/demo_binding.ml"
 status = "support"
 reason_category = "support_module"
 reason = "Imported helper or Mt harness; no standalone test entrypoint; implementation contains JavaScript/DOM/Node API: 'Js.' (line 46)"
-foreign_modules = ["@runtime", "Runtime"]
+foreign_modules = ["@runtime"]
 
 [[files]]
 path = "compiler/jscomp/test/demo_int_map.ml"
@@ -2486,8 +2486,8 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 path = "compiler/jscomp/test/js_val.ml"
 status = "skip"
 reason_category = "javascript_module"
-reason = "JS/npm or unsupported module import: '' (line 7)"
-foreign_modules = ["U", "x"]
+reason = "Unsupported mel.module payload: '\"x\", \"U\"' (line 7)"
+foreign_modules = ["x"]
 
 [[files]]
 path = "compiler/jscomp/test/js_weakmap_test.ml"
@@ -3329,7 +3329,7 @@ reason = "JavaScript external binding: \"JSON.stringify\" (line 2)"
 path = "compiler/jscomp/test/relative_path.ml"
 status = "skip"
 reason_category = "javascript_module"
-reason = "JS/npm or unsupported module import: './File.js' (line 4)"
+reason = "JS/npm or unsupported module import: '\"./File.js\"' (line 4)"
 foreign_modules = ["./File.js"]
 
 [[files]]
