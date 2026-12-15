@@ -354,3 +354,36 @@ raw_javascript = 36
 react = 1
 recursive_modules = 6
 ```
+
+## Python execution (NAT-828)
+
+Run `opam exec --switch=melange-python -- python3 scripts/run_melange_suite.py`
+from the checkout. The runner builds the checkout compiler/PPX, Python Stdlib,
+Belt and synchronous Mt once, then compiles each applicable program and its
+local dependency closure in an isolated directory below `_build/melange-suite`.
+It replaces upstream Mt/Mt_global with the Python harness and synchronous
+collection helpers. Support and skipped files do not enter the denominator.
+Temporary compilation directories are removed after the run.
+
+`--jobs N` controls independent programs (default: up to eight CPUs), and
+`--timeout SECONDS` limits each dependency-discovery, compile or execute process
+(default: 30 seconds). Timed-out process groups are killed, including child
+processes. The shared prerequisite build has a minimum 300-second limit.
+`--python PATH` selects the execution interpreter; `--filter` / `--only` selects
+paths by substring or shell glob. `--classification PATH` and `--output PATH`
+override the manifest and result paths. `--skip-prereq-build` reuses built
+prerequisites. Library and runtime paths are set explicitly; installed `melc`
+and `melppx` are never used.
+
+The default `_build/melange-suite/results.json` uses schema version 1. Its
+`results` are sorted by repository path, with one entry per selected applicable
+file. `counts` contains `pass`, `compile_error`, `execution_error` and `timeout`;
+`applicable` is their sum and the denominator for `pass_rate_pct`. Each entry
+contains `path`, `status`, `phase`, `first_error`, `exit_code`, `duration_ms`,
+`deps` (local implementation paths), and bounded `stdout`/`stderr` excerpts.
+A passing entry has phase `done` and an empty `first_error`; failure phases are
+`compile` or `execute`. Durations vary between runs. Failed subprocess exit
+codes are preserved (negative for signals); setup/dependency graph errors use
+null. The runner exits zero after recording program failures, and exits two
+if the shared prerequisite build fails. Reports and baseline checks must read
+the result statuses. Filtered runs contain only selected files.
