@@ -109,10 +109,63 @@ def test_timeout_kills_descendants(tmp_path):
     pid = int(pidfile.read_text())
     # A killed descendant can briefly remain a zombie until init reaps it.
     stat = Path(f'/proc/{pid}/stat')
+    wait_for_cleanup(stat)
+
+
+def wait_for_cleanup(stat):
     deadline = time.monotonic() + 2
-    while stat.exists() and stat.read_text().split()[2] != 'Z' and time.monotonic() < deadline:
+    while True:
+        # Read once per poll; reaping between exists() and read_text() races.
+        try:
+            state = stat.read_text().split()[2]
+        except OSError:
+            return
+        if state == 'Z':
+            return
+        assert time.monotonic() < deadline, 'descendant is still running'
         time.sleep(0.01)
-    assert not stat.exists() or stat.read_text().split()[2] == 'Z'
+
+
+@pytest.mark.parametrize('error', [FileNotFoundError, ProcessLookupError, OSError])
+def test_cleanup_poll_tolerates_reaping(error):
+    class ReapedProcess:
+        reads = 0
+
+        def read_text(self):
+            self.reads += 1
+            if self.reads == 1:
+                return '123 (python) R'
+            raise error('process reaped during polling')
+
+    stat = ReapedProcess()
+    wait_for_cleanup(stat)
+    assert stat.reads == 2
+
+
+def test_fatal_stderr_wins_over_ordinary_stdout(tmp_path):
+    report = run_suite(tmp_path, {
+        'crash.ml': ('let () = print_endline "starting"; failwith "probe"', 'applicable'),
+    })
+    result, = report['results']
+    assert result['status'] == 'execution_error'
+    assert result['stdout'] == 'starting\n'
+    assert result['first_error'].startswith('Fatal error: exception Failure')
+    assert 'probe' in result['first_error']
+    assert result['first_error'] in result['stderr']
+    # Empty stderr still selects the Mt failure over ordinary suite output.
+    assert runner.first_error('PASS first\nFAIL case: probe\nPASS last\n', '') == 'FAIL case: probe'
+
+
+def test_missing_python_is_execution_error(tmp_path):
+    missing = tmp_path / 'missing-python'
+    report = run_suite(tmp_path, {'main.ml': ('let answer = 42', 'applicable')},
+                       extra=('--python', str(missing)))
+    result, = report['results']
+    assert result['phase'] == 'execute'
+    assert result['status'] == 'execution_error'
+    assert result['exit_code'] is None
+    assert str(missing) in result['first_error']
+    assert report['counts'] == {'pass': 0, 'compile_error': 0, 'execution_error': 1, 'timeout': 0}
 
 
 def test_compile_timeout_and_output_excerpt(tmp_path):

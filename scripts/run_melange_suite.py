@@ -83,17 +83,24 @@ def command(argv, *, cwd, env, timeout):
 
 
 def first_error(stdout, stderr):
-    lines = [line.strip() for line in (stderr + '\n' + stdout).splitlines() if line.strip()]
-    for index, line in enumerate(lines):
-        if line.startswith('melc: internal error') and index + 1 < len(lines):
-            return line + ' ' + lines[index + 1]
-    for prefix in ('Error:', 'FAIL ', 'ModuleNotFoundError:', 'ImportError:',
-                   'RecursionError:', 'TypeError:', 'NameError:', 'AttributeError:',
-                   'AssertionError', 'ValueError:', 'melc:'):
-        for line in lines:
-            if line.startswith(prefix):
-                return line
-    return lines[-1] if lines else 'process exited unsuccessfully without diagnostics'
+    # Inspect each stream separately: ordinary stdout must not replace a fatal
+    # diagnostic on stderr. Mt assertion failures are reported on stdout.
+    for stream in (stderr, stdout):
+        lines = [line.strip() for line in stream.splitlines() if line.strip()]
+        if not lines:
+            continue
+        for index, line in enumerate(lines):
+            if line.startswith('melc: internal error') and index + 1 < len(lines):
+                return line + ' ' + lines[index + 1]
+        for prefix in ('Error:', 'Fatal error:', 'FAIL ', 'ModuleNotFoundError:', 'ImportError:',
+                       'RecursionError:', 'TypeError:', 'NameError:', 'AttributeError:',
+                       'AssertionError', 'ValueError:', 'melc:'):
+            for line in lines:
+                if line.startswith(prefix):
+                    return line
+        return lines[-1]
+    return 'process exited unsuccessfully without diagnostics'
+
 
 
 def run_one(entry, entries, args, workspace):
@@ -177,7 +184,8 @@ def run_one(entry, entries, args, workspace):
                       first_error=f'{result["phase"]} exceeded {args.timeout:g}s timeout' if error.timed_out
                       else first_error(error.stdout, error.stderr))
     except (OSError, ValueError) as error:
-        result.update(status='compile_error', exit_code=None, first_error=str(error), stderr=str(error))
+        result.update(status='compile_error' if result['phase'] == 'compile' else 'execution_error',
+                      exit_code=None, first_error=str(error), stderr=str(error))
     result['deps'] = sorted(set(result['deps']))
     result['duration_ms'] = round((time.monotonic() - started) * 1000)
     return result
