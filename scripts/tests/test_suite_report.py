@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: MIT
+"""Report accounting, coverage validation, publication and checked-in evidence."""
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tomllib
+from urllib.parse import unquote
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / 'scripts/suite_report.py'
+spec = importlib.util.spec_from_file_location('suite_report', SCRIPT)
+report = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(report)
+
+
+@pytest.fixture
+def data():
+    files = [dict(path=f'tests/{name}.ml', status=status, reason_category=category)
+             for name, status, category in [('pass', 'applicable', 'portable'),
+                 ('compile', 'applicable', 'portable'), ('execute', 'applicable', 'portable'),
+                 ('timeout', 'applicable', 'portable'), ('helper', 'support', 'support'),
+                 ('skip_a', 'skip', 'javascript_api'), ('skip_b', 'skip', 'javascript_api'),
+                 ('skip_c', 'skip', 'raw_javascript')]]
+    rows = [dict(path=f'tests/{name}.ml', status=status, phase=phase, first_error=error)
+            for name, status, phase, error in [('pass', 'pass', 'done', ''),
+                ('compile', 'compile_error', 'compile', 'Error: shared'),
+                ('execute', 'execution_error', 'execute', 'Error: shared'),
+                ('timeout', 'timeout', 'execute', 'execute exceeded 30s timeout')]]
+    # Deliberately misleading cached aggregates: only actual entries count.
+    return {'results': rows, 'counts': {'pass': 100}, 'applicable': 100}, {'files': files}
+
+
+def test_counts_grouping_and_determinism(data):
+    results, classification = data
+    summary, compact, markdown = report.render(*data)
+    assert summary == 'applicable=4 pass=1 (25.00%) fail=3 skip=3'
+    for row in ('| Compile error | 1 |', '| Execution error | 1 |', '| **Timeout** | 1 |',
+                '| Support (excluded from test totals) | 1 |', '| Test total (applicable + skip) | 7 |'):
+        assert row in compact
+    assert '### Error: shared (2)' in markdown
+    assert markdown.index('### Error: shared') < markdown.index('### execute exceeded')
+    assert 'tests/compile.ml) — compile_error / compile' in markdown
+    assert 'tests/execute.ml) — execution_error / execute' in markdown
+    assert 'tests/timeout.ml) — **TIMEOUT** / execute' in markdown
+    assert markdown.index('### javascript_api (2)') < markdown.index('### raw_javascript (1)')
+    assert 'tests/skip_a.ml)' in markdown and 'tests/skip_b.ml)' in markdown
+    results['results'].reverse()
+    classification['files'].reverse()
+    assert report.render(*data) == (summary, compact, markdown)
+
+
+@pytest.mark.parametrize('mutation, message', [
+    ('missing', 'missing='), ('extra', 'extra='), ('duplicate', 'duplicate results'),
+    ('invalid', 'invalid results status'), ('support', 'extra='), ('phase', 'invalid phase'),
+    ('classification_duplicate', 'duplicate classification'), ('error', 'missing first_error')])
+def test_rejects_invalid_coverage(data, mutation, message):
+    results, classification = data
+    if mutation == 'missing':
+        results['results'].pop()
+    elif mutation in ('extra', 'support'):
+        results['results'].append(dict(path='tests/helper.ml' if mutation == 'support' else 'extra.ml',
+                                       status='pass', phase='done'))
+    elif mutation == 'duplicate':
+        results['results'].append(results['results'][0])
+    elif mutation == 'invalid':
+        results['results'][0]['status'] = 'skip'
+    elif mutation == 'phase':
+        results['results'][0]['phase'] = 'compile'
+    elif mutation == 'classification_duplicate':
+        classification['files'].append(classification['files'][0])
+    else:
+        results['results'][1]['first_error'] = ''
+    with pytest.raises(ValueError, match=message):
+        report.render(*data)
+
+
+def write_inputs(tmp_path, data):
+    results, classification = data
+    result_path, manifest = tmp_path / 'results.json', tmp_path / 'classification.toml'
+    result_path.write_text(json.dumps(results))
+    manifest.write_text('\n'.join('[[files]]\n' + '\n'.join(f'{k} = {json.dumps(v)}' for k, v in e.items())
+                                  for e in classification['files']))
+    return [sys.executable, str(SCRIPT), '--results', str(result_path), '--classification', str(manifest),
+            '--output', str(tmp_path / 'dashboard.md')]
+
+
+@pytest.mark.parametrize('explicit', [False, True])
+def test_cli_summary_and_repeatability(tmp_path, data, explicit):
+    command = write_inputs(tmp_path, data)
+    github = tmp_path / 'github-summary.md'
+    summary = tmp_path / 'summary.md'
+    env = dict(os.environ, GITHUB_STEP_SUMMARY=str(github))
+    command += ['--summary-file', str(summary)]
+    if explicit:
+        command += ['--github-step-summary']
+    first = subprocess.run(command, env=env, text=True, capture_output=True, check=True)
+    assert first.stdout == 'applicable=4 pass=1 (25.00%) fail=3 skip=3\n'
+    assert summary.read_text() == github.read_text()
+    assert first.stdout in github.read_text()
+    assert '| **Timeout** | 1 |' in github.read_text()
+    before = (tmp_path / 'dashboard.md').read_bytes()
+    subprocess.run(command, env=env, check=True, capture_output=True)
+    assert (tmp_path / 'dashboard.md').read_bytes() == before
+
+
+def test_cli_validation_is_clean(tmp_path, data):
+    data[0]['results'].pop()
+    command = write_inputs(tmp_path, data)
+    proc = subprocess.run(command, text=True, capture_output=True)
+    assert proc.returncode == 2
+    assert 'coverage mismatch' in proc.stderr and 'Traceback' not in proc.stderr
+    assert not (tmp_path / 'dashboard.md').exists()
+
+
+def test_empty_and_all_pass():
+    assert report.render({'results': []}, {'files': []})[0] == 'applicable=0 pass=0 (0.00%) fail=0 skip=0'
+    assert report.render({'results': [dict(path='x.ml', status='pass', phase='done')]},
+                         {'files': [dict(path='x.ml', status='applicable')]})[0] == 'applicable=1 pass=1 (100.00%) fail=0 skip=0'
+
+
+def test_diagnostics_hide_machine_paths_and_escape_markdown(data):
+    data[0]['results'][1]['first_error'] = 'Error: /tmp/run-abc/file.py | <bad> `value`'
+    text = report.render(*data)[2]
+    assert '/tmp/' not in text
+    assert '&lt;absolute-path&gt;' in text and '&#124;' in text and '&lt;bad&gt;' in text
+
+
+def test_committed_dashboard():
+    path = ROOT / 'docs/test-dashboard.md'
+    text = path.read_text()
+    assert text.startswith('<!-- SPDX-License-Identifier: MIT -->\n')
+    summary = re.search(r'^applicable=(\d+) pass=(\d+) \((\d+\.\d{2})%\) fail=(\d+) skip=(\d+)$', text, re.M)
+    assert summary
+    applicable, passed, rate, failed, skipped = summary.groups()
+    manifest = tomllib.loads((ROOT / 'tests/melange-suite/classification.toml').read_text())
+    counts = {s: sum(e['status'] == s for e in manifest['files']) for s in ('applicable', 'skip', 'support')}
+    assert int(applicable) == counts['applicable'] == int(passed) + int(failed)
+    assert int(skipped) == counts['skip']
+    assert rate == f'{100 * int(passed) / int(applicable):.2f}'
+    assert f'| Support (excluded from test totals) | {counts["support"]} |' in text
+    for category, count in manifest['summary']['skip_by_reason'].items():
+        assert f'### {category} ({count})' in text
+    links = re.findall(r'\]\(([^)]+)\)', text)
+    assert links
+    for target in links:
+        assert not Path(target).is_absolute()
+        assert (path.parent / unquote(target)).exists(), target
+    assert 'python3 scripts/run_melange_suite.py\npython3 scripts/suite_report.py' in text
+
+
+def test_ci_publication():
+    text = (ROOT / '.github/workflows/ci.yml').read_text()
+    assert 'scripts/run_melange_suite.py' in text
+    assert 'scripts/suite_report.py --output _build/melange-suite/test-dashboard.md --github-step-summary' in text
+    assert 'TMPDIR: ${{ runner.temp }}/opam-tmp' in text
+    assert 'mkdir -p "$TMPDIR"' in text
+    assert 'uses: actions/upload-artifact@v4' in text and 'if: always()' in text
+    assert '_build/melange-suite/results.json' in text
