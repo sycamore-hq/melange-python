@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Classify the pinned M7 sources, not their current Python pass/fail results.
+
+Paths are repository relative; [[files]] is the runner/auditor inventory.
+Rules are ordered: the first exclusion supplies the primary reason. Helpers
+retain support status even if their implementation needs a Python replacement.
+No filename suffix is required for a test: unreferenced compile-only fixtures
+remain applicable. Imported modules without standalone entrypoints are support.
+Dependencies use the pinned toolchain ocamldep (on PATH via opam exec), in one
+batch without preprocessing, so functor/local module scopes are resolved by OCaml.
+"""
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+import json
+from pathlib import Path
+import re
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = Path('compiler/jscomp/test')
+OUTPUT = Path('tests/melange-suite/classification.toml')
+PIN = 'ddc1436070616766f45e5000b7822c7156c36515'
+
+
+def lexical_code(source: str) -> tuple[str, dict[int, str]]:
+    """Blank nested comments, strings and chars, preserving offsets/newlines.
+
+    Remember literal locations separately so external primitive names remain
+    visible to the FFI rule. Quoted strings inside comments cannot close them.
+    """
+    out = list(source)
+    literals = {}
+    i = 0
+    depth = 0
+
+    def blank(start, end):
+        out[start:end] = ['\n' if c == '\n' else ' ' for c in source[start:end]]
+
+    while i < len(source):
+        if source.startswith('(*', i):
+            blank(i, i + 2)
+            depth += 1
+            i += 2
+            continue
+        if depth and source.startswith('*)', i):
+            blank(i, i + 2)
+            depth -= 1
+            i += 2
+            continue
+        quoted = re.match(r'\{([a-z_]*)\|', source[i:]) if source[i] == '{' else None
+        if source[i] == '"' or quoted:
+            start = i
+            if quoted:
+                endmark = '|' + quoted[1] + '}'
+                end = source.find(endmark, i + len(quoted[0]))
+                i = len(source) if end < 0 else end + len(endmark)
+            else:
+                i += 1
+                while i < len(source):
+                    if source[i] == '\\':
+                        i += 2
+                    elif source[i] == '"':
+                        i += 1
+                        break
+                    else:
+                        i += 1
+            if not depth:
+                literals[start] = source[start:i]
+            blank(start, i)
+            continue
+        char = re.match(r"'(?:\\(?:[0-9]{3}|x[0-9a-fA-F]{2}|o[0-7]{3}|.)|[^'\\\n])'", source[i:]) if source[i] == "'" else None
+        if char:
+            blank(i, i + len(char[0]))
+            i += len(char[0])
+            continue
+        if depth:
+            blank(i, i + 1)
+        i += 1
+    return ''.join(out), literals
+
+
+# Each category names an authorized scope exclusion, never an implementation gap.
+RULES = [
+    ('raw_javascript', r'\[\s*%%?\s*(?:mel\.)?raw\b', 'raw JavaScript extension'),
+    ('promises', r'\bJs\s*\.\s*Promise\b', 'JavaScript promise API'),
+    ('javascript_api', r'\b(?:Js|Dom|Node)\s*\.|\b(?:open|include)\s+(?:Js|Dom|Node)\b|\bmodule\s+[A-Z][\w\']*\s*=\s*(?:Js|Dom|Node)\b', 'JavaScript/DOM/Node API'),
+    # Ppxlib also accepts the unqualified forms of mel.* extensions. These
+    # handlers in compiler/ppx/melange_ppx.cppo.ml require the JS target.
+    ('javascript_extension', r'\[\s*%%?\s*(?:mel\.)?(?:time|debugger|re|obj|external|node)\b', 'JavaScript-only PPX extension'),
+    ('javascript_ffi', r'\[\s*[@%]{1,3}\s*(?:mel\.[A-Za-z_][\w.]*|u\b)|##|#=', 'JavaScript FFI syntax'),
+    ('effects', r'\b(?:Effect|Domain|Thread|Mutex|Condition)\b|\bperform\b|\beffect\s+[A-Z]', 'effects, domains or threads outside M7'),
+    ('marshal', r'\bMarshal\b', 'Marshal outside M7'),
+    ('unix', r'\bUnix\b', 'Unix outside M7'),
+    ('str', r'\bStr\s*\.', 'Str outside M7'),
+    ('react', r'\b(?:React|ReasonReact)\b|\[\s*@@?\s*(?:react\.component|JSX)\b', 'React/JSX dependency'),
+    ('recursive_modules', r'\bmodule\s+rec\b', 'recursive modules unsupported (docs/unsupported.md)'),
+]
+HARNESS = {'mt.ml', 'mt_global.ml'}
+
+
+def exclusion(code: str, literals: dict[int, str]):
+    for category, pattern, explanation in RULES:
+        match = re.search(pattern, code)
+        if match:
+            return category, f'{explanation}: {match[0]!r} (line {code.count(chr(10), 0, match.start()) + 1})'
+    # OCaml built-in/runtime primitives are not JS FFI merely because external
+    # syntax was used. Unadorned named globals in this upstream suite are JS.
+    for match in re.finditer(r'\bexternal\b[^=]*=', code):
+        start = match.end()
+        literal = next(((p, v) for p, v in literals.items() if p >= start), None)
+        if literal and not code[start:literal[0]].strip():
+            value = literal[1].strip('"')
+            if (not value.startswith(('%', 'caml_'))) or value.startswith(('%bs', '%mel', '#')):
+                return 'javascript_ffi', f'JavaScript external binding: {literal[1]} (line {code.count(chr(10), 0, match.start()) + 1})'
+    return None
+
+
+def classify(source: str, *, support: bool = False) -> dict:
+    code, literals = lexical_code(source)
+    found = exclusion(code, literals)
+    if support:
+        detail = f'; implementation contains {found[1]}' if found else ''
+        return dict(status='support', reason_category='support_module',
+                    reason='Imported helper or Mt harness; no standalone test entrypoint' + detail)
+    if found:
+        return dict(status='skip', reason_category=found[0], reason=found[1])
+    return dict(status='applicable', reason_category='portable_ocaml',
+                reason='OCaml test/compile fixture; no authorized M7 exclusion matched')
+
+
+def dependencies(root: Path, paths: list[Path]) -> dict[Path, list[Path]]:
+    """Use OCaml's parser for free unit references, including functor arguments.
+
+    One subprocess per inventory avoids startup overhead per file. No PPX is
+    run: source exclusions still inspect the original syntax. Fail closed on
+    parser errors rather than silently substituting incomplete dependencies.
+    """
+    modules = {p.stem[0].upper() + p.stem[1:]: p for p in paths}
+    result = subprocess.run(
+        ['ocamldep', '-modules', '-one-line',
+         *(p.relative_to(root).as_posix() for p in paths)],
+        cwd=root, capture_output=True, text=True, check=True)
+    imports = {}
+    for line in result.stdout.splitlines():
+        filename, names = line.split(':', 1)
+        p = root / filename
+        if p in imports:
+            raise ValueError(f'Duplicate ocamldep output: {filename}')
+        imports[p] = sorted({modules[m] for m in names.split()
+                             if m in modules and modules[m] != p})
+    if set(imports) != set(paths):
+        raise ValueError('ocamldep output does not cover the source inventory')
+    return imports
+
+
+def test_entrypoints(root: Path, paths: list[Path]) -> set[Path]:
+    """Inspect executed AST initializers, skipping function/callback bodies.
+
+    Parser declarations, wildcard bindings and unit initializers are not test
+    evidence themselves. Use compiler-libs from the same pinned toolchain as
+    ocamldep; one interpreter invocation analyzes the imported modules.
+    """
+    result = subprocess.run(
+        ['ocaml', '-noinit', '-I', '+compiler-libs', 'ocamlcommon.cma',
+         str(ROOT / 'scripts/melange_test_entrypoints.ml'),
+         *(p.relative_to(root).as_posix() for p in paths)],
+        cwd=root, capture_output=True, text=True, check=True)
+    answers = {}
+    for line in result.stdout.splitlines():
+        filename, answer = line.split('\t')
+        if answer not in {'true', 'false'} or root / filename in answers:
+            raise ValueError(f'Invalid entrypoint analysis: {line}')
+        answers[root / filename] = answer == 'true'
+    if set(answers) != set(paths):
+        raise ValueError('Entrypoint analysis does not cover imported modules')
+    return {p for p, answer in answers.items() if answer}
+
+
+def inventory(root: Path = ROOT) -> list[dict]:
+    paths = sorted((root / SOURCE).rglob('*.ml'))
+    if not paths:
+        raise ValueError(f'No .ml sources in {root / SOURCE}')
+    sources = {p: p.read_text() for p in paths}
+    codes = {p: lexical_code(s)[0] for p, s in sources.items()}
+    deps = dependencies(root, paths)
+    imported = {d for values in deps.values() for d in values}
+    standalone = test_entrypoints(root, sorted(imported)) if imported else set()
+    entries = []
+    for p in paths:
+        support = p.name in HARNESS or (p in imported and p not in standalone)
+        entry = dict(path=p.relative_to(root).as_posix(), **classify(sources[p], support=support))
+        if deps[p]:
+            entry['support_deps'] = [d.relative_to(root).as_posix() for d in deps[p]]
+        entries.append(entry)
+    # Follow source exclusions through imports, including helpers. Mt is
+    # replaced by the Python harness (M6), so its Node implementation is exempt.
+    blocked = {p: exclusion(codes[p], lexical_code(sources[p])[1]) for p in paths}
+    blocked = {p: reason for p, reason in blocked.items() if reason and p.name not in HARNESS}
+    changed = True
+    while changed:
+        changed = False
+        for p in paths:
+            if p in blocked or p.name in HARNESS:
+                continue
+            dependency = next((d for d in deps[p] if d in blocked), None)
+            if dependency is not None:
+                category, reason = blocked[dependency]
+                blocked[p] = (category, f'dependency {dependency.relative_to(root).as_posix()}: {reason}')
+                changed = True
+    for p, entry in zip(paths, entries):
+        if entry['status'] == 'applicable' and p in blocked:
+            entry.update(status='skip', reason_category=blocked[p][0], reason=blocked[p][1])
+    return entries
+
+
+def render(entries: list[dict]) -> str:
+    counts = Counter(e['status'] for e in entries)
+    reasons = Counter(e['reason_category'] for e in entries if e['status'] == 'skip')
+    lines = ['# SPDX-License-Identifier: MIT', '# Generated by scripts/classify_melange_tests.py; do not edit.',
+             '# Paths are repository relative. Support files are excluded from test_total.',
+             '', '[metadata]', 'schema_version = 1', f'upstream_commit = "{PIN}"',
+             f'source_directory = "{SOURCE}"', '', '[summary]', f'total = {len(entries)}',
+             f'test_total = {counts["applicable"] + counts["skip"]}']
+    lines += [f'{s} = {counts[s]}' for s in ('applicable', 'skip', 'support')]
+    lines += ['', '[summary.skip_by_reason]'] + [f'{k} = {v}' for k, v in sorted(reasons.items())]
+    for entry in entries:
+        lines += ['', '[[files]]']
+        lines += [f'{key} = {json.dumps(value, ensure_ascii=True)}' for key, value in entry.items()]
+    return '\n'.join(lines) + '\n'
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output', type=Path, default=ROOT / OUTPUT)
+    parser.add_argument('--check', action='store_true')
+    args = parser.parse_args(argv)
+    expected = render(inventory()).encode()
+    if args.check:
+        if not args.output.exists() or args.output.read_bytes() != expected:
+            print(f'{args.output}: classification drift; regenerate with {Path(__file__).name}')
+            return 1
+    else:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_bytes(expected)
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
