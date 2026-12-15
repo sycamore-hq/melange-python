@@ -126,12 +126,17 @@ let references structure =
     Fun.protect ~finally:(fun () -> bindings := b; opens := o; values := v) f
   in
   let bind name origin = match name with None -> () | Some n -> bindings := (n, (origin, tick ())) :: !bindings in
-  let pattern_names pattern =
-    let names = ref [] in
+  let bind_patterns patterns =
+    let names = ref [] and modules = ref [] in
     let it = { Ast_iterator.default_iterator with pat = (fun self p ->
-      (match p.ppat_desc with Ppat_var n | Ppat_alias (_, n) -> names := n.txt :: !names | _ -> ());
+      (match p.ppat_desc with
+       | Ppat_var n | Ppat_alias (_, n) -> names := n.txt :: !names
+       | Ppat_unpack n -> modules := n.txt :: !modules
+       | _ -> ());
       Ast_iterator.default_iterator.pat self p) } in
-    it.pat it pattern; !names
+    List.iter (it.pat it) patterns;
+    bind_values !names;
+    List.iter (fun name -> bind name "<local>") !modules
   in
   let origin expression =
     let rec get e = match e.pmod_desc with
@@ -156,10 +161,10 @@ let references structure =
       | Pstr_open od -> self.module_expr self od.popen_expr; add_open od.popen_expr
       | Pstr_include incl -> self.module_expr self incl.pincl_mod; add_open incl.pincl_mod
       | Pstr_value (flag, defs) ->
-        let names = List.concat_map (fun vb -> pattern_names vb.pvb_pat) defs in
-        if flag = Recursive then bind_values names;
+        let patterns = List.map (fun vb -> vb.pvb_pat) defs in
+        if flag = Recursive then bind_patterns patterns;
         List.iter (fun vb -> self.value_binding self vb) defs;
-        bind_values names
+        bind_patterns patterns
       | _ -> Ast_iterator.default_iterator.structure_item self item);
     module_expr = (fun self e -> match e.pmod_desc with
       | Pmod_ident n -> record n.loc (path n.txt)
@@ -178,7 +183,7 @@ let references structure =
             | Pparam_val (_, default, pattern) ->
               Option.iter (self.expr self) default;
               self.pat self pattern;
-              bind_values (pattern_names pattern)
+              bind_patterns [pattern]
             | Pparam_newtype _ -> ()) params;
           Option.iter (function
             | Pconstraint t -> self.typ self t
@@ -191,10 +196,10 @@ let references structure =
       | Pexp_letmodule (n, m, body) -> scoped (fun () ->
           let target = origin m in self.module_expr self m; bind n.txt target; self.expr self body)
       | Pexp_let (flag, defs, body) -> scoped (fun () ->
-          let names = List.concat_map (fun vb -> pattern_names vb.pvb_pat) defs in
-          if flag = Recursive then bind_values names;
+          let patterns = List.map (fun vb -> vb.pvb_pat) defs in
+          if flag = Recursive then bind_patterns patterns;
           List.iter (fun vb -> self.value_binding self vb) defs;
-          bind_values names; self.expr self body)
+          bind_patterns patterns; self.expr self body)
       | _ -> Ast_iterator.default_iterator.expr self e);
     pat = (fun self p ->
       (match p.ppat_desc with
@@ -203,15 +208,46 @@ let references structure =
        | _ -> ());
       Ast_iterator.default_iterator.pat self p);
     module_type = (fun self typ ->
-      (match typ.pmty_desc with Pmty_ident n | Pmty_alias n -> record n.loc (path n.txt) | _ -> ());
-      Ast_iterator.default_iterator.module_type self typ);
+      match typ.pmty_desc with
+      (* A bare S denotes a module type, never a compilation unit. M.S
+         references M in the module namespace. An alias (module M) instead
+         denotes a module path, and uses ordinary module binding resolution. *)
+      | Pmty_ident n -> qualified n.loc n.txt
+      | Pmty_alias n -> record n.loc (path n.txt)
+      | Pmty_functor (Named (n, argument), body) -> scoped (fun () ->
+          self.module_type self argument; bind n.txt "<local>";
+          self.module_type self body)
+      | _ -> Ast_iterator.default_iterator.module_type self typ);
+    signature = (fun self items -> scoped (fun () -> List.iter (self.signature_item self) items));
+    signature_item = (fun self item ->
+      match item.psig_desc with
+      | Psig_module md ->
+          let target = match md.pmd_type.pmty_desc with
+            | Pmty_alias n -> resolve (path n.txt) | _ -> "<local>" in
+          self.module_type self md.pmd_type; bind md.pmd_name.txt target
+      | Psig_recmodule modules ->
+          List.iter (fun md -> bind md.pmd_name.txt "<local>") modules;
+          List.iter (fun md -> self.module_type self md.pmd_type) modules
+      | Psig_modsubst ms ->
+          let target = resolve (path ms.pms_manifest.txt) in
+          record ms.pms_manifest.loc (path ms.pms_manifest.txt);
+          bind (Some ms.pms_name.txt) target
+      | Psig_open od ->
+          record od.popen_expr.loc (path od.popen_expr.txt);
+          opens := (resolve (path od.popen_expr.txt), tick ()) :: !opens
+      (* Module-type declarations do not shadow the module namespace.
+         Their RHS is walked via module_type above, as are Pwith_modtype RHSs. *)
+      | _ -> Ast_iterator.default_iterator.signature_item self item);
     case = (fun self case -> scoped (fun () ->
       self.pat self case.pc_lhs;
-      bind_values (pattern_names case.pc_lhs);
+      bind_patterns [case.pc_lhs];
       Option.iter (self.expr self) case.pc_guard;
       self.expr self case.pc_rhs));
     typ = (fun self t ->
-      (match t.ptyp_desc with Ptyp_constr (n, _) -> record n.loc (path n.txt) | _ -> ());
+      (match t.ptyp_desc with
+       | Ptyp_constr (n, _) -> record n.loc (path n.txt)
+       | Ptyp_package (n, _) -> qualified n.loc n.txt
+       | _ -> ());
       Ast_iterator.default_iterator.typ self t)
   } in
   iterator.structure iterator structure;

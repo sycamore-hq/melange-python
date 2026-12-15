@@ -75,7 +75,7 @@ def test_portable(source):
 
 @pytest.mark.parametrize('source,category,evidence', [
     ('Js.log "hi"', 'javascript_api', 'Js'),
-    ('open Js', 'javascript_api', 'open Js'),
+    ('open Js', 'javascript_api', 'Js'),
     ('let x = [%raw {| Unix |}]', 'raw_javascript', '[%raw'),
     ('[%%mel.raw "x"]', 'raw_javascript', '[%%mel.raw'),
     ('external f : int -> int = "f" [@@mel.variadic]', 'javascript_ffi', '[@@mel.variadic'),
@@ -524,3 +524,87 @@ def test_module_evidence_physical_lines_and_constructors(pinned_inventory, tmp_p
     assert entries['directive']['reason'].endswith('(line 2)')
     assert entries['constructor']['reason_category'] == 'excluded_stdlib'
     assert entries['local_constructor']['status'] == 'applicable'
+
+
+@pytest.mark.parametrize('module,alias,member,category', [
+    ('Js', 'J', 'log', 'javascript_api'),
+    ('Complex', 'C', 'zero', 'excluded_stdlib'),
+])
+@pytest.mark.parametrize('separator,line', [(' = ', 1), (' =\n  ', 2)])
+def test_module_alias_evidence_comes_from_ast(tmp_path, module, alias, member, category, separator, line):
+    tree = tmp_path / classifier.SOURCE
+    tree.mkdir(parents=True)
+    (tree / 'case.ml').write_text(f'module {alias}{separator}{module}\nlet value = {alias}.{member}')
+    entry = classifier.inventory(tmp_path)[0]
+    assert entry['status'] == 'skip'
+    assert entry['reason_category'] == category
+    assert repr(module) in entry['reason']
+    assert entry['reason'].endswith(f'(line {line})')
+
+
+@pytest.mark.parametrize('module,member,category', [
+    ('Js', 'log', 'javascript_api'),
+    ('Complex', 'zero', 'excluded_stdlib'),
+])
+def test_multiline_projection_evidence(tmp_path, module, member, category):
+    tree = tmp_path / classifier.SOURCE
+    tree.mkdir(parents=True)
+    (tree / 'case.ml').write_text(f'let value = {module}\n  .{member}')
+    entry = classifier.inventory(tmp_path)[0]
+    assert entry['reason_category'] == category
+    assert repr(f'{module}.{member}') in entry['reason']
+    assert entry['reason'].endswith('(line 1)')
+
+
+@pytest.mark.parametrize('body', [
+    'let answer (module React : S) = React.x',
+    'let answer package = match package with (module React : S) -> React.x',
+    'let answer package = let (module React : S) = package in React.x',
+    'let answer package = let module React = (val package : S) in React.x',
+    'let answer () = let module React = struct let x = 1 end in React.x',
+    'module F (React : S) = struct let answer = React.x end',
+])
+def test_local_module_binding_forms(tmp_path, body):
+    tree = tmp_path / classifier.SOURCE
+    tree.mkdir(parents=True)
+    source = 'module type S = sig val x : int end\n' + body
+    (tree / 'case.ml').write_text(source)
+    assert classifier.inventory(tmp_path)[0]['status'] == 'applicable'
+    assert classifier.classify(source)['status'] == 'applicable'
+
+
+@pytest.mark.parametrize('source', [
+    'module type React = sig val x : int end\nmodule F (X : React) = struct let x = X.x end',
+    'module type React = sig end\nmodule type Other = React',
+    'module type T = sig module type React = sig end module X : React end',
+    'module type S = sig module type React end\nmodule type React = sig end\n'
+    'module type T = S with module type React = React',
+    'module type S = sig module type React end\nmodule type React = sig end\n'
+    'module type T = S with module type React := React',
+    'module type T = sig module React : sig type t end module Alias = React end',
+    'module type F = functor (React : sig type t end) -> sig val x : React.t end',
+    'module type Parent = sig module React : sig module type T end end\n'
+    'module type Leaf = sig end\nmodule type Result = Parent with module type React.T = Leaf',
+])
+def test_module_type_namespace_is_separate(tmp_path, source):
+    tree = tmp_path / classifier.SOURCE
+    tree.mkdir(parents=True)
+    (tree / 'case.ml').write_text(source)
+    assert classifier.inventory(tmp_path)[0]['status'] == 'applicable'
+
+
+@pytest.mark.parametrize('source,category', [
+    ('module type React = sig end\nlet x = React.x', 'react'),
+    ('module type T = React.S', 'react'),
+    ('module type T = sig module Alias = React end', 'react'),
+    ('module type S = sig module type React end\nmodule type T = S with module type React = Js.S', 'javascript_api'),
+    ('module type S = sig val x : int end\nlet answer package =\n'
+     'let x = (match package with (module React : S) -> React.x) in React.x', 'react'),
+])
+def test_module_namespace_references_remain_external(tmp_path, source, category):
+    tree = tmp_path / classifier.SOURCE
+    tree.mkdir(parents=True)
+    (tree / 'case.ml').write_text(source)
+    entry = classifier.inventory(tmp_path)[0]
+    assert entry['status'] == 'skip'
+    assert entry['reason_category'] == category

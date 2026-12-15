@@ -86,17 +86,17 @@ def lexical_code(source: str) -> tuple[str, dict[int, str]]:
 # Each category names an authorized scope exclusion, never an implementation gap.
 RULES = [
     ('raw_javascript', r'\[\s*%%?\s*(?:mel\.)?raw\b', 'raw JavaScript extension'),
-    ('promises', r'\bJs\s*\.\s*Promise\b', 'JavaScript promise API'),
-    ('javascript_api', r'\b(?:Js|Dom|Node)\s*\.|\b(?:open|include)\s+(?:Js|Dom|Node)\b|\bmodule\s+[A-Z][\w\']*\s*=\s*(?:Js|Dom|Node)\b', 'JavaScript/DOM/Node API'),
+    ('promises', None, 'JavaScript promise API'),
+    ('javascript_api', None, 'JavaScript/DOM/Node API'),
     # Ppxlib also accepts the unqualified forms of mel.* extensions. These
     # handlers in compiler/ppx/melange_ppx.cppo.ml require the JS target.
     ('javascript_extension', r'\[\s*%%?\s*(?:mel\.)?(?:time|debugger|re|obj|external|node)\b', 'JavaScript-only PPX extension'),
     ('javascript_deriving', r'\[\s*@@?\s*deriving\b[^\]]*\bjsConverter\b', 'JavaScript converter derivation (generates JS FFI)'),
     ('javascript_ffi', r'\[\s*[@%]{1,3}\s*(?:mel\.(?!(?:module|send)\b(?!\.))[A-Za-z_][\w.]*|u\b)|##|#=', 'JavaScript FFI syntax'),
-    ('effects', r'\b(?:Effect|Thread|Condition)\s*\.|\b(?:open|include)\s+(?:Effect|Thread|Condition)\b|\beffect\s+[A-Z]', 'effects or concurrency outside M7'),
-    ('marshal', r'\bMarshal\b', 'Marshal outside M7'),
-    ('unix', r'\bUnix\b', 'Unix outside M7'),
-    ('str', r'\bStr\s*\.', 'Str outside M7'),
+    ('effects', r'\beffect\s+[A-Z]', 'effects or concurrency outside M7'),
+    ('marshal', None, 'Marshal outside M7'),
+    ('unix', None, 'Unix outside M7'),
+    ('str', None, 'Str outside M7'),
     ('react', r'\[\s*@{1,3}\s*(?:react\.component|JSX)\b', 'React/JSX dependency'),
     ('recursive_modules', r'\bmodule\s+rec\b', 'recursive modules unsupported (docs/unsupported.md)'),
 ]
@@ -131,7 +131,7 @@ def module_imports(code: str, literals: dict[int, str]):
 # These categories require a resolved external module, not merely its spelling.
 MODULE_CATEGORIES = {
     'promises': {'Js'}, 'javascript_api': {'Js', 'Dom', 'Node'},
-    'effects': {'Effect', 'Thread', 'Condition'}, 'marshal': {'Marshal'},
+    'effects': {'Effect', 'Thread', 'Condition', 'Domain'}, 'marshal': {'Marshal'},
     'unix': {'Unix'}, 'str': {'Str'},
 }
 
@@ -150,25 +150,33 @@ def source_references(source):
             (row.split('\t') for row in result.stdout.splitlines())]
 
 
-def exclusion(code: str, literals: dict[int, str], *, object_line=0, free_units=None, references=None):
+def exclusion(code: str, literals: dict[int, str], *, object_line=0, references=None):
     for category, pattern, explanation in RULES:
-        for match in re.finditer(pattern, code):
-            line = code.count(chr(10), 0, match.start()) + 1
-            if (references is not None and category in MODULE_CATEGORIES
-                    and not re.match(r'effect\s', match[0])
-                    and not any(loc == line and module_root(name) in MODULE_CATEGORIES[category]
-                                for loc, name in references)):
-                continue
-            return category, f'{explanation}: {match[0]!r} (line {line})'
+        if category in MODULE_CATEGORIES:
+            for line, name in references or []:
+                parts = name.split('.')
+                if parts[0] == 'Stdlib':
+                    parts = parts[1:]
+                root = parts[0] if parts else ''
+                if root not in MODULE_CATEGORIES[category]:
+                    continue
+                if category == 'promises' and parts[:2] != ['Js', 'Promise']:
+                    continue
+                if root == 'Domain' and (len(parts) < 2 or parts[1] not in {'spawn', 'join'}):
+                    continue
+                return category, f'{explanation}: {name!r} (line {line})'
+        if pattern is not None:
+            match = re.search(pattern, code)
+            if match:
+                line = code.count(chr(10), 0, match.start()) + 1
+                return category, f'{explanation}: {match[0]!r} (line {line})'
     if references is not None:
         for line, name in references:
             parts = name.split('.')
             category = None
             if module_root(name) in {'React', 'ReasonReact'}:
                 return 'react', f'Resolved React/JSX dependency: {name!r} (line {line})'
-            if parts[0] == 'Domain' and len(parts) > 1 and parts[1] in {'spawn', 'join'}:
-                category = 'effects'
-            elif parts[0] == 'Belt' and len(parts) > 1 and parts[1] not in BELT_MODULES:
+            if parts[0] == 'Belt' and len(parts) > 1 and parts[1] not in BELT_MODULES:
                 category = 'excluded_belt'
             elif parts[0].startswith('Belt_') and parts[0][5:] not in BELT_MODULES:
                 category = 'excluded_belt'
@@ -191,23 +199,11 @@ def exclusion(code: str, literals: dict[int, str], *, object_line=0, free_units=
         valid = value and all(part.isidentifier() and not keyword.iskeyword(part) for part in value.split('.'))
         if not valid or value in {'react', 'react-dom', 'fs', 'path', 'util', 'child_process'}:
             return 'javascript_module', f'JS/npm or unsupported module import: {payload!r} (line {line})'
-    # Keep qualified calls, opens and aliases visible, but not constructors.
-    for category, pattern, explanation in [
-        ('excluded_stdlib', r'\b(?:' + '|'.join(EXCLUDED_STDLIB) + r')\s*\.|\b(?:open|include)\s+(?:' + '|'.join(EXCLUDED_STDLIB) + r')\b|\bmodule\s+[A-Z][\w\']*\s*=\s*(?:' + '|'.join(EXCLUDED_STDLIB) + r')\b',
-         'Stdlib module outside selected M5 scope (docs/STDLIB_STATUS.md)'),
-    ]:
-        for match in re.finditer(pattern, code):
-            unit = re.search(r'(?:' + '|'.join(EXCLUDED_STDLIB) + r')\b', match[0])[0]
-            line = code.count(chr(10), 0, match.start()) + 1
-            resolved = references is None or any(loc == line and module_root(name) == unit for loc, name in references)
-            if resolved and (free_units is None or unit in free_units):
-                return category, f'{explanation}: {match[0]!r} (line {code.count(chr(10), 0, match.start()) + 1})'
+    for line, name in references or []:
+        if module_root(name) in EXCLUDED_STDLIB:
+            return 'excluded_stdlib', f'Stdlib module outside selected M5 scope (docs/STDLIB_STATUS.md): {name!r} (line {line})'
     if object_line:
         return 'excluded_stdlib', f'OCaml object runtime CamlinternalOO outside M5 scope: object/class declaration (line {object_line})'
-    for match in re.finditer(r'\bBelt\s*\.\s*([A-Z][\w]*)|\bBelt_([A-Z][\w]*)', code):
-        unit = 'Belt' if match[1] else 'Belt_' + match[2]
-        if references is None and (free_units is None or unit in free_units) and (match[1] or match[2]) not in BELT_MODULES:
-            return 'excluded_belt', f'Belt module outside selected M6 scope: {match[0]!r} (line {code.count(chr(10), 0, match.start()) + 1})'
     # OCaml built-in/runtime primitives are not JS FFI merely because external
     # syntax was used. Unadorned named globals in this upstream suite are JS.
     for match in re.finditer(r'\bexternal\b[^=]*=', code):
@@ -226,14 +222,14 @@ def exclusion(code: str, literals: dict[int, str], *, object_line=0, free_units=
     return None
 
 
-def classify(source: str, *, support: bool = False, object_line=0, free_units=None, references=None) -> dict:
+def classify(source: str, *, support: bool = False, object_line=0, references=None) -> dict:
     code, literals = lexical_code(source)
-    if references is None and (re.search(r'\b(?:React|ReasonReact|Belt(?:_\w+)?)\b', code)
-            or any(re.search(pattern, code) for category, pattern, _ in RULES
-                   if category in MODULE_CATEGORIES)
-            or any(re.search(r'\b' + name + r'\b', code) for name in EXCLUDED_STDLIB)):
+    module_names = set().union(*MODULE_CATEGORIES.values(), EXCLUDED_STDLIB,
+                               {'React', 'ReasonReact', 'Belt'})
+    if references is None and re.search(
+            r'\b(?:' + '|'.join(sorted(module_names)) + r'|Belt_\w+|Caml_\w+)\b', code):
         references = source_references(source)
-    found = exclusion(code, literals, object_line=object_line, free_units=free_units, references=references)
+    found = exclusion(code, literals, object_line=object_line, references=references)
     if support:
         detail = f'; implementation contains {found[1]}' if found else ''
         return dict(status='support', reason_category='support_module',
@@ -325,7 +321,7 @@ def inventory(root: Path = ROOT) -> list[dict]:
     entries = []
     for p in paths:
         support = p.name in HARNESS or (p in imported and p not in standalone)
-        entry = dict(path=p.relative_to(root).as_posix(), **classify(sources[p], support=support, object_line=object_lines[p], free_units=free_units[p], references=references[p]))
+        entry = dict(path=p.relative_to(root).as_posix(), **classify(sources[p], support=support, object_line=object_lines[p], references=references[p]))
         runtime_deps = set()
         for _, reference in references[p]:
             unit = reference.split('.')[0]
@@ -347,7 +343,7 @@ def inventory(root: Path = ROOT) -> list[dict]:
         entries.append(entry)
     # Follow source exclusions through imports, including helpers. Mt is
     # replaced by the Python harness (M6), so its Node implementation is exempt.
-    blocked = {p: exclusion(codes[p], lexical_code(sources[p])[1], object_line=object_lines[p], free_units=free_units[p], references=references[p]) for p in paths}
+    blocked = {p: exclusion(codes[p], lexical_code(sources[p])[1], object_line=object_lines[p], references=references[p]) for p in paths}
     blocked = {p: reason for p, reason in blocked.items() if reason and p.name not in HARNESS}
     changed = True
     while changed:

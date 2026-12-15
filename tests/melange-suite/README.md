@@ -21,11 +21,14 @@ the applicable denominator; NAT-828 owns execution.
    and output in imported modules. It does not count function, callback, lazy,
    class or functor bodies as executed tests. A separate AST pass finds concrete
    class declarations/object expressions (including deferred ones), without
-   mistaking class types for runtime objects. New library rules use free
-   unit references from ocamldep to retain locally shadowed module names.
-   A scoped AST reference pass resolves module aliases, opens and local opens
-   for Belt families, Domain concurrency operations and upstream Caml_* units.
-   Concrete local modules and functor parameters shadow external unit names.
+   mistaking class types for runtime objects. A scoped AST reference pass
+   resolves aliases, opens, local opens, unpacked modules and functor parameters.
+   Module API exclusions use the resolved name and physical reference line
+   directly. Regexes screen target syntax, not module-reference locations.
+   Module-type identifiers have their own namespace: bare S in X : S is not a
+   compilation-unit reference; M.S references the module prefix M. Module alias
+   paths in signatures are resolved in the module namespace.
+   ocamldep free units separately supply source dependency edges.
 4. Imported modules without standalone test entrypoints, plus Mt/Mt_global,
    are `support`. Unreferenced compile fixtures remain `applicable`, including
    empty files. A file with an authorized exclusion is `skip`; other tests
@@ -155,13 +158,36 @@ through the scoped AST resolver, preserving local modules and aliases.
 
 The other module-name rules were audited too. Js, Dom, Node, Unix, Marshal,
 Effect, Thread, Condition, Str and excluded Stdlib module matches now require
-resolved external references at the evidence line; local module declarations
+resolved external references (the initial regex-line guard is superseded by
+Round 5 below); local module declarations
 and uses do not suffice. Tests cover both standalone classification and the
 full inventory for portable local names. Bare variant constructors are not
 module references; qualified exception constructors and record labels are.
 The inspector maps locations to physical source lines so bundled #line
 fixtures retain accurate evidence. All status and reason-category counts are
 unchanged; the React fixture's reason now cites its line-9 attribute.
+
+## Round-5 AST/location correction
+
+External module evidence now comes directly from resolved AST names and their
+physical lines, without comparing a regex start line to an AST line. Single-
+and multiline aliases/projections therefore produce the same category, with
+evidence at the actual reference. Syntax-only exclusions remain lexical.
+
+Unpack patterns bind local module names after the RHS, before the function,
+match case or let body uses them. Local module expressions and both expression/
+module-type functor parameters preserve the same scope discipline. Module-type
+declarations and bare module-type identifiers do not bind or reference a
+compilation-unit module; qualified module-type prefixes and actual signature
+module aliases still use module binding resolution. Signature declarations have
+scoped module bindings; module-type constraint RHSs follow module-type rules.
+
+All 677 pinned paths, statuses and primary categories were compared before and
+after regeneration and are unchanged. The 215 updated reason strings now carry
+resolved references rather than regex fragments. The original sample and its
+initial reasons remain unchanged, and the final counts below still match the
+regenerated manifest. Regression coverage includes alias layouts, split
+projections, unpack binding forms and positive/negative namespace controls.
 
 ## Audit findings
 
