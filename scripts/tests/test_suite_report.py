@@ -158,7 +158,7 @@ def test_ci_publication():
     text = (ROOT / '.github/workflows/ci.yml').read_text()
     assert 'scripts/run_melange_suite.py' in text
     assert 'scripts/suite_report.py --output _build/melange-suite/test-dashboard.md --github-step-summary' in text
-    assert 'TMPDIR: ${{ runner.temp }}/opam-tmp' in text
+    assert 'TMPDIR: ${{ github.workspace }}/../opam-tmp' in text
     assert 'mkdir -p "$TMPDIR"' in text
     assert 'uses: actions/upload-artifact@v4' in text and 'if: always()' in text
     assert '_build/melange-suite/results.json' in text

@@ -9,7 +9,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     env:
-      TMPDIR: ${{ runner.temp }}/opam-tmp
+      TMPDIR: ${{ github.workspace }}/../opam-tmp
     steps:
       - name: Create safe temporary directory
         run: mkdir -p "$TMPDIR"
