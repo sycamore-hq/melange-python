@@ -65,7 +65,9 @@ def test_determinism_and_check(tmp_path):
     'external f : int -> int = "caml_abs_float"',
     "let x : 'a option = None",
     "let x = '\"' (* Unix *)",
-    'let x = Belt.Map.Int.empty',
+    'let x = Belt.List.map [] succ',
+    'let x = Domain.DLS.new_key (fun () -> 0)',
+    'let x = Mutex.create ()',
 ])
 def test_portable(source):
     assert classifier.classify(source)['status'] == 'applicable'
@@ -192,13 +194,14 @@ def test_free_module_references_and_internal_assertions(tmp_path):
 def test_pinned_parser_helpers_and_consumers(pinned_inventory):
     assert pinned_inventory['arith_parser.ml']['status'] == 'support'
     lexer = pinned_inventory['lexer_test.ml']
-    assert lexer['status'] == 'applicable'
+    assert lexer['status'] == 'skip'
+    assert lexer['reason_category'] == 'excluded_stdlib'
     assert str(classifier.SOURCE / 'arith_parser.ml') in lexer['support_deps']
     assert pinned_inventory['parser_api.ml']['status'] == 'support'
     parser_test = pinned_inventory['parser_api_test.ml']
     assert parser_test['status'] == 'skip'
-    assert parser_test['reason_category'] == 'javascript_ffi'
-    assert 'dependency compiler/jscomp/test/parser_api.ml:' in parser_test['reason']
+    assert parser_test['reason_category'] == 'excluded_stdlib'
+    assert 'Lexing.' in parser_test['reason']
     # Audit of the other imported initializer-only cases: declarations differ
     # from actual output, including output in eagerly initialized submodules.
     assert pinned_inventory['promise.ml']['status'] == 'support'
@@ -234,3 +237,76 @@ def test_ast_entrypoints_distinguish_initialization_from_tests(tmp_path):
         if is_test:
             expected.add(path)
     assert classifier.test_entrypoints(tmp_path, sorted(paths)) == expected
+
+
+@pytest.mark.parametrize('name,category', [
+    ('belt_result_alias_test.ml', 'excluded_belt'),
+    ('complex_test.ml', 'excluded_stdlib'),
+    ('argv_test.ml', 'excluded_stdlib'),
+    ('if_used_test.ml', 'excluded_stdlib'),
+    ('test_unsupported_primitive.ml', 'marshal'),
+    ('big_polyvar_test.ml', 'javascript_deriving'),
+])
+def test_audited_missed_exclusions(pinned_inventory, name, category):
+    assert pinned_inventory[name]['status'] == 'skip'
+    assert pinned_inventory[name]['reason_category'] == category
+
+
+def test_excluded_scope_tables():
+    import re
+    table = (ROOT / 'docs/STDLIB_STATUS.md').read_text()
+    excluded = set(re.findall(r'^\| (\w+) \|.*?\| unsupported \|', table, re.M))
+    assert excluded == set(classifier.EXCLUDED_STDLIB) | {'Marshal'}
+    for name in classifier.EXCLUDED_STDLIB:
+        assert classifier.classify(f'open {name}')['reason_category'] == 'excluded_stdlib'
+    assert classifier.classify('Domain.spawn f')['reason_category'] == 'effects'
+    assert classifier.classify('let perform x = x')['status'] == 'applicable'
+
+
+def test_scope_and_object_types(tmp_path):
+    tree = tmp_path / classifier.SOURCE
+    tree.mkdir(parents=True)
+    for name, source in {
+        'local.ml': 'module Complex = struct let x = 1 end\nlet x = Complex.x',
+        'types.ml': 'class type t = object method x : int end',
+        'objects.ml': 'let make () = object method x = 1 end',
+    }.items():
+        (tree / name).write_text(source)
+    entries = {Path(e['path']).name: e for e in classifier.inventory(tmp_path)}
+    assert entries['local.ml']['status'] == 'applicable'
+    assert entries['types.ml']['status'] == 'applicable'
+    assert entries['objects.ml']['reason_category'] == 'excluded_stdlib'
+
+
+def test_audit_document_and_specific_reasons():
+    import hashlib
+    import re
+    readme = ROOT / 'tests/melange-suite/README.md'
+    text = readme.read_text()
+    assert 'SPDX-License-Identifier: MIT' in text
+    for target in re.findall(r'\]\(([^)]+)\)', text):
+        if not target.startswith(('https://', 'http://', '#')):
+            assert (readme.parent / target.split('#')[0]).exists(), target
+    document = tomllib.loads((ROOT / classifier.OUTPUT).read_text())
+    documented = tomllib.loads(re.search(r'```toml\n(.*?)```', text, re.S)[1])
+    assert documented['summary'] == document['summary']
+    valid = {r[0] for r in classifier.RULES} | {'excluded_stdlib', 'excluded_belt'}
+    for entry in document['files']:
+        if entry['status'] == 'skip':
+            assert entry['reason_category'] in valid
+            assert re.search(r': .+\(line [1-9][0-9]*\)$', entry['reason'])
+    base = 'b591ece7c7a8cc3ef17e8c645ea868ecc6a16042'
+    before = tomllib.loads(subprocess.check_output(
+        ['git', 'show', f'{base}:tests/melange-suite/classification.toml'],
+        cwd=ROOT, text=True))
+    current = {e['path']: e for e in document['files']}
+    for status in ('applicable', 'skip'):
+        sample = sorted((e for e in before['files'] if e['status'] == status),
+                        key=lambda e: hashlib.sha256(e['path'].encode()).hexdigest())[:50]
+        rows = [line for line in text.splitlines() if line.startswith('| [compiler/')
+                and f') | {status} | ' in line]
+        assert len(rows) == 50
+        for row, entry in zip(rows, sample):
+            assert f'[{entry["path"]}]' in row
+            assert entry['reason'].replace('|', '&#124;') in row
+            assert row.endswith(f'| {current[entry["path"]]["status"]} |')

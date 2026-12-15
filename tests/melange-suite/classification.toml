@@ -10,14 +10,18 @@ source_directory = "compiler/jscomp/test"
 [summary]
 total = 677
 test_total = 625
-applicable = 303
-skip = 322
+applicable = 264
+skip = 361
 support = 52
 
 [summary.skip_by_reason]
+excluded_belt = 5
+excluded_stdlib = 32
 javascript_api = 184
+javascript_deriving = 5
 javascript_extension = 19
-javascript_ffi = 72
+javascript_ffi = 68
+marshal = 1
 promises = 5
 raw_javascript = 36
 react = 1
@@ -39,9 +43,9 @@ support_deps = ["compiler/jscomp/test/test_order.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/a_filename_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "dependency compiler/jscomp/test/ext_filename_test.ml: Stdlib module outside selected M5 scope (docs/STDLIB_STATUS.md): 'Filename.' (line 43)"
 support_deps = ["compiler/jscomp/test/ext_filename_test.ml", "compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -143,9 +147,9 @@ reason = "JavaScript/DOM/Node API: 'Node.' (line 5)"
 
 [[files]]
 path = "compiler/jscomp/test/argv_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "Stdlib module outside selected M5 scope (docs/STDLIB_STATUS.md): 'Arg.' (line 9)"
 
 [[files]]
 path = "compiler/jscomp/test/ari_regress_test.ml"
@@ -158,7 +162,7 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 path = "compiler/jscomp/test/arith_parser.ml"
 status = "support"
 reason_category = "support_module"
-reason = "Imported helper or Mt harness; no standalone test entrypoint"
+reason = "Imported helper or Mt harness; no standalone test entrypoint; implementation contains Stdlib module outside selected M5 scope (docs/STDLIB_STATUS.md): 'open Parsing' (line 13)"
 support_deps = ["compiler/jscomp/test/arith_syntax.ml"]
 
 [[files]]
@@ -220,16 +224,16 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/ast_abstract_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "javascript_deriving"
+reason = "JavaScript converter derivation (generates JS FFI): '[@@deriving jsConverter' (line 17)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/ast_js_mapper_poly_test.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '[@mel.as' (line 12)"
+reason_category = "javascript_deriving"
+reason = "JavaScript converter derivation (generates JS FFI): '[@@deriving jsConverter' (line 14)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -240,9 +244,9 @@ reason = "JavaScript-only PPX extension: '[%obj' (line 12)"
 
 [[files]]
 path = "compiler/jscomp/test/ast_mapper_defensive_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "javascript_deriving"
+reason = "JavaScript converter derivation (generates JS FFI): '[@@deriving  jsConverter' (line 16)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -296,9 +300,9 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 
 [[files]]
 path = "compiler/jscomp/test/belt_result_alias_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_belt"
+reason = "Belt module outside selected M6 scope: 'Belt.Result' (line 5)"
 
 [[files]]
 path = "compiler/jscomp/test/bench.ml"
@@ -314,9 +318,9 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 
 [[files]]
 path = "compiler/jscomp/test/big_polyvar_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "javascript_deriving"
+reason = "JavaScript converter derivation (generates JS FFI): '[@@deriving jsConverter' (line 303)"
 
 [[files]]
 path = "compiler/jscomp/test/block_alias_test.ml"
@@ -373,16 +377,16 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/bs_hashmap_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_belt"
+reason = "Belt module outside selected M6 scope: 'Belt.HashMap' (line 5)"
 support_deps = ["compiler/jscomp/test/array_data_util.ml", "compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/bs_hashset_int_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_belt"
+reason = "Belt module outside selected M6 scope: 'Belt.HashSet' (line 5)"
 support_deps = ["compiler/jscomp/test/array_data_util.ml", "compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -427,9 +431,9 @@ support_deps = ["compiler/jscomp/test/array_data_util.ml", "compiler/jscomp/test
 
 [[files]]
 path = "compiler/jscomp/test/bs_map_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_belt"
+reason = "Belt module outside selected M6 scope: 'Belt.Map' (line 14)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -461,9 +465,9 @@ support_deps = ["compiler/jscomp/test/array_data_util.ml", "compiler/jscomp/test
 
 [[files]]
 path = "compiler/jscomp/test/bs_poly_mutable_map_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_belt"
+reason = "Belt module outside selected M6 scope: 'Belt.MutableMap' (line 11)"
 support_deps = ["compiler/jscomp/test/array_data_util.ml", "compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -617,44 +621,44 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/class4_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "OCaml object runtime CamlinternalOO outside M5 scope: object/class declaration (line 9)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/class5_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "OCaml object runtime CamlinternalOO outside M5 scope: object/class declaration (line 9)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/class6_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "OCaml object runtime CamlinternalOO outside M5 scope: object/class declaration (line 10)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/class7_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "Stdlib module outside selected M5 scope (docs/STDLIB_STATUS.md): 'CamlinternalOO.' (line 20)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/class8_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "OCaml object runtime CamlinternalOO outside M5 scope: object/class declaration (line 6)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/class_fib_open_recursion_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "OCaml object runtime CamlinternalOO outside M5 scope: object/class declaration (line 9)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -709,9 +713,9 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/complex_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "Stdlib module outside selected M5 scope (docs/STDLIB_STATUS.md): 'open Complex' (line 3)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -859,9 +863,9 @@ reason = "JavaScript FFI syntax: '[@u' (line 48)"
 
 [[files]]
 path = "compiler/jscomp/test/digest_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "Stdlib module outside selected M5 scope (docs/STDLIB_STATUS.md): 'Digest.' (line 2)"
 support_deps = ["compiler/jscomp/test/ext_array_test.ml", "compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -893,9 +897,9 @@ reason = "JavaScript/DOM/Node API: 'Js.' (line 5)"
 
 [[files]]
 path = "compiler/jscomp/test/empty_obj.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "OCaml object runtime CamlinternalOO outside M5 scope: object/class declaration (line 1)"
 
 [[files]]
 path = "compiler/jscomp/test/epsilon_test.ml"
@@ -1040,7 +1044,7 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 path = "compiler/jscomp/test/ext_filename_test.ml"
 status = "support"
 reason_category = "support_module"
-reason = "Imported helper or Mt harness; no standalone test entrypoint"
+reason = "Imported helper or Mt harness; no standalone test entrypoint; implementation contains Stdlib module outside selected M5 scope (docs/STDLIB_STATUS.md): 'Filename.' (line 43)"
 support_deps = ["compiler/jscomp/test/ext_pervasives_test.ml", "compiler/jscomp/test/ext_string_test.ml", "compiler/jscomp/test/test_literals.ml"]
 
 [[files]]
@@ -1060,7 +1064,7 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 path = "compiler/jscomp/test/ext_pervasives_test.ml"
 status = "support"
 reason_category = "support_module"
-reason = "Imported helper or Mt harness; no standalone test entrypoint"
+reason = "Imported helper or Mt harness; no standalone test entrypoint; implementation contains Stdlib module outside selected M5 scope (docs/STDLIB_STATUS.md): 'Arg.' (line 67)"
 
 [[files]]
 path = "compiler/jscomp/test/ext_string_test.ml"
@@ -1404,9 +1408,9 @@ reason = "JavaScript/DOM/Node API: 'Js.' (line 26)"
 
 [[files]]
 path = "compiler/jscomp/test/gpr_1285_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "OCaml object runtime CamlinternalOO outside M5 scope: object/class declaration (line 10)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -1588,9 +1592,9 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/gpr_2250_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "OCaml object runtime CamlinternalOO outside M5 scope: object/class declaration (line 11)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -1703,8 +1707,8 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 [[files]]
 path = "compiler/jscomp/test/gpr_3142_test.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript FFI syntax: '[@mel.as' (line 7)"
+reason_category = "javascript_deriving"
+reason = "JavaScript converter derivation (generates JS FFI): '[@@deriving jsConverter' (line 12)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -2104,9 +2108,9 @@ reason = "Imported helper or Mt harness; no standalone test entrypoint; implemen
 
 [[files]]
 path = "compiler/jscomp/test/if_used_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "OCaml object runtime CamlinternalOO outside M5 scope: object/class declaration (line 1)"
 
 [[files]]
 path = "compiler/jscomp/test/ignore_test.ml"
@@ -2189,9 +2193,9 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/inline_regression_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "Stdlib module outside selected M5 scope (docs/STDLIB_STATUS.md): 'Filename.' (line 17)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -2534,9 +2538,9 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 
 [[files]]
 path = "compiler/jscomp/test/large_obj_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "OCaml object runtime CamlinternalOO outside M5 scope: object/class declaration (line 1)"
 
 [[files]]
 path = "compiler/jscomp/test/large_record_duplication_test.ml"
@@ -2560,9 +2564,9 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/lexer_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "Stdlib module outside selected M5 scope (docs/STDLIB_STATUS.md): 'Lexing.' (line 2)"
 support_deps = ["compiler/jscomp/test/arith_parser.ml", "compiler/jscomp/test/arith_syntax.ml", "compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -2574,9 +2578,9 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/libarg_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "Stdlib module outside selected M5 scope (docs/STDLIB_STATUS.md): 'Arg.' (line 23)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -2867,9 +2871,9 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 
 [[files]]
 path = "compiler/jscomp/test/obj_curry_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "OCaml object runtime CamlinternalOO outside M5 scope: object/class declaration (line 8)"
 
 [[files]]
 path = "compiler/jscomp/test/obj_literal_ppx.ml"
@@ -2892,15 +2896,15 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/obj_repr_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "OCaml object runtime CamlinternalOO outside M5 scope: object/class declaration (line 19)"
 
 [[files]]
 path = "compiler/jscomp/test/obj_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "OCaml object runtime CamlinternalOO outside M5 scope: object/class declaration (line 2)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -2965,16 +2969,16 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/opr_3576_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "OCaml object runtime CamlinternalOO outside M5 scope: object/class declaration (line 6)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/opr_4560_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "OCaml object runtime CamlinternalOO outside M5 scope: object/class declaration (line 6)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
@@ -3014,8 +3018,8 @@ support_deps = ["compiler/jscomp/test/nativeint.ml"]
 [[files]]
 path = "compiler/jscomp/test/parser_api_test.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "dependency compiler/jscomp/test/parser_api.ml: JavaScript FFI syntax: '[@@@mel.config' (line 1)"
+reason_category = "excluded_stdlib"
+reason = "Stdlib module outside selected M5 scope (docs/STDLIB_STATUS.md): 'Lexing.' (line 29)"
 support_deps = ["compiler/jscomp/test/mt.ml", "compiler/jscomp/test/parser_api.ml"]
 
 [[files]]
@@ -3322,22 +3326,22 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 
 [[files]]
 path = "compiler/jscomp/test/scanf_io.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "Stdlib module outside selected M5 scope (docs/STDLIB_STATUS.md): 'open Scanf' (line 1)"
 
 [[files]]
 path = "compiler/jscomp/test/scanf_reference_error_regression_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "Stdlib module outside selected M5 scope (docs/STDLIB_STATUS.md): 'open Scanf' (line 1)"
 support_deps = ["compiler/jscomp/test/mt.ml", "compiler/jscomp/test/mt_global.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/scanf_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "Stdlib module outside selected M5 scope (docs/STDLIB_STATUS.md): 'Scanf.' (line 6)"
 support_deps = ["compiler/jscomp/test/mt.ml", "compiler/jscomp/test/mt_global.ml"]
 
 [[files]]
@@ -3714,9 +3718,9 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 
 [[files]]
 path = "compiler/jscomp/test/test_filename.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "Stdlib module outside selected M5 scope (docs/STDLIB_STATUS.md): 'open Filename' (line 1)"
 
 [[files]]
 path = "compiler/jscomp/test/test_for_loop.ml"
@@ -3813,9 +3817,9 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 
 [[files]]
 path = "compiler/jscomp/test/test_internalOO.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "Stdlib module outside selected M5 scope (docs/STDLIB_STATUS.md): 'open Obj' (line 14)"
 
 [[files]]
 path = "compiler/jscomp/test/test_is_js.ml"
@@ -4038,8 +4042,8 @@ reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
 [[files]]
 path = "compiler/jscomp/test/test_simple_obj.ml"
 status = "skip"
-reason_category = "javascript_ffi"
-reason = "JavaScript external binding: \"console.log\" (line 1)"
+reason_category = "excluded_stdlib"
+reason = "OCaml object runtime CamlinternalOO outside M5 scope: object/class declaration (line 2)"
 
 [[files]]
 path = "compiler/jscomp/test/test_simple_pattern_match.ml"
@@ -4170,9 +4174,9 @@ reason = "JavaScript/DOM/Node API: 'Js.' (line 7)"
 
 [[files]]
 path = "compiler/jscomp/test/test_unsupported_primitive.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "marshal"
+reason = "Marshal runtime primitive outside M7: \"caml_output_value_to_buffer\" (line 8)"
 
 [[files]]
 path = "compiler/jscomp/test/test_while_closure.ml"
@@ -4197,7 +4201,7 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 path = "compiler/jscomp/test/testing.ml"
 status = "support"
 reason_category = "support_module"
-reason = "Imported helper or Mt harness; no standalone test entrypoint"
+reason = "Imported helper or Mt harness; no standalone test entrypoint; implementation contains Stdlib module outside selected M5 scope (docs/STDLIB_STATUS.md): 'open Scanf' (line 15)"
 
 [[files]]
 path = "compiler/jscomp/test/tfloat_record_test.ml"
@@ -4234,9 +4238,9 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/tscanf_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "Stdlib module outside selected M5 scope (docs/STDLIB_STATUS.md): 'open Scanf' (line 27)"
 support_deps = ["compiler/jscomp/test/mt.ml", "compiler/jscomp/test/mt_global.ml", "compiler/jscomp/test/testing.ml"]
 
 [[files]]
@@ -4254,9 +4258,9 @@ support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]
 path = "compiler/jscomp/test/unboxed_attribute_test.ml"
-status = "applicable"
-reason_category = "portable_ocaml"
-reason = "OCaml test/compile fixture; no authorized M7 exclusion matched"
+status = "skip"
+reason_category = "excluded_stdlib"
+reason = "Stdlib module outside selected M5 scope (docs/STDLIB_STATUS.md): 'Obj.' (line 18)"
 support_deps = ["compiler/jscomp/test/mt.ml"]
 
 [[files]]

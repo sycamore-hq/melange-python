@@ -43,12 +43,34 @@ let has_tests structure =
   iterator.structure iterator structure;
   !found
 
+let object_runtime_line structure =
+  let line = ref 0 in
+  let record loc =
+    if !line = 0 then line := loc.Location.loc_start.Lexing.pos_lnum
+  in
+  let iterator = { Ast_iterator.default_iterator with
+    expr = (fun self expression ->
+      (match expression.pexp_desc with
+       | Pexp_object _ -> record expression.pexp_loc
+       | _ -> ());
+      Ast_iterator.default_iterator.expr self expression);
+    structure_item = (fun self item ->
+      (match item.pstr_desc with
+       | Pstr_class _ -> record item.pstr_loc
+       | _ -> ());
+      Ast_iterator.default_iterator.structure_item self item)
+  } in
+  iterator.structure iterator structure;
+  !line
+
 let () =
-  Array.iteri (fun i filename -> if i > 0 then (
+  let objects = Array.length Sys.argv > 1 && Sys.argv.(1) = "--objects" in
+  Array.iteri (fun i filename -> if i > (if objects then 1 else 0) then (
     let channel = open_in filename in
     let structure = Fun.protect ~finally:(fun () -> close_in channel) (fun () ->
       let lexbuf = Lexing.from_channel channel in
       Location.init lexbuf filename;
       Parse.implementation lexbuf) in
-    Printf.printf "%s\t%b\n" filename (has_tests structure)
+    if objects then Printf.printf "%s\t%d\n" filename (object_runtime_line structure)
+    else Printf.printf "%s\t%b\n" filename (has_tests structure)
   )) Sys.argv
