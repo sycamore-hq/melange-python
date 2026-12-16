@@ -144,3 +144,6 @@ jscomp/core/lam_scc.mli
 # NAT-837: bin/melc.ml, bin/melc_cli.ml, bin/melc_cli.mli,
 # jscomp/core/js_config.ml and jscomp/core/js_config.mli (uniquely listed above)
 # implement the relocatable installed Python root and strict --where query.
+
+# NAT-837 Round 2: jscomp/core/lam_compile_python.ml (listed uniquely above)
+# shares guarded package-sibling/absolute lookup for eager and deferred imports.

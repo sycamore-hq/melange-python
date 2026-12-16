@@ -206,8 +206,8 @@ let module_imports ctx =
     not (valid_module_identifier name) || Py_ident.is_hard_keyword name in
   let imports = List.map (List.sort ~cmp:(fun (a, _) (b, _) -> String.compare a b) ctx.modules)
     ~f:(fun (name, alias) ->
-      let sibling = Py.Call (Py.Name "_mel_import_module",
-        [Py.Str ("." ^ name); Py.Name "__package__"]) in
+      let sibling = Py.Runtime ("caml_module.import_unit",
+        [Py.Str name; Py.Name "__package__"]) in
       if not (needs_importlib name) then
         let names = [(name, if name = alias then None else Some alias)] in
         Py.If (Py.Name "__package__",

@@ -22,7 +22,15 @@ def get(module, name):
 def import_unit(name, package):
     """Use the same sibling-first import rule as generated eager imports."""
     from importlib import import_module
-    return import_module('.' + name, package) if package else import_module(name)
+    if package:
+        try:
+            return import_module('.' + name, package)
+        except ModuleNotFoundError as exc:
+            # Only a missing sibling permits fallback. An import failure inside
+            # an existing sibling must propagate, preserving its identity/cause.
+            if exc.name != f"{package}.{name}":
+                raise
+    return import_module(name)
 
 
 def current(namespace):

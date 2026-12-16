@@ -771,3 +771,9 @@ the current target's directories. `bin/melc.ml` implements the installed-root
 query with missing-directory diagnostics and rejects accompanying compilation
 options. `bin/melc_cli.ml` and `.mli` expose parsed defaults for that contract
 and document it in CLI help. Original LGPL notices remain intact in every file.
+
+NAT-837 Round 2 routes packaged eager imports in `jscomp/core/lam_compile_python.ml`
+through `caml_module.import_unit`, also used for deferred aliases. The MIT runtime
+tries the package sibling first, falling back to the absolute import root only
+when ModuleNotFoundError.name matches that exact sibling. Inner dependency errors
+propagate. Stdlib/Belt artifacts rebuild through their compiler dependencies.

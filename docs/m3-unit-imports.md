@@ -146,7 +146,7 @@ Required globals still import eagerly. Erased aliases whose targets are absent
 from required globals resolve only on attribute access, using a PEP 562 module
 `__getattr__` and caching the result in module globals. This lets `-no-alias-deps`
 wrapper units import without their targets' Python implementations or side
-effects. Lazy imports use the same package-relative loader rule as eager imports
+effects. Lazy imports use the same sibling-first, absolute-fallback loader rule as eager imports
 and retain Python's canonical module identity. Unknown names raise
 `AttributeError`; failed target imports are not cached.
 

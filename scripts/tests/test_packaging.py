@@ -54,6 +54,11 @@ def test_installed_package(tmp_path):
     for artifact in ('Stdlib.py', 'Belt.py', 'melange_runtime', '.melange-python-cmj'):
         assert (root / artifact).exists()
     assert str(ROOT) not in str(root)
+    for unit in ('Stdlib', 'Belt'):
+        installed = root / (unit + '.py')
+        library = 'stdlib-py' if unit == 'Stdlib' else 'belt-py'
+        assert installed.read_bytes() == (ROOT / '_build/default' / library / 'dist' / installed.name).read_bytes()
+        assert 'caml_module.import_unit' in installed.read_text()
     env['PYTHONPATH'] = str(root)
     source = tmp_path / 'hello.ml'
     source.write_text('let () = print_endline "hello"\n')
@@ -109,6 +114,64 @@ def test_installed_package(tmp_path):
         assert run(sys.executable, 'Belt_check.py', cwd=tmp_path, env=env) == 'belt works\n'
         for output in tmp_path.glob('*.py'):
             assert str(ROOT) not in output.read_text()
+
+    # The old prefix no longer exists. Installed libraries stay on PYTHONPATH;
+    # user compilation units remain siblings, including in nested packages.
+    assert not prefix.exists()
+    for package in ('pkg', 'pkg.sub'):
+        directory = tmp_path.joinpath(*package.split('.'))
+        directory.mkdir(exist_ok=True)
+        (directory / '__init__.py').touch()
+        hello = directory / 'hello.ml'
+        hello.write_text('let () = print_int (Belt.List.length [1; 2])\n')
+        run(compiler, 'hello.ml', cwd=directory, env=env)
+        assert run(sys.executable, str(directory / 'Hello.py'), cwd=tmp_path, env=env) == '2'
+        assert run(sys.executable, '-m', package + '.Hello', cwd=tmp_path, env=env) == '2'
+        (directory / 'util.ml').write_text('let size xs = Belt.List.length xs\n')
+        hello.write_text('let () =\n'
+                         '  let n = Util.size (List.map ((+) 1) [1; 2]) in\n'
+                         '  try raise (Failure "caught") with Failure s -> Printf.printf "%d:%s\\n" n s\n')
+        run(compiler, 'util.ml', cwd=directory, env=env)
+        run(compiler, '-I', '.', 'hello.ml', cwd=directory, env=env)
+        for args in ((str(directory / 'Hello.py'),), ('-m', package + '.Hello')):
+            assert run(sys.executable, *args, cwd=tmp_path, env=env) == '2:caught\n'
+        # Erased module aliases are deferred: importing the wrapper must not
+        # import its target until its exported alias is accessed.
+        (directory / 'alias.ml').write_text('module Library = Belt\n')
+        run(compiler, '-no-alias-deps', 'alias.ml', cwd=directory, env=env)
+        assert 'caml_module.import_unit' in (directory / 'Alias.py').read_text()
+        lazy_probe = (f'import importlib, sys; a = importlib.import_module("{package}.Alias"); '
+                      'assert "Belt" not in sys.modules; '
+                      'assert a.Library.List.length({"hd": 1, "tl": {"hd": 2, "tl": 0}}) == 2; '
+                      'print("lazy works")')
+        assert run(sys.executable, '-c', lazy_probe, cwd=tmp_path, env=env) == 'lazy works\n'
+        # An explicit -I dependency compiled into the package retains sibling
+        # identity, even when a module with the same name exists on PYTHONPATH.
+        extra = tmp_path / ('extra_' + package.replace('.', '_'))
+        extra.mkdir()
+        (extra / 'util.ml').write_text('let size xs = 99\n')
+        run(compiler, 'util.ml', cwd=extra, env=env)
+        run(compiler, '-I', str(extra), 'hello.ml', cwd=directory, env=env)
+        shadow_env = dict(env, PYTHONPATH=os.pathsep.join((str(extra), str(root))))
+        assert run(sys.executable, '-m', package + '.Hello', cwd=tmp_path, env=shadow_env) == '2:caught\n'
+        # Even installed-library names can be shadowed by sibling units, as
+        # required by first-artifact lookup. Never mask a sibling's inner error.
+        sibling = directory / 'Belt.py'
+        (directory / 'belt.ml').write_text('module List = struct let length xs = 42 end\n')
+        (directory / 'shadow.ml').write_text('let () = print_int (Belt.List.length [1; 2])\n')
+        run(compiler, 'belt.ml', cwd=directory, env=env)
+        run(compiler, '-I', '.', 'shadow.ml', cwd=directory, env=env)
+        assert run(sys.executable, '-m', package + '.Shadow', cwd=tmp_path, env=env) == '42'
+        assert run(sys.executable, str(directory / 'Shadow.py'), cwd=tmp_path, env=env) == '42'
+        sibling.write_text('raise ModuleNotFoundError("inner failure", name="missing_inner_dependency")\n')
+        for probe in (f'import {package}.Hello',
+                      f'import {package}.Alias as a; a.Library'):
+            check = ('try:\n ' + probe + '\n'
+                     'except ModuleNotFoundError as exc:\n'
+                     ' assert exc.name == "missing_inner_dependency", exc\n'
+                     'else:\n raise AssertionError("sibling error was masked")\n')
+            run(sys.executable, '-c', check, cwd=tmp_path, env=env)
+        sibling.unlink()
 
     def fail(*flags, diagnostic):
         result = subprocess.run([compiler, *flags], cwd=tmp_path, env=env,
