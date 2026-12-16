@@ -281,3 +281,65 @@ def test_complete_posix_paths_share_one_failure_group(data, left, right):
     assert '### `Error: "<absolute-path>": failed` (2)' in markdown
     assert markdown.count('### `Error:') == 1
     assert left not in markdown and right not in markdown
+
+
+
+@pytest.mark.parametrize('quote', ['"', "'"])
+def test_quoted_paths_with_spaces_share_failure_group(data, quote):
+    for row, platform in zip(data[0]['results'][1:3], ['linux', 'macos']):
+        row['first_error'] = f'File {quote}/tmp/build {platform}/file.ml{quote}, line 7'
+    markdown = report.render(*data)[2]
+    assert f'### `File {quote}<absolute-path>{quote}, line 7` (2)' in markdown
+    assert 'build linux' not in markdown and 'build macos' not in markdown
+
+
+@pytest.mark.parametrize('quote', ['"', "'"])
+def test_multiple_quoted_space_paths_keep_intervening_text(quote):
+    text = f'{quote}/tmp/a b/x.ml{quote} vs {quote}/tmp/c d/y.ml{quote}'
+    assert report.diagnostic(text) == f'{quote}<absolute-path>{quote} vs {quote}<absolute-path>{quote}'
+
+
+@pytest.mark.parametrize('quote', ['"', "'"])
+def test_quoted_prose_normalizes_only_embedded_path_tokens(quote):
+    text = f'{quote}expected /foo/bar got /baz/qux{quote}'
+    assert report.diagnostic(text) == f'{quote}expected <absolute-path> got <absolute-path>{quote}'
+    text = f'{quote}see /tmp/a/b and /tmp/c/d{quote}'
+    assert report.diagnostic(text) == f'{quote}see <absolute-path> and <absolute-path>{quote}'
+
+
+@pytest.mark.parametrize('quote', ['"', "'"])
+def test_quoted_repository_root_and_relative_filename_with_spaces(monkeypatch, quote):
+    monkeypatch.setattr(report, 'ROOT', Path('/tmp/repo root'))
+    assert report.diagnostic(f'File {quote}/tmp/repo root/tests/a b.ml{quote}, line 7') == (
+        f'File {quote}tests/a b.ml{quote}, line 7')
+
+
+@pytest.mark.parametrize('quote', ['"', "'"])
+@pytest.mark.parametrize('text', ['</div>', '</span>', 'https://example.com/a b/c',
+                                 'https://example.com/a /b/c', 'file:///tmp/a b/c',
+                                 '/', '/.', '/~', '/+', '//', '/='])
+def test_quoted_tags_urls_and_operators_are_preserved(quote, text):
+    assert report.diagnostic(quote + text + quote) == quote + text + quote
+
+
+def test_contraction_does_not_swallow_single_quoted_path():
+    assert report.diagnostic("can't read '/tmp/a b/c.ml'") == "can't read '<absolute-path>'"
+
+
+@pytest.mark.parametrize('quote', ['"', "'"])
+def test_quoted_punctuation_unicode_and_spaces(quote):
+    path = '/tmp/build +@~=λ%/file name.ml'
+    assert report.diagnostic(quote + path + quote) == quote + '<absolute-path>' + quote
+
+
+@pytest.mark.parametrize('quote, root', [('"', '/tmp/repo "root"'), ("'", "/tmp/repo 'root'")])
+def test_escaped_quotes_in_repository_path(monkeypatch, quote, root):
+    monkeypatch.setattr(report, 'ROOT', Path(root))
+    escaped = (root + '/tests/a b.ml').replace(quote, '\\' + quote)
+    assert report.diagnostic(quote + escaped + quote) == quote + 'tests/a b.ml' + quote
+
+
+@pytest.mark.parametrize('quote, other', [('"', "'"), ("'", '"')])
+def test_other_quote_character_in_filename(quote, other):
+    assert report.diagnostic(f'{quote}/tmp/a{other} b/c.ml{quote}') == (
+        quote + '<absolute-path>' + quote)

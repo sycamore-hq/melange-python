@@ -39,15 +39,38 @@ def diagnostic(text):
     """Remove checkout/staging paths while preserving stable diagnostic content."""
     # Only multi-segment filesystem paths at diagnostic token boundaries.
     # Single-slash tokens, closing tags and URL slashes are diagnostic content.
-    def normalize(match):
-        path = match.group()
+    def normalize_path(path):
         prefix = str(ROOT) + '/'
         return path[len(prefix):] if path.startswith(prefix) else '<absolute-path>'
 
     # Consume entire path components, including POSIX filename punctuation.
     # Slashes separate components; diagnostic quoting/bracketing ends a token.
     segment = r"""[^\s/"'`()\[\]{}<>,;:]+"""
-    return re.sub(rf"""(?<![^\s"'(:])/(?:{segment}/)+{segment}""", normalize, text)
+    unquoted = rf"""(?<![^\s"'(:])/(?:{segment}/)+{segment}"""
+    # Match quoted paths/URLs as one token. Escaped quotes and the
+    # other quote character belong to its contents, never to the next token.
+    quoted = r'''(?P<quote>["'])(?P<content>(?:/|[A-Za-z][A-Za-z0-9+.-]*://)(?:\\.|(?!(?P=quote))[^\\\r\n])*)(?P=quote)'''
+
+    def normalize(match):
+        if match.group('quote') is None:
+            return normalize_path(match.group())
+        quote, content = match.group('quote', 'content')
+        if not content.startswith('/'):
+            return match.group()  # A quoted URL is never a filesystem path.
+        # A quoted path must start at the opening quote and have at least two
+        # nonempty components. Spaces/punctuation inside it are filename data.
+        if re.fullmatch(r'/[^/\r\n]+(?:/[^/\r\n]+)+', content):
+            # Decode diagnostic quote/backslash escapes for repository-prefix
+            # matching, including checkouts whose names contain spaces/quotes.
+            path = re.sub(r'\\([\\' + quote + r'])', r'\1', content)
+            content = normalize_path(path)
+            content = content.replace('\\', '\\\\').replace(quote, '\\' + quote)
+        else:
+            # Single-slash operators are not multi-segment filesystem paths.
+            content = re.sub(unquoted, lambda m: normalize_path(m.group()), content)
+        return quote + content + quote
+
+    return re.sub(quoted + '|' + unquoted, normalize, text)
 
 
 def inline_code(text):
