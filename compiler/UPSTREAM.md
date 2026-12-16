@@ -748,8 +748,16 @@ PPX cookies. The command default is initialized once; source-level flag
 reparsing preserves the selected target. Root runtest explicitly includes the
 project-owned compiler tests in the vendored workspace.
 
-The package also installs five files below `doc/melange-python/`: README,
-the MIT LICENSE, COPYING, COPYING.LESSER and LICENSE.python-backend. This
+The package also installs six files below `doc/melange-python/`: README,
+the MIT LICENSE, COPYING, COPYING.LESSER, LICENSE.python-backend, and the
+unchanged upstream copyright notice and linking exception at `compiler/LICENSE`. This
 directory is separate from upstream `doc/melange/`. Build metadata requires
 Python through conf-python-3 and links the pinned menhirLib directly; it does
 not require the Menhir generator.
+
+NAT-836 Round 3 installs `compiler/LICENSE` unchanged at
+`doc/melange-python/compiler/LICENSE`, preserving the relative reference from
+the installed root LICENSE. A recursive inspection of the pinned expanded
+`vendor/melange-compiler-libs/` found no additional COPYING or LICENSE files
+at any depth. The installed-prefix regression compares the upstream notice
+bytes with the source file. No imported compiler source was changed.

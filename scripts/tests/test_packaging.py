@@ -29,6 +29,10 @@ def test_installed_package(tmp_path):
     assert '/bin/melpy"' in manifest and '/bin/melpy-ppx"' in manifest
     prefix = tmp_path / 'prefix'
     run('dune', 'install', 'melange-python', '--prefix', str(prefix))
+    # Preserve the upstream copyright notice and LGPL linking exception,
+    # including the relative path referenced by the installed root LICENSE.
+    installed_notice = prefix / 'doc/melange-python/compiler/LICENSE'
+    assert installed_notice.read_bytes() == (ROOT / 'compiler/LICENSE').read_bytes()
     compiler = str(prefix / 'bin/melpy')
     env = os.environ.copy()
     env.pop('MELANGELIB', None)

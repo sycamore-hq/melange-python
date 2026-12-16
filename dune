@@ -17,7 +17,8 @@
 (install
  (package melange-python)
  (section doc)
- (files compiler/COPYING compiler/COPYING.LESSER compiler/LICENSE.python-backend))
+ (files compiler/COPYING compiler/COPYING.LESSER compiler/LICENSE.python-backend
+        (compiler/LICENSE as compiler/LICENSE)))
 
 ; Project-owned compiler unit tests remain part of root make test.
 (alias
