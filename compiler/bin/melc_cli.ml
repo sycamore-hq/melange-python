@@ -459,7 +459,7 @@ let store_occurrences =
   repeatable_flag (Arg.info [ "bin-annot-occurrences" ] ~doc)
 
 let target =
-  let doc = "Code generation target: javascript (default) or python" in
+  let doc = "Code generation target: javascript or python (default: Python for melpy, JavaScript for melc)" in
   Arg.(value & opt (some string) None & info [ "target" ] ~doc ~docv:"TARGET")
 
 module Compat = struct

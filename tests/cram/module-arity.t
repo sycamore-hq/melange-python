@@ -21,8 +21,8 @@ Python metadata preserves arity without importing JavaScript optimization IR.
   > val make_adder : int -> (int -> int)
   > val add : int -> int -> int
   > ML
-  $ melpy -I . b.mli
-  $ melpy -I . b.ml > b.js
+  $ melpy --target js -I . b.mli
+  $ melpy --target js -I . b.ml > b.js
   $ cp b.cmj saved.cmj
   $ melpy -I . --target python --mel-cross-module-opt b.ml
   $ cmp b.cmj saved.cmj

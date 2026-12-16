@@ -20,9 +20,15 @@
  (modules melppx)
  (libraries melange.ppx ppxlib))
 
-(executables
- (names melpy_main melc_main)
- (public_names melpy melc)
+(executable
+ (name melc_main)
+ (public_name melc)
  (package melange)
- (modules melpy_main melc_main)
+ (modules melc_main)
+ (libraries melange_driver))
+
+; Installed by the root melange-python package, outside this vendored project.
+(executable
+ (name melpy_main)
+ (modules melpy_main)
  (libraries melange_driver))

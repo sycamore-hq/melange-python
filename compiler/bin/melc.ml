@@ -10,6 +10,7 @@
 (*                                                                     *)
 (***********************************************************************)
 
+(* Local Python backend changes: LGPL-2.1-or-later. *)
 open Melange_compiler_libs
 open Melstd
 
@@ -74,6 +75,15 @@ let process_file sourcefile
   | Unknown ->
     raise (Arg.Bad ("don't know what to do with " ^ sourcefile))
 
+
+let python_driver =
+  match Filename.basename Sys.argv.(0) with
+  | "melpy" | "melpy.exe" | "melpy_main.exe" -> true
+  | _ -> false
+
+let default_target =
+  if python_driver then Melangelib.Js_config.Python
+  else Melangelib.Js_config.Javascript
 
 let ppf = Format.err_formatter
 
@@ -360,7 +370,8 @@ let main: Melc_cli.t -> _ Cmdliner.Term.ret
       Js_config.no_version_header := bs_no_version_header;
     if bs_diagnose then Js_config.diagnose := bs_diagnose;
     (match target with
-    | None | Some ("javascript" | "js") ->
+    | None -> Js_config.emit_target := default_target
+    | Some ("javascript" | "js") ->
         Js_config.emit_target := Js_config.Javascript
     | Some ("python" | "py") -> Js_config.emit_target := Js_config.Python
     | Some other ->
@@ -368,7 +379,9 @@ let main: Melc_cli.t -> _ Cmdliner.Term.ret
           (Arg.Bad
              ("invalid --target " ^ other ^ " (expected javascript or python)")));
     As_ppx.explicit_target :=
-      (match target with None -> None | Some _ -> Some !Js_config.emit_target);
+      (match target with
+      | None when not python_driver -> None
+      | _ -> Some !Js_config.emit_target);
     if where then print_standard_library ();
     if verbose then begin
       Log.set_level Verbose;
@@ -431,7 +444,7 @@ let main: Melc_cli.t -> _ Cmdliner.Term.ret
 let melc_cmd =
   let open Cmdliner in
   let doc = "the Melange compiler" in
-  let info = Cmd.info "melc" ~doc in
+  let info = Cmd.info (if python_driver then "melpy" else "melc") ~doc in
   Cmd.v info Term.(ret (const main $ Melc_cli.cmd))
 
 (** parse flags in @mel.config *)

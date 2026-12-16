@@ -1,0 +1,53 @@
+<!-- SPDX-License-Identifier: MIT -->
+
+# ADR 0005: Packaging names
+
+## Status
+
+Accepted for NAT-836, following the technical decisions' Package and release
+section and the NAT-753 toolchain pin.
+
+## Decision
+
+| Distribution or installed name | Contract and coexistence with upstream |
+| --- | --- |
+| opam `melange-python` | Independent package metadata; never owns the upstream `melange` package. Compiler license: `LGPL-2.1-or-later`; original upstream notices remain intact. |
+| `bin/melpy` | Python is the default target. `melpy foo.ml` emits `Foo.py`. Explicit `--target python` and `--target js` remain supported. Upstream owns `melc`, so the binaries can coexist. |
+| `bin/melpy-ppx` | The installed standalone PPX; upstream owns `melppx`. Compiler target context selects Python when invoked by melpy. Standalone invocation retains upstream's JS fallback; use `--target python` for standalone Python rewriting. |
+| findlib `melange-python.py` | The Py interface and implementation, below `lib/melange-python/py`. A META subpackage exposes this name. All future public libraries must use `melange-python.*`; this package never claims `melange` or `melange.*`. |
+| `lib/melange-python/python` | Python Stdlib interfaces, implementations and CMJ metadata. Compiler lookup uses this directory and its `.melange-python-cmj` subdirectory. |
+| `lib/melange-python/js/stdlib`, `lib/melange-python/js/runtime` | Private JavaScript compilation artifacts for `melpy --target js`, without installing upstream findlib names or writing `lib/melange/`. |
+| Python distribution `melange-runtime` | Import package `melange_runtime`, MIT, Python >= 3.12; distributed separately from opam. The two spellings follow Python distribution/import conventions and do not claim upstream's opam or JS runtime names. |
+
+Root `dune-project` generates the committed `melange-python.opam`. Dependencies
+use the verified versions in `scripts/setup-dev.sh`. OCaml is constrained to
+`>= "5.3.0" & < "5.4"`: OCaml 5.3.x, with the single approved development
+and CI toolchain OCaml 5.3.0, Melange 7.0.1-53 at
+`ddc1436070616766f45e5000b7822c7156c36515`, and compiler-libs at
+`7bac456ba90ad3252a9afda6cf304a06bc8baf09`. No dependency on opam `melange`
+is needed; all compiler libraries are built from the vendored source.
+
+## Vendored workspace
+
+`compiler/dune-project` remains the upstream development project. Its public
+`melc`, `melppx`, `melange` and `melange.*` targets support `--root compiler`
+and the unchanged upstream JS tests. Internal `melc` retains its JavaScript
+default and both explicit targets. These upstream names are never installed
+by `dune build -p melange-python @install`.
+
+The root marks `compiler/` as vendored so package selection can build its local
+dependencies. Root `(package melange-python)` install stanzas publish the
+private `melpy_main.exe` as `melpy` and the rewriter as `melpy-ppx`.
+The compiler libraries remain private to the executable. `packaging.inc`
+explicitly lists library artifacts to avoid installing an upstream namespace.
+When adding Stdlib artifacts, update this list alongside `stdlib-py/dune.inc`.
+
+## Verification
+
+`scripts/tests/test_packaging.py` builds the package, checks strict opam lint,
+regenerates the opam file, rejects install collisions, and installs into a
+fresh prefix. It compiles and executes Python with the default and explicit
+Python targets and JavaScript with the explicit JS target, using the installed
+compiler and its own libraries. `tests/cram/filenames.t` compares internal
+melc's JS default with explicit JS. The upstream suite checks the independent
+vendored workspace. `make check-no-js` verifies unchanged upstream sources.

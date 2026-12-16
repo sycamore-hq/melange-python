@@ -73,8 +73,15 @@ obsolete: upstream Dune libraries expose their own in-tree interfaces.
 
 The driver build shares one CLI library between `melpy` and `melc`; `melc`
 is required by Dune's Melange extension to build the in-tree libraries.
-Both retain the upstream JavaScript default and explicit `--target python`
-and `--target js` flags. The fixed Python `git_commit.ml` is retained instead
+`melc` retains the upstream JavaScript default; NAT-836 makes `melpy` default
+ to Python. Both support explicit `--target python` and `--target js` flags.
+The root `melange-python` package installs the private `melpy_main.exe` as
+`melpy` and `melppx.exe` as `melpy-ppx` using root install stanzas; the
+vendored project's `melc`, `melppx`, and `melange.*` public names remain
+available exclusively to development/upstream builds. `bin/melc.ml` selects
+the default from the entry point and supplies Python context to PPX calls;
+`bin/melc_cli.ml` documents both defaults. `bin/dune` separates the private
+Python executable from the upstream public compiler. The fixed Python `git_commit.ml` is retained instead
 of upstream's generated Git metadata rule.
 
 `compiler/dune` uses release CPPO definitions in development builds, excludes
@@ -719,3 +726,12 @@ NAT-813 Round 4 reports nativeint normalization overflow as a located compiler
 error, including literal expressions in attribute payloads skipped by the
 invariant visitor. The expression/pattern source location is passed explicitly;
 JavaScript continues to bypass Python nativeint normalization.
+
+## Packaging names (NAT-836)
+
+The root marks `compiler/` vendored so `-p melange-python` builds its local
+private dependencies without installing upstream packages. Root install rules
+export only `melpy`, `melpy-ppx`, and `lib/melange-python/` artifacts.
+`jscomp/core/js_config.ml` resolves installed melpy libraries below that
+namespace, selecting Python or JavaScript directories after CLI target selection.
+The internal melc lookup remains unchanged. See ADR 0005 for the public contract.

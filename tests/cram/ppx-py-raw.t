@@ -170,7 +170,7 @@ Legacy JS raw in a separately preprocessed AST cannot become Python raw.
   > let x : int = [%mel.raw "1 + 2"]
   > [%%mel.raw "var y = 3;"]
   > ML
-  $ melpy --as-pp valid_js.ml > valid_js.ast
+  $ melpy --target js --as-pp valid_js.ml > valid_js.ast
   $ melppx --target js valid_js.ast valid_js.pp.ml
   $ melpy --target python --mel-cmi-only valid_js.pp.ml
   File "valid_js.ml", line 1, characters 14-32:

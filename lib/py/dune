@@ -3,6 +3,7 @@
  (targets Py.cmi)
  (deps py.mli (alias ../../compiler/project-libs)
        (glob_files ../../stdlib-py/dist/*.cmi)
+       ../../stdlib-py/dist/.melange-python-cmj/stdlib.cmj
        )
  (action
   (setenv MELANGELIB "%{workspace_root}/stdlib-py/dist:%{workspace_root}/stdlib-py/dist/.melange-python-cmj"
@@ -12,6 +13,7 @@
  (targets Py.py (dir .melange-python-cmj))
  (deps py.ml py.mli Py.cmi (alias ../../compiler/project-libs)
        (glob_files ../../stdlib-py/dist/*.cmi)
+       ../../stdlib-py/dist/.melange-python-cmj/stdlib.cmj
        )
  (action
   (setenv MELANGELIB "%{workspace_root}/stdlib-py/dist:%{workspace_root}/stdlib-py/dist/.melange-python-cmj"
@@ -19,7 +21,7 @@
     (run python3 %{dep:../../scripts/run-python-compiler.py} %{bin:melpy} --target python -I . -o Py.py py.ml)))))
 
 (install
- (package melange_python)
+ (package melange-python)
  (section lib)
  (files (Py.cmi as py/Py.cmi)
         (Py.py as py/Py.py) (py.mli as py/py.mli)

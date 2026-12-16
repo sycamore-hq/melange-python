@@ -3,7 +3,7 @@
 # Run make test-upstream for the full pinned upstream blackbox suite.
 set -eu
 cd "$(dirname "$0")/.."
-dune build compiler/bin/melpy_main.exe @compiler/project-libs
+dune build compiler/bin/melpy_main.exe @@compiler/project-libs
 root=$(pwd)
 export MELANGELIB="$root/_build/default/compiler/jscomp/stdlib/.stdlib.objs/melange:$root/_build/default/compiler/jscomp/runtime/.js.objs/melange"
 tmp=$(mktemp -d)
