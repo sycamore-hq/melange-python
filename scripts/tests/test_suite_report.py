@@ -261,3 +261,23 @@ def test_parsed_commonmark_code_text(diagnostic):
 def test_report_preserves_space_mismatch(data):
     data[0]['results'][1]['first_error'] = 'FAIL "a  b" vs "a b"'
     assert '### `FAIL "a  b" vs "a b"` (1)' in report.render(*data)[2]
+
+
+
+@pytest.mark.parametrize('left, right', [
+    ('build+linux/file.ml', 'build+macos/file.ml'),
+    ('user@linux/file.ml', 'user@macos/file.ml'),
+    ('~linux/file.ml', '~macos/file.ml'),
+    ('build=linux/file.ml', 'build=macos/file.ml'),
+    ('build+linux/@user/~cache/file.ml', 'build+macos/@user/~cache/file.ml'),
+    ('build/file+linux@~=.ml', 'build/file+macos@~=.ml'),
+    ('build%linux/file.ml', 'build%macos/file.ml'),
+    ('λ-linux/file.ml', 'λ-macos/file.ml'),
+])
+def test_complete_posix_paths_share_one_failure_group(data, left, right):
+    data[0]['results'][1]['first_error'] = f'Error: "/tmp/{left}": failed'
+    data[0]['results'][2]['first_error'] = f'Error: "/tmp/{right}": failed'
+    markdown = report.render(*data)[2]
+    assert '### `Error: "<absolute-path>": failed` (2)' in markdown
+    assert markdown.count('### `Error:') == 1
+    assert left not in markdown and right not in markdown

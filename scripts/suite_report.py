@@ -44,8 +44,10 @@ def diagnostic(text):
         prefix = str(ROOT) + '/'
         return path[len(prefix):] if path.startswith(prefix) else '<absolute-path>'
 
-    return re.sub(r"(?<![^\s\"'(:])/(?:[A-Za-z0-9._-]+/)+[A-Za-z0-9._-]+",
-                  normalize, text)
+    # Consume entire path components, including POSIX filename punctuation.
+    # Slashes separate components; diagnostic quoting/bracketing ends a token.
+    segment = r"""[^\s/"'`()\[\]{}<>,;:]+"""
+    return re.sub(rf"""(?<![^\s"'(:])/(?:{segment}/)+{segment}""", normalize, text)
 
 
 def inline_code(text):
