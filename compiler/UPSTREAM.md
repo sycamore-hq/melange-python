@@ -761,3 +761,13 @@ the installed root LICENSE. A recursive inspection of the pinned expanded
 `vendor/melange-compiler-libs/` found no additional COPYING or LICENSE files
 at any depth. The installed-prefix regression compares the upstream notice
 bytes with the source file. No imported compiler source was changed.
+
+## Installed Python libraries (NAT-837)
+
+`jscomp/core/js_config.ml` and `.mli` expose the executable-relative Python
+import root and identify the driver using its real executable path, including
+symlinks. Internal melc retains its existing default lookup; melpy selects only
+the current target's directories. `bin/melc.ml` implements the installed-root
+query with missing-directory diagnostics and rejects accompanying compilation
+options. `bin/melc_cli.ml` and `.mli` expose parsed defaults for that contract
+and document it in CLI help. Original LGPL notices remain intact in every file.
