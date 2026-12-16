@@ -85,7 +85,25 @@ def diagnostic(text):
             content = re.sub(unquoted, normalize_unquoted, content)
         return quote + content + quote
 
-    return re.sub(quoted + '|' + unquoted, normalize, text)
+    # Explicit compiler/traceback locations identify a filename unambiguously,
+    # including punctuation that would be diagnostic prose elsewhere. Process
+    # them first and protect their contents from the general heuristic below.
+    location = r'''\bFile\s+(?P<loc_quote>["'])(?P<loc_content>(?:\\.|(?!(?P=loc_quote))[^\\\r\n])+)(?P=loc_quote)(?=\s*,\s*lines?\s+\d+\b)'''
+    pieces, cursor = [], 0
+    for match in re.finditer(location, text):
+        pieces.append(re.sub(quoted + '|' + unquoted, normalize, text[cursor:match.start()]))
+        header = match.group()
+        quote, content = match.group('loc_quote', 'loc_content')
+        path = re.sub(r'\\([\\' + quote + r'])', r'\1', content)
+        if path.startswith('/'):
+            content = normalize_path(path).replace('\\', '\\\\').replace(quote, '\\' + quote)
+            start = match.start('loc_content') - match.start()
+            end = match.end('loc_content') - match.start()
+            header = header[:start] + content + header[end:]
+        pieces.append(header)
+        cursor = match.end()
+    pieces.append(re.sub(quoted + '|' + unquoted, normalize, text[cursor:]))
+    return ''.join(pieces)
 
 
 def inline_code(text):

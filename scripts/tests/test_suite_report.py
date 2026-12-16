@@ -420,3 +420,51 @@ def test_known_checkout_prefix_handles_nonword_filename_component(monkeypatch):
 def test_quoted_diagnostic_delimiters_are_preserved(quote, suffix):
     assert report.diagnostic(f'FAIL {quote}/a/b{suffix}{quote}') == (
         f'FAIL {quote}<absolute-path>{suffix}{quote}')
+
+
+@pytest.mark.parametrize('quote', ['"', "'"])
+@pytest.mark.parametrize('suffix', [', line 7', ', lines 7-9', ', line 7, in run'])
+@pytest.mark.parametrize('punctuation', [',', ';', ':', '<', '>', ' ', '"', "'", '\\'])
+def test_explicit_locations_normalize_entire_filename(data, quote, suffix, punctuation):
+    for row, platform in zip(data[0]['results'][1:3], ['linux', 'macos']):
+        path = f'/tmp/build{punctuation}{platform}/file.ml'
+        escaped = path.replace('\\', '\\\\').replace(quote, '\\' + quote)
+        row['first_error'] = f'File {quote}{escaped}{quote}{suffix}'
+    markdown = report.render(*data)[2]
+    assert f'### `File {quote}<absolute-path>{quote}{suffix}` (2)' in markdown
+    assert markdown.count('### `File ') == 1
+
+
+@pytest.mark.parametrize('quote', ['"', "'"])
+@pytest.mark.parametrize('root', ['/tmp/repo,root', '/tmp/repo;root', '/tmp/repo:root',
+                                 '/tmp/repo root', '/tmp/repo "root"', "/tmp/repo 'root'"])
+def test_explicit_location_checkout_prefix_with_punctuation(monkeypatch, quote, root):
+    monkeypatch.setattr(report, 'ROOT', Path(root))
+    path = root + '/tests/file,semi;colon:angle<> space.ml'
+    escaped = path.replace('\\', '\\\\').replace(quote, '\\' + quote)
+    assert report.diagnostic(f'File {quote}{escaped}{quote}, lines 7-9') == (
+        f'File {quote}tests/file,semi;colon:angle<> space.ml{quote}, lines 7-9')
+
+
+@pytest.mark.parametrize('quote', ['"', "'"])
+@pytest.mark.parametrize('filename', ['tests/foo.ml', '<stdin>', '<string>',
+                                     'tests/folder /tmp/embedded.ml',
+                                     'https://example.com/a /tmp/embedded.ml'])
+def test_nonabsolute_explicit_location_is_verbatim(quote, filename):
+    text = f'File {quote}{filename}{quote}, line 1'
+    assert report.diagnostic(text) == text
+
+
+@pytest.mark.parametrize('quote', ['"', "'"])
+def test_multiple_explicit_locations_preserve_surrounding_diagnostics(quote):
+    left = f'File {quote}/tmp/a,b/f.ml{quote}, line 7'
+    right = f'File {quote}/tmp/c:d/f.ml{quote}, lines 8-9'
+    text = f'FAIL {quote}/ vs /.{quote}; {left}; {right}; /tmp/other/file.ml'
+    assert report.diagnostic(text) == (
+        f'FAIL {quote}/ vs /.{quote}; File {quote}<absolute-path>{quote}, line 7; '
+        f'File {quote}<absolute-path>{quote}, lines 8-9; <absolute-path>')
+
+
+@pytest.mark.parametrize('path', ['/', '/+/+', '/tmp/a / b/f.ml'])
+def test_explicit_location_does_not_use_general_component_heuristic(path):
+    assert report.diagnostic(f'File "{path}", line 7') == 'File "<absolute-path>", line 7'
