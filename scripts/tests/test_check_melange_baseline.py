@@ -189,7 +189,8 @@ def test_header_only_update_remains_header_only_without_new_passes(tmp_path, inp
     assert path.read_bytes() == HEADER.encode()
 
 
-def test_make_update_committed_baseline_zero_diff(tmp_path):
+@pytest.mark.parametrize('grow', [False, True])
+def test_make_update_committed_baseline_zero_diff(tmp_path, grow):
     shutil.copy(ROOT / 'Makefile', tmp_path)
     (tmp_path / 'scripts').mkdir()
     (tmp_path / 'tests/melange-suite').mkdir(parents=True)
@@ -200,11 +201,38 @@ def test_make_update_committed_baseline_zero_diff(tmp_path):
     path = tmp_path / 'tests/melange-suite/baseline.txt'
     original = path.read_bytes()
     lines = original.decode().splitlines()
-    assert lines[0] + '\n' == HEADER and len(lines[1:]) == 239
+    assert lines[0] + '\n' == HEADER
+    paths = lines[1:]
+    assert paths
+    count = len(paths)
     (tmp_path / '_build/melange-suite/results.json').write_text(json.dumps({
         'results': [dict(path=p, status='pass') for p in lines[1:]]}))
-    run = subprocess.run(['make', 'update-baseline', f'PYTHON={sys.executable}'], cwd=tmp_path,
-                         text=True, capture_output=True)
-    assert run.returncode == 0, run.stdout + run.stderr
-    assert '239 files, 0 regressions, 0 newly passing' in run.stdout
-    assert path.read_bytes() == original
+    if grow:
+        # A new applicable pass grows today's baseline to 240 paths. Keep the
+        # assertions relative so future legitimate baseline updates stay valid.
+        new = 'tests/nat830_new_pass.ml'
+        assert new not in paths
+        manifest = tmp_path / 'tests/melange-suite/classification.toml'
+        with manifest.open('a') as stream:
+            stream.write(f'\n[[files]]\npath = "{new}"\nstatus = "applicable"\n')
+        result_path = tmp_path / '_build/melange-suite/results.json'
+        results = json.loads(result_path.read_text())
+        results['results'].append(dict(path=new, status='pass'))
+        result_path.write_text(json.dumps(results))
+        run = subprocess.run(['make', 'update-baseline', f'PYTHON={sys.executable}'], cwd=tmp_path,
+                             text=True, capture_output=True)
+        assert run.returncode == 0, run.stdout + run.stderr
+        assert '1 newly passing' in run.stdout
+        expected_paths = sorted([*paths, new])
+        assert path.read_text().splitlines() == [HEADER.rstrip('\n'), *expected_paths]
+        original = path.read_bytes()
+        count = len(original.decode().splitlines()[1:])
+        assert count == len(expected_paths) == len(paths) + 1
+    # Check and repeated Make updates must accept the actual current count.
+    for command in ([sys.executable, str(tmp_path / 'scripts/check_melange_baseline.py')],
+                    ['make', 'update-baseline', f'PYTHON={sys.executable}'],
+                    ['make', 'update-baseline', f'PYTHON={sys.executable}']):
+        run = subprocess.run(command, cwd=tmp_path, text=True, capture_output=True)
+        assert run.returncode == 0, run.stdout + run.stderr
+        assert f'{count} files, 0 regressions, 0 newly passing' in run.stdout
+        assert path.read_bytes() == original
