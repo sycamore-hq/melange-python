@@ -34,13 +34,16 @@ jobs:
         run: opam exec -- make test
       - name: Run full applicable Melange suite
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: opam exec -- python3 scripts/run_melange_suite.py
+        run: opam exec -- python3 scripts/run_melange_suite.py --timeout 60
       - name: Collect Python blackbox results
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: opam exec -- python3 scripts/run_blackbox_py.py
       - name: Publish Melange suite counts
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: opam exec -- python3 scripts/suite_report.py --output _build/melange-suite/test-dashboard.md --github-step-summary --blackbox-results _build/melange-suite/blackbox-results.json
+      - name: Check Melange baseline regressions
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: opam exec -- python3 scripts/check_melange_baseline.py
       - name: Upload Melange suite results and dashboard
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         uses: actions/upload-artifact@v4
