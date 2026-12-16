@@ -739,3 +739,17 @@ The internal melc lookup remains unchanged. See ADR 0005 for the public contract
 The `compiler/dune` project-libs alias uses direct library aliases so marking
 the root compiler directory vendored does not suppress its dependencies.
 Callers use `@@compiler/project-libs` to select this development alias directly.
+
+### Round-2 packaging fixes (NAT-836)
+
+`bin/melc.ml` chooses installed `melpy-ppx` for melpy's rewriter mode and
+retains internal `melppx` for melc. Only explicit target flags override caller
+PPX cookies. The command default is initialized once; source-level flag
+reparsing preserves the selected target. Root runtest explicitly includes the
+project-owned compiler tests in the vendored workspace.
+
+The package also installs five files below `doc/melange-python/`: README,
+the MIT LICENSE, COPYING, COPYING.LESSER and LICENSE.python-backend. This
+directory is separate from upstream `doc/melange/`. Build metadata requires
+Python through conf-python-3 and links the pinned menhirLib directly; it does
+not require the Menhir generator.

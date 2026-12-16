@@ -93,9 +93,10 @@ module As_ppx = struct
   let explicit_target = ref None
 
   let apply (type a) ~(kind : a Ml_binary.kind) (ast : a) : a =
-    Clflags.all_ppx := [ "melppx" ];
+    let rewriter = if python_driver then "melpy-ppx" else "melppx" in
+    Clflags.all_ppx := [ rewriter ];
     let ast = try
-      Cmd_ppx_apply.apply_rewriters ?target:!explicit_target ~tool_name:"melppx" kind ast
+      Cmd_ppx_apply.apply_rewriters ?target:!explicit_target ~tool_name:rewriter kind ast
     with Location.Error error ->
       (* Rewriters transport located errors in the output AST. Exiting here
          instead would make the calling compiler report a subprocess failure. *)
@@ -370,7 +371,7 @@ let main: Melc_cli.t -> _ Cmdliner.Term.ret
       Js_config.no_version_header := bs_no_version_header;
     if bs_diagnose then Js_config.diagnose := bs_diagnose;
     (match target with
-    | None -> Js_config.emit_target := default_target
+    | None -> ()
     | Some ("javascript" | "js") ->
         Js_config.emit_target := Js_config.Javascript
     | Some ("python" | "py") -> Js_config.emit_target := Js_config.Python
@@ -378,10 +379,10 @@ let main: Melc_cli.t -> _ Cmdliner.Term.ret
         raise
           (Arg.Bad
              ("invalid --target " ^ other ^ " (expected javascript or python)")));
-    As_ppx.explicit_target :=
-      (match target with
-      | None when not python_driver -> None
-      | _ -> Some !Js_config.emit_target);
+    (* A command default is only a fallback for a context-free PPX input.
+       Source-level flags must also preserve the target already selected. *)
+    Option.iter target ~f:(fun _ ->
+      As_ppx.explicit_target := Some !Js_config.emit_target);
     if where then print_standard_library ();
     if verbose then begin
       Log.set_level Verbose;
@@ -478,5 +479,6 @@ let () =
   Melangelib.Ast_config.add_signature
     flags file_level_flags_handler;
 
+  Js_config.emit_target := default_target;
   let argv = Melc_cli.normalize_argv Sys.argv in
   exit (Cmdliner.Cmd.eval ~argv melc_cmd)

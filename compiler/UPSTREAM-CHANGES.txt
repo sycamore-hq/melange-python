@@ -138,3 +138,5 @@ jscomp/core/lam_scc.mli
 # Python command/default/library lookup from upstream development names.
 # compiler/dune (listed above) uses direct project library aliases under the
 # vendored directory; scripts select the nonrecursive @@ alias explicitly.
+# NAT-836 round 2: bin/melc.ml (listed above) resolves the namespaced PPX,
+# preserves inherited targets and initializes the command default only once.

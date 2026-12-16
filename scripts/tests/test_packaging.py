@@ -19,7 +19,9 @@ def test_installed_package(tmp_path):
     original = opam.read_bytes()
     run('dune', 'build', 'melange-python.opam')
     assert opam.read_bytes() == original
-    assert 'Passed.' in run('opam', 'lint', '--strict', str(opam))
+    assert '# SPDX-License-Identifier: MIT' in opam.read_text()
+    for flags in ((), ('--strict',)):
+        assert 'Passed.' in run('opam', 'lint', *flags, str(opam))
     run('dune', 'build', '-p', 'melange-python', '@install')
     manifest = (ROOT / '_build/default/melange-python.install').read_text()
     assert not re.search(r'/bin/(melc|melppx)(?:"|\s)', manifest)
@@ -30,6 +32,8 @@ def test_installed_package(tmp_path):
     compiler = str(prefix / 'bin/melpy')
     env = os.environ.copy()
     env.pop('MELANGELIB', None)
+    node = shutil.which('node')
+    assert node is not None
     for file in (prefix / 'lib/melange-python/python').glob('*.py'):
         shutil.copy(file, tmp_path)
     shutil.copytree(ROOT / 'runtime/python/melange_runtime',
@@ -44,3 +48,27 @@ def test_installed_package(tmp_path):
         cwd=tmp_path, env=env)
     assert run('node', 'probe.js', cwd=tmp_path) == 'packaging works\n'
     run(str(prefix / 'bin/melpy-ppx'), '--help', cwd=tmp_path, env=env)
+
+    # Restrict PATH to this prefix plus real system tools: upstream melppx and
+    # the opam-installed compiler must never satisfy a rewriter invocation.
+    env['PATH'] = os.pathsep.join((str(prefix / 'bin'), '/usr/bin', '/bin'))
+    assert shutil.which('melppx', path=env['PATH']) is None
+    raw = tmp_path / 'raw.ml'
+    raw.write_text('let x : int = [%py.raw "1"]\n')
+    run(compiler, '-ppx', 'melpy --as-ppx', '--mel-cmi-only', str(raw),
+        cwd=tmp_path, env=env)
+    run(compiler, '-ppx', 'melpy-ppx', '--mel-cmi-only', str(raw),
+        cwd=tmp_path, env=env)
+    js = tmp_path / 'config.ml'
+    js.write_text('[@@@mel.config { flags = [| "-unsafe" |] }]\n'
+                  'let () = print_endline "js"\n')
+    for flags in ((), ('-ppx', 'melpy --as-ppx')):
+        run(compiler, '--target', 'js', *flags, '-o', 'config.js', str(js),
+            cwd=tmp_path, env=env)
+        assert run(node, 'config.js', cwd=tmp_path, env=env) == 'js\n'
+    conflict = subprocess.run(
+        [compiler, '--target', 'js', '-ppx', 'melpy --as-ppx --target python',
+         '--mel-cmi-only', str(source)], cwd=tmp_path, env=env,
+        text=True, capture_output=True)
+    assert conflict.returncode != 0
+    assert '--target python conflicts with compiler target js' in conflict.stderr

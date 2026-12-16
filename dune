@@ -18,3 +18,8 @@
  (package melange-python)
  (section doc)
  (files compiler/COPYING compiler/COPYING.LESSER compiler/LICENSE.python-backend))
+
+; Project-owned compiler unit tests remain part of root make test.
+(alias
+ (name runtest)
+ (deps (alias compiler/python-tests/runtest)))

@@ -17,6 +17,7 @@ section and the NAT-753 toolchain pin.
 | findlib `melange-python.py` | The Py interface and implementation, below `lib/melange-python/py`. A META subpackage exposes this name. All future public libraries must use `melange-python.*`; this package never claims `melange` or `melange.*`. |
 | `lib/melange-python/python` | Python Stdlib interfaces, implementations and CMJ metadata. Compiler lookup uses this directory and its `.melange-python-cmj` subdirectory. |
 | `lib/melange-python/js/stdlib`, `lib/melange-python/js/runtime` | Private JavaScript compilation artifacts for `melpy --target js`, without installing upstream findlib names or writing `lib/melange/`. |
+| `doc/melange-python/` | README, MIT license, and the three compiler license texts (five files); separate from upstream `doc/melange/`. |
 | Python distribution `melange-runtime` | Import package `melange_runtime`, MIT, Python >= 3.12; distributed separately from opam. The two spellings follow Python distribution/import conventions and do not claim upstream's opam or JS runtime names. |
 
 Root `dune-project` generates the committed `melange-python.opam`. Dependencies
