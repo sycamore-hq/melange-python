@@ -136,3 +136,5 @@ jscomp/core/lam_scc.mli
 # NAT-836: bin/dune, bin/melc.ml, bin/melc_cli.ml and
 # jscomp/core/js_config.ml (each listed uniquely above) separate the installed
 # Python command/default/library lookup from upstream development names.
+# compiler/dune (listed above) uses direct project library aliases under the
+# vendored directory; scripts select the nonrecursive @@ alias explicitly.

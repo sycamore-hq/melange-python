@@ -32,6 +32,8 @@ def test_installed_package(tmp_path):
     env.pop('MELANGELIB', None)
     for file in (prefix / 'lib/melange-python/python').glob('*.py'):
         shutil.copy(file, tmp_path)
+    shutil.copytree(ROOT / 'runtime/python/melange_runtime',
+                    tmp_path / 'melange_runtime')
     source = tmp_path / 'probe.ml'
     source.write_text('let () = print_endline "packaging works"\n')
     for flags in ((), ('--target', 'python')):

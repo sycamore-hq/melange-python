@@ -68,7 +68,7 @@ def test_clean_parallel_build_and_import(clean_build, mode):
     subprocess.run(['dune', 'build', '--build-dir', str(build), '-j1',
                     '--sandbox=' + mode, '--cache=disabled',
                     'compiler/bin/melc_main.exe', 'compiler/bin/melppx.exe',
-                    '@compiler/project-libs'], cwd=ROOT, check=True, capture_output=True, text=True)
+                    '@@compiler/project-libs'], cwd=ROOT, check=True, capture_output=True, text=True)
     result = subprocess.run(['dune', 'build', '--build-dir', str(build), '--sandbox=' + mode,
                     '--cache=disabled', '-j8', '@belt-py/default',
                     '@@belt-py/dist/default', '@belt-py/cmi', '@belt-py/py'], cwd=ROOT,

@@ -735,3 +735,7 @@ export only `melpy`, `melpy-ppx`, and `lib/melange-python/` artifacts.
 `jscomp/core/js_config.ml` resolves installed melpy libraries below that
 namespace, selecting Python or JavaScript directories after CLI target selection.
 The internal melc lookup remains unchanged. See ADR 0005 for the public contract.
+
+The `compiler/dune` project-libs alias uses direct library aliases so marking
+the root compiler directory vendored does not suppress its dependencies.
+Callers use `@@compiler/project-libs` to select this development alias directly.
