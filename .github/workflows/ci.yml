@@ -26,22 +26,29 @@ jobs:
       - name: Install upstream blackbox system dependencies
         run: sudo apt-get update && sudo apt-get install -y jq tree
       - name: Set up development environment
+        id: setup
         run: opam exec -- ./scripts/setup-dev.sh
       - name: Check generated Stdlib runtime primitive report
         run: opam exec -- python3 scripts/runtime_prims.py --check
       - name: Run project tests
         run: opam exec -- make test
       - name: Run full applicable Melange suite
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: opam exec -- python3 scripts/run_melange_suite.py
+      - name: Collect Python blackbox results
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: opam exec -- python3 scripts/run_blackbox_py.py
       - name: Publish Melange suite counts
-        run: opam exec -- python3 scripts/suite_report.py --output _build/melange-suite/test-dashboard.md --github-step-summary
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: opam exec -- python3 scripts/suite_report.py --output _build/melange-suite/test-dashboard.md --github-step-summary --blackbox-results _build/melange-suite/blackbox-results.json
       - name: Upload Melange suite results and dashboard
-        if: always()
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: melange-suite
           path: |
             _build/melange-suite/results.json
+            _build/melange-suite/blackbox-results.json
             _build/melange-suite/test-dashboard.md
       - name: Compare golden output with native OCaml
         run: opam exec -- make crosscheck-native

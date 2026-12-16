@@ -1,0 +1,77 @@
+{
+  "_license": "SPDX-License-Identifier: MIT",
+  "tests": [
+    {
+      "path": "tests/blackbox-py/intoverflow.t",
+      "upstream": "compiler/test/blackbox-tests/intoverflow.t"
+    },
+    {
+      "path": "tests/blackbox-py/complex-constant-inline.t",
+      "upstream": "compiler/test/blackbox-tests/complex-constant-inline.t"
+    },
+    {
+      "path": "tests/blackbox-py/opaque.t",
+      "upstream": "compiler/test/blackbox-tests/opaque.t"
+    },
+    {
+      "path": "tests/blackbox-py/option-shape.t",
+      "upstream": "compiler/test/blackbox-tests/option-shape.t"
+    },
+    {
+      "path": "tests/blackbox-py/stdlib-bool.t",
+      "upstream": "compiler/test/blackbox-tests/stdlib-bool.t"
+    },
+    {
+      "path": "tests/blackbox-py/stdlib-array.t",
+      "upstream": "compiler/test/blackbox-tests/stdlib-array.t"
+    },
+    {
+      "path": "tests/blackbox-py/syntactic-function-arity.t",
+      "upstream": "compiler/test/blackbox-tests/syntactic-function-arity.t"
+    },
+    {
+      "path": "tests/blackbox-py/function-assignment-const.t",
+      "upstream": "compiler/test/blackbox-tests/function-assignment-const.t"
+    },
+    {
+      "path": "tests/blackbox-py/wrong-option-compilation.t",
+      "upstream": "compiler/test/blackbox-tests/wrong-option-compilation.t"
+    },
+    {
+      "path": "tests/blackbox-py/unit-arity-compilation.t",
+      "upstream": "compiler/test/blackbox-tests/unit-arity-compilation.t"
+    },
+    {
+      "path": "tests/blackbox-py/reserved-keywords.t",
+      "upstream": "compiler/test/blackbox-tests/reserved-keywords.t"
+    },
+    {
+      "path": "tests/blackbox-py/unicode-in-regular-strings.t",
+      "upstream": "compiler/test/blackbox-tests/unicode-in-regular-strings.t"
+    },
+    {
+      "path": "tests/blackbox-py/custom-predef.t",
+      "upstream": "compiler/test/blackbox-tests/custom-predef.t"
+    },
+    {
+      "path": "tests/blackbox-py/using-stdlib.t",
+      "upstream": "compiler/test/blackbox-tests/using-stdlib.t"
+    },
+    {
+      "path": "tests/blackbox-py/stdout.t",
+      "upstream": "compiler/test/blackbox-tests/stdout.t"
+    },
+    {
+      "path": "tests/blackbox-py/print-exn.t",
+      "upstream": "compiler/test/blackbox-tests/print-exn.t"
+    },
+    {
+      "path": "tests/blackbox-py/float-negative-zero-formatting.t",
+      "upstream": null
+    },
+    {
+      "path": "tests/blackbox-py/exception-rethrow-identity.t",
+      "upstream": null
+    }
+  ]
+}

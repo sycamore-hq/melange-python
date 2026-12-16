@@ -1,0 +1,326 @@
+; SPDX-License-Identifier: MIT
+(cram
+ (applies_to complex-constant-inline)
+ (alias complex-constant-inline)
+ (deps
+  (env_var MELANGE_PYTHON_BIN)
+  (env_var MELANGE_BLACKBOX_RUN_ID)
+  setup.sh
+  ../../compiler/bin/melc_main.exe
+  ../../compiler/bin/melppx.exe
+  (alias ../../stdlib-py/py)
+  (alias ../../belt-py/py)
+  (source_tree ../../runtime/python/melange_runtime)
+  (glob_files ../../stdlib-py/dist/*.py)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/.melange-python-cmj/*.cmj)
+  (glob_files ../../belt-py/dist/*.py)
+  (glob_files ../../belt-py/dist/*.cmi)
+  (glob_files ../../belt-py/dist/.melange-python-cmj/*.cmj)))
+(cram
+ (applies_to exception-rethrow-identity)
+ (alias exception-rethrow-identity)
+ (deps
+  (env_var MELANGE_PYTHON_BIN)
+  (env_var MELANGE_BLACKBOX_RUN_ID)
+  setup.sh
+  ../../compiler/bin/melc_main.exe
+  ../../compiler/bin/melppx.exe
+  (alias ../../stdlib-py/py)
+  (alias ../../belt-py/py)
+  (source_tree ../../runtime/python/melange_runtime)
+  (glob_files ../../stdlib-py/dist/*.py)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/.melange-python-cmj/*.cmj)
+  (glob_files ../../belt-py/dist/*.py)
+  (glob_files ../../belt-py/dist/*.cmi)
+  (glob_files ../../belt-py/dist/.melange-python-cmj/*.cmj)))
+(cram
+ (applies_to float-negative-zero-formatting)
+ (alias float-negative-zero-formatting)
+ (deps
+  (env_var MELANGE_PYTHON_BIN)
+  (env_var MELANGE_BLACKBOX_RUN_ID)
+  setup.sh
+  ../../compiler/bin/melc_main.exe
+  ../../compiler/bin/melppx.exe
+  (alias ../../stdlib-py/py)
+  (alias ../../belt-py/py)
+  (source_tree ../../runtime/python/melange_runtime)
+  (glob_files ../../stdlib-py/dist/*.py)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/.melange-python-cmj/*.cmj)
+  (glob_files ../../belt-py/dist/*.py)
+  (glob_files ../../belt-py/dist/*.cmi)
+  (glob_files ../../belt-py/dist/.melange-python-cmj/*.cmj)))
+(cram
+ (applies_to function-assignment-const)
+ (alias function-assignment-const)
+ (deps
+  (env_var MELANGE_PYTHON_BIN)
+  (env_var MELANGE_BLACKBOX_RUN_ID)
+  setup.sh
+  ../../compiler/bin/melc_main.exe
+  ../../compiler/bin/melppx.exe
+  (alias ../../stdlib-py/py)
+  (alias ../../belt-py/py)
+  (source_tree ../../runtime/python/melange_runtime)
+  (glob_files ../../stdlib-py/dist/*.py)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/.melange-python-cmj/*.cmj)
+  (glob_files ../../belt-py/dist/*.py)
+  (glob_files ../../belt-py/dist/*.cmi)
+  (glob_files ../../belt-py/dist/.melange-python-cmj/*.cmj)))
+(cram
+ (applies_to intoverflow)
+ (alias intoverflow)
+ (deps
+  (env_var MELANGE_PYTHON_BIN)
+  (env_var MELANGE_BLACKBOX_RUN_ID)
+  setup.sh
+  ../../compiler/bin/melc_main.exe
+  ../../compiler/bin/melppx.exe
+  (alias ../../stdlib-py/py)
+  (alias ../../belt-py/py)
+  (source_tree ../../runtime/python/melange_runtime)
+  (glob_files ../../stdlib-py/dist/*.py)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/.melange-python-cmj/*.cmj)
+  (glob_files ../../belt-py/dist/*.py)
+  (glob_files ../../belt-py/dist/*.cmi)
+  (glob_files ../../belt-py/dist/.melange-python-cmj/*.cmj)))
+(cram
+ (applies_to opaque)
+ (alias opaque)
+ (deps
+  (env_var MELANGE_PYTHON_BIN)
+  (env_var MELANGE_BLACKBOX_RUN_ID)
+  setup.sh
+  ../../compiler/bin/melc_main.exe
+  ../../compiler/bin/melppx.exe
+  (alias ../../stdlib-py/py)
+  (alias ../../belt-py/py)
+  (source_tree ../../runtime/python/melange_runtime)
+  (glob_files ../../stdlib-py/dist/*.py)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/.melange-python-cmj/*.cmj)
+  (glob_files ../../belt-py/dist/*.py)
+  (glob_files ../../belt-py/dist/*.cmi)
+  (glob_files ../../belt-py/dist/.melange-python-cmj/*.cmj)))
+(cram
+ (applies_to using-stdlib)
+ (alias using-stdlib)
+ (deps
+  (env_var MELANGE_PYTHON_BIN)
+  (env_var MELANGE_BLACKBOX_RUN_ID)
+  setup.sh
+  ../../compiler/bin/melc_main.exe
+  ../../compiler/bin/melppx.exe
+  (alias ../../stdlib-py/py)
+  (alias ../../belt-py/py)
+  (source_tree ../../runtime/python/melange_runtime)
+  (glob_files ../../stdlib-py/dist/*.py)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/.melange-python-cmj/*.cmj)
+  (glob_files ../../belt-py/dist/*.py)
+  (glob_files ../../belt-py/dist/*.cmi)
+  (glob_files ../../belt-py/dist/.melange-python-cmj/*.cmj)))
+(cram
+ (applies_to option-shape)
+ (alias option-shape)
+ (deps
+  (env_var MELANGE_PYTHON_BIN)
+  (env_var MELANGE_BLACKBOX_RUN_ID)
+  setup.sh
+  ../../compiler/bin/melc_main.exe
+  ../../compiler/bin/melppx.exe
+  (alias ../../stdlib-py/py)
+  (alias ../../belt-py/py)
+  (source_tree ../../runtime/python/melange_runtime)
+  (glob_files ../../stdlib-py/dist/*.py)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/.melange-python-cmj/*.cmj)
+  (glob_files ../../belt-py/dist/*.py)
+  (glob_files ../../belt-py/dist/*.cmi)
+  (glob_files ../../belt-py/dist/.melange-python-cmj/*.cmj)))
+(cram
+ (applies_to print-exn)
+ (alias print-exn)
+ (deps
+  (env_var MELANGE_PYTHON_BIN)
+  (env_var MELANGE_BLACKBOX_RUN_ID)
+  setup.sh
+  ../../compiler/bin/melc_main.exe
+  ../../compiler/bin/melppx.exe
+  (alias ../../stdlib-py/py)
+  (alias ../../belt-py/py)
+  (source_tree ../../runtime/python/melange_runtime)
+  (glob_files ../../stdlib-py/dist/*.py)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/.melange-python-cmj/*.cmj)
+  (glob_files ../../belt-py/dist/*.py)
+  (glob_files ../../belt-py/dist/*.cmi)
+  (glob_files ../../belt-py/dist/.melange-python-cmj/*.cmj)))
+(cram
+ (applies_to custom-predef)
+ (alias custom-predef)
+ (deps
+  (env_var MELANGE_PYTHON_BIN)
+  (env_var MELANGE_BLACKBOX_RUN_ID)
+  setup.sh
+  ../../compiler/bin/melc_main.exe
+  ../../compiler/bin/melppx.exe
+  (alias ../../stdlib-py/py)
+  (alias ../../belt-py/py)
+  (source_tree ../../runtime/python/melange_runtime)
+  (glob_files ../../stdlib-py/dist/*.py)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/.melange-python-cmj/*.cmj)
+  (glob_files ../../belt-py/dist/*.py)
+  (glob_files ../../belt-py/dist/*.cmi)
+  (glob_files ../../belt-py/dist/.melange-python-cmj/*.cmj)))
+(cram
+ (applies_to reserved-keywords)
+ (alias reserved-keywords)
+ (deps
+  (env_var MELANGE_PYTHON_BIN)
+  (env_var MELANGE_BLACKBOX_RUN_ID)
+  setup.sh
+  ../../compiler/bin/melc_main.exe
+  ../../compiler/bin/melppx.exe
+  (alias ../../stdlib-py/py)
+  (alias ../../belt-py/py)
+  (source_tree ../../runtime/python/melange_runtime)
+  (glob_files ../../stdlib-py/dist/*.py)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/.melange-python-cmj/*.cmj)
+  (glob_files ../../belt-py/dist/*.py)
+  (glob_files ../../belt-py/dist/*.cmi)
+  (glob_files ../../belt-py/dist/.melange-python-cmj/*.cmj)))
+(cram
+ (applies_to stdlib-array)
+ (alias stdlib-array)
+ (deps
+  (env_var MELANGE_PYTHON_BIN)
+  (env_var MELANGE_BLACKBOX_RUN_ID)
+  setup.sh
+  ../../compiler/bin/melc_main.exe
+  ../../compiler/bin/melppx.exe
+  (alias ../../stdlib-py/py)
+  (alias ../../belt-py/py)
+  (source_tree ../../runtime/python/melange_runtime)
+  (glob_files ../../stdlib-py/dist/*.py)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/.melange-python-cmj/*.cmj)
+  (glob_files ../../belt-py/dist/*.py)
+  (glob_files ../../belt-py/dist/*.cmi)
+  (glob_files ../../belt-py/dist/.melange-python-cmj/*.cmj)))
+(cram
+ (applies_to stdlib-bool)
+ (alias stdlib-bool)
+ (deps
+  (env_var MELANGE_PYTHON_BIN)
+  (env_var MELANGE_BLACKBOX_RUN_ID)
+  setup.sh
+  ../../compiler/bin/melc_main.exe
+  ../../compiler/bin/melppx.exe
+  (alias ../../stdlib-py/py)
+  (alias ../../belt-py/py)
+  (source_tree ../../runtime/python/melange_runtime)
+  (glob_files ../../stdlib-py/dist/*.py)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/.melange-python-cmj/*.cmj)
+  (glob_files ../../belt-py/dist/*.py)
+  (glob_files ../../belt-py/dist/*.cmi)
+  (glob_files ../../belt-py/dist/.melange-python-cmj/*.cmj)))
+(cram
+ (applies_to stdout)
+ (alias stdout)
+ (deps
+  (env_var MELANGE_PYTHON_BIN)
+  (env_var MELANGE_BLACKBOX_RUN_ID)
+  setup.sh
+  ../../compiler/bin/melc_main.exe
+  ../../compiler/bin/melppx.exe
+  (alias ../../stdlib-py/py)
+  (alias ../../belt-py/py)
+  (source_tree ../../runtime/python/melange_runtime)
+  (glob_files ../../stdlib-py/dist/*.py)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/.melange-python-cmj/*.cmj)
+  (glob_files ../../belt-py/dist/*.py)
+  (glob_files ../../belt-py/dist/*.cmi)
+  (glob_files ../../belt-py/dist/.melange-python-cmj/*.cmj)))
+(cram
+ (applies_to syntactic-function-arity)
+ (alias syntactic-function-arity)
+ (deps
+  (env_var MELANGE_PYTHON_BIN)
+  (env_var MELANGE_BLACKBOX_RUN_ID)
+  setup.sh
+  ../../compiler/bin/melc_main.exe
+  ../../compiler/bin/melppx.exe
+  (alias ../../stdlib-py/py)
+  (alias ../../belt-py/py)
+  (source_tree ../../runtime/python/melange_runtime)
+  (glob_files ../../stdlib-py/dist/*.py)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/.melange-python-cmj/*.cmj)
+  (glob_files ../../belt-py/dist/*.py)
+  (glob_files ../../belt-py/dist/*.cmi)
+  (glob_files ../../belt-py/dist/.melange-python-cmj/*.cmj)))
+(cram
+ (applies_to unicode-in-regular-strings)
+ (alias unicode-in-regular-strings)
+ (deps
+  (env_var MELANGE_PYTHON_BIN)
+  (env_var MELANGE_BLACKBOX_RUN_ID)
+  setup.sh
+  ../../compiler/bin/melc_main.exe
+  ../../compiler/bin/melppx.exe
+  (alias ../../stdlib-py/py)
+  (alias ../../belt-py/py)
+  (source_tree ../../runtime/python/melange_runtime)
+  (glob_files ../../stdlib-py/dist/*.py)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/.melange-python-cmj/*.cmj)
+  (glob_files ../../belt-py/dist/*.py)
+  (glob_files ../../belt-py/dist/*.cmi)
+  (glob_files ../../belt-py/dist/.melange-python-cmj/*.cmj)))
+(cram
+ (applies_to unit-arity-compilation)
+ (alias unit-arity-compilation)
+ (deps
+  (env_var MELANGE_PYTHON_BIN)
+  (env_var MELANGE_BLACKBOX_RUN_ID)
+  setup.sh
+  ../../compiler/bin/melc_main.exe
+  ../../compiler/bin/melppx.exe
+  (alias ../../stdlib-py/py)
+  (alias ../../belt-py/py)
+  (source_tree ../../runtime/python/melange_runtime)
+  (glob_files ../../stdlib-py/dist/*.py)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/.melange-python-cmj/*.cmj)
+  (glob_files ../../belt-py/dist/*.py)
+  (glob_files ../../belt-py/dist/*.cmi)
+  (glob_files ../../belt-py/dist/.melange-python-cmj/*.cmj)))
+(cram
+ (applies_to wrong-option-compilation)
+ (alias wrong-option-compilation)
+ (deps
+  (env_var MELANGE_PYTHON_BIN)
+  (env_var MELANGE_BLACKBOX_RUN_ID)
+  setup.sh
+  ../../compiler/bin/melc_main.exe
+  ../../compiler/bin/melppx.exe
+  (alias ../../stdlib-py/py)
+  (alias ../../belt-py/py)
+  (source_tree ../../runtime/python/melange_runtime)
+  (glob_files ../../stdlib-py/dist/*.py)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/.melange-python-cmj/*.cmj)
+  (glob_files ../../belt-py/dist/*.py)
+  (glob_files ../../belt-py/dist/*.cmi)
+  (glob_files ../../belt-py/dist/.melange-python-cmj/*.cmj)))
+(alias (name runtest) (deps (alias complex-constant-inline) (alias exception-rethrow-identity) (alias float-negative-zero-formatting) (alias function-assignment-const) (alias intoverflow) (alias opaque) (alias using-stdlib) (alias option-shape) (alias print-exn) (alias custom-predef) (alias reserved-keywords) (alias stdlib-array) (alias stdlib-bool) (alias stdout) (alias syntactic-function-arity) (alias unicode-in-regular-strings) (alias unit-arity-compilation) (alias wrong-option-compilation)))
