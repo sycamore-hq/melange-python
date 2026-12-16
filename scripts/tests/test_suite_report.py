@@ -199,3 +199,65 @@ def test_normalize_machine_paths_only(path):
 def test_normalization_preserves_ocaml_operators(operator):
     error = f'FAIL operator {operator}: 1 vs 0'
     assert report.diagnostic(error) == error
+
+
+
+def test_closing_tags_remain_separate_failure_groups(data):
+    data[0]['results'][1]['first_error'] = 'unexpected </div>'
+    data[0]['results'][2]['first_error'] = 'unexpected </span>'
+    markdown = report.render(*data)[2]
+    assert '### `unexpected </div>` (1)' in markdown
+    assert '### `unexpected </span>` (1)' in markdown
+    assert '<absolute-path>' not in markdown
+
+
+@pytest.mark.parametrize('text', [
+    'unexpected </div>', 'unexpected </span>',
+    'https://example.com/path/file.ml', 'file:///tmp/build/file.ml',
+    'single /div and /span', 'relative/path/file.ml',
+])
+def test_normalization_preserves_non_filesystem_tokens(text):
+    assert report.diagnostic(text) == text
+
+
+@pytest.mark.parametrize('prefix, suffix', [('', ''), ('Error: ', ':'),
+    ('Error:', ':'), ('"', '"'), ("'", "'"), ('(', ')')])
+def test_normalize_multisegment_paths_at_token_boundaries(prefix, suffix):
+    assert report.diagnostic(prefix + '/runner/work/build/file.ml' + suffix) == (
+        prefix + '<absolute-path>' + suffix)
+    assert report.diagnostic(prefix + str(ROOT / 'tests/example.ml') + suffix) == (
+        prefix + 'tests/example.ml' + suffix)
+
+
+@pytest.mark.parametrize('diagnostic', [
+    'FAIL "a  b" vs "a b"', ' leading', 'trailing ', ' both ',
+    '  both  ', '   ', '` ticks `', 'line1\r\nline2\rline3\nline4',
+])
+def test_inline_code_preserves_whitespace(diagnostic):
+    expected = re.sub(r'\r\n?|\n', ' ', diagnostic)
+    rendered = report.inline_code(diagnostic)
+    fence = re.match(r'`+', rendered).group()
+    assert rendered.endswith(fence)
+    # Independently apply CommonMark's code-span whitespace rules.
+    parsed = rendered[len(fence):-len(fence)]
+    if parsed.startswith(' ') and parsed.endswith(' ') and parsed.strip(' '):
+        parsed = parsed[1:-1]
+    assert parsed == expected
+
+
+@pytest.mark.parametrize('diagnostic', [
+    'FAIL "a  b" vs "a b"', ' leading', 'trailing ', ' both ', '  both  ',
+    '   ', '`value`', '**literal** or [expr](term)', 'unexpected </div>',
+])
+def test_parsed_commonmark_code_text(diagnostic):
+    # The optional parser is used by the dedicated parser-enabled regression run;
+    # production reporting and the ordinary tool tests require only the stdlib.
+    markdown_it = pytest.importorskip('markdown_it')
+    tokens = markdown_it.MarkdownIt().parse('### ' + report.inline_code(diagnostic) + ' (1)')
+    assert [(token.type, token.content) for token in tokens[1].children] == [
+        ('code_inline', diagnostic), ('text', ' (1)')]
+
+
+def test_report_preserves_space_mismatch(data):
+    data[0]['results'][1]['first_error'] = 'FAIL "a  b" vs "a b"'
+    assert '### `FAIL "a  b" vs "a b"` (1)' in report.render(*data)[2]

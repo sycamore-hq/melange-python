@@ -37,16 +37,23 @@ def entries_by_path(entries, statuses, label):
 
 def diagnostic(text):
     """Remove checkout/staging paths while preserving stable diagnostic content."""
-    text = text.replace(str(ROOT) + '/', '')
-    # Require a filename character: OCaml division operators / and /. are not paths.
-    return re.sub(r'(?<![\w.])/[.~-]*\w[^\s\"\'<>:,]*', '<absolute-path>', text)
+    # Only multi-segment filesystem paths at diagnostic token boundaries.
+    # Single-slash tokens, closing tags and URL slashes are diagnostic content.
+    def normalize(match):
+        path = match.group()
+        prefix = str(ROOT) + '/'
+        return path[len(prefix):] if path.startswith(prefix) else '<absolute-path>'
+
+    return re.sub(r"(?<![^\s\"'(:])/(?:[A-Za-z0-9._-]+/)+[A-Za-z0-9._-]+",
+                  normalize, text)
 
 
 def inline_code(text):
     """Render diagnostics literally, including arbitrary backtick runs."""
-    text = ' '.join(text.split())
+    text = re.sub(r'\r\n?|\n', ' ', text)
     fence = '`' * (max((len(run) for run in re.findall(r'`+', text)), default=0) + 1)
-    if text.startswith('`') or text.endswith('`'):
+    if (text.startswith('`') or text.endswith('`')
+            or (text.startswith(' ') and text.endswith(' ') and text.strip(' '))):
         text = ' ' + text + ' '
     return fence + text + fence
 
