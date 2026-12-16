@@ -1,4 +1,4 @@
-.PHONY: test test-upstream test-upstream-smoke check-no-js check-no-recursion-limit crosscheck-native
+.PHONY: test test-upstream test-upstream-smoke check-no-js check-no-recursion-limit crosscheck-native update-baseline
 
 # setup-dev.sh creates .venv when the system Python cannot install pytest.
 ifneq ($(wildcard .venv/bin/python),)
@@ -32,3 +32,8 @@ crosscheck-native:
 
 check-no-recursion-limit:
 	$(PYTHON) scripts/check-no-recursion-limit.py
+
+# Reuse recorded results, or collect a full run before merging new passes.
+update-baseline:
+	@test -f _build/melange-suite/results.json || $(PYTHON) scripts/run_melange_suite.py
+	$(PYTHON) scripts/check_melange_baseline.py --results _build/melange-suite/results.json --update

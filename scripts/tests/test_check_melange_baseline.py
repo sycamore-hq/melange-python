@@ -1,0 +1,159 @@
+# SPDX-License-Identifier: MIT
+"""Regression detection, input validation, additive updates and Make integration."""
+import importlib.util
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / 'scripts/check_melange_baseline.py'
+spec = importlib.util.spec_from_file_location('baseline', SCRIPT)
+baseline = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(baseline)
+
+
+@pytest.fixture
+def inputs(tmp_path):
+    paths = [f'tests/{name}.ml' for name in ('a', 'b', 'c')]
+    manifest = {'files': [dict(path=p, status='applicable') for p in paths]}
+    results = {'results': [dict(path=p, status='pass', first_error='') for p in paths]}
+    (tmp_path / 'baseline.txt').write_text(paths[0] + '\n' + paths[1] + '\n')
+    return paths, results, manifest
+
+
+def invoke(tmp_path, inputs, *args):
+    paths, results, manifest = inputs
+    (tmp_path / 'results.json').write_text(json.dumps(results))
+    (tmp_path / 'classification.toml').write_text('\n'.join(
+        '[[files]]\n' + '\n'.join(f'{k} = {json.dumps(v)}' for k, v in e.items())
+        for e in manifest['files']))
+    return subprocess.run([sys.executable, str(SCRIPT), '--baseline', str(tmp_path / 'baseline.txt'),
+        '--results', str(tmp_path / 'results.json'), '--classification', str(tmp_path / 'classification.toml'),
+        *args], capture_output=True, text=True)
+
+
+@pytest.mark.parametrize('status', ['pass', 'compile_error', 'execution_error', 'timeout', 'missing'])
+@pytest.mark.parametrize('update', [False, True])
+def test_preserves_every_old_entry_and_reports_new_pass(tmp_path, inputs, status, update):
+    paths, results, _ = inputs
+    results['results'][0].update(status=status, first_error='deliberate failure')
+    if status == 'missing':
+        results['results'].pop(0)
+    # Cached pass rate must never mask a baseline failure.
+    results.update(pass_rate_pct=99.99, counts={'pass': 10000})
+    original = (tmp_path / 'baseline.txt').read_bytes()
+    run = invoke(tmp_path, inputs, *(['--update'] if update else []))
+    assert run.returncode == (0 if status == 'pass' else 1), run.stderr
+    assert f'NEW PASS {paths[2]}' in run.stdout
+    if status != 'pass':
+        assert f'REGRESSION {paths[0]}: {status}:' in run.stdout
+        assert ('no diagnostic recorded' if status == 'missing' else 'deliberate failure') in run.stdout
+    expected = ''.join(p + '\n' for p in paths).encode() if update else original
+    assert (tmp_path / 'baseline.txt').read_bytes() == expected
+    # A second update is deterministic and continues to retain regressions.
+    if update:
+        again = invoke(tmp_path, inputs, '--update')
+        assert again.returncode == run.returncode
+        assert '0 newly passing' in again.stdout
+        assert (tmp_path / 'baseline.txt').read_bytes() == expected
+
+
+@pytest.mark.parametrize('content, error', [
+    (b'tests/b.ml\ntests/a.ml\n', 'sorted'),
+    (b'tests/a.ml\ntests/a.ml\n', 'duplicate'),
+    (b'tests/a.ml \n', 'invalid baseline'), (b'\n', 'invalid baseline'),
+    (b'/tests/a.ml\n', 'invalid baseline'), (b'../tests/a.ml\n', 'invalid baseline'),
+    (b'./tests/a.ml\n', 'invalid baseline'), (b'tests//a.ml\n', 'invalid baseline'),
+    (b'tests/a.py\n', 'invalid baseline'), (b'tests\\a.ml\n', 'invalid baseline'),
+    (b'tests/a.ml\r\n', 'LF'), (b'tests/a.ml', 'newline'),
+    (b'\xff\n', 'utf-8'), (b'tests/unknown.ml\n', 'non-applicable')])
+@pytest.mark.parametrize('update', [False, True])
+def test_invalid_baseline_never_rewritten(tmp_path, inputs, content, error, update):
+    (tmp_path / 'baseline.txt').write_bytes(content)
+    run = invoke(tmp_path, inputs, *(['--update'] if update else []))
+    assert run.returncode == 2
+    assert error in run.stderr
+    assert (tmp_path / 'baseline.txt').read_bytes() == content
+
+
+@pytest.mark.parametrize('status', ['skip', 'support'])
+def test_reclassification_requires_explicit_review(tmp_path, inputs, status):
+    inputs[2]['files'][0]['status'] = status
+    original = (tmp_path / 'baseline.txt').read_bytes()
+    run = invoke(tmp_path, inputs, '--update')
+    assert run.returncode == 2 and 'non-applicable baseline' in run.stderr
+    assert (tmp_path / 'baseline.txt').read_bytes() == original
+
+
+@pytest.mark.parametrize('mutation, message', [
+    ('duplicate_result', 'duplicate results'), ('duplicate_classification', 'duplicate classification'),
+    ('invalid_status', 'invalid results status'), ('invalid_path', 'invalid results entry'),
+    ('extra', 'non-applicable results'), ('bad_error', 'invalid first_error'),
+    ('bad_list', 'results must be a list')])
+def test_invalid_results_fail_cleanly(tmp_path, inputs, mutation, message):
+    paths, results, classification = inputs
+    if mutation == 'duplicate_result':
+        results['results'].append(results['results'][0])
+    elif mutation == 'duplicate_classification':
+        classification['files'].append(classification['files'][0])
+    elif mutation == 'invalid_status':
+        results['results'][0]['status'] = 'unknown'
+    elif mutation == 'invalid_path':
+        results['results'][0]['path'] = '../a.ml'
+    elif mutation == 'extra':
+        results['results'].append(dict(path='extra.ml', status='pass'))
+    elif mutation == 'bad_error':
+        results['results'][0]['first_error'] = None
+    else:
+        results['results'] = {}
+    original = (tmp_path / 'baseline.txt').read_bytes()
+    run = invoke(tmp_path, inputs, '--update')
+    assert run.returncode == 2 and message in run.stderr
+    assert (tmp_path / 'baseline.txt').read_bytes() == original
+
+
+def test_empty_baseline_can_be_initialized(tmp_path, inputs):
+    (tmp_path / 'baseline.txt').write_bytes(b'')
+    assert invoke(tmp_path, inputs, '--update').returncode == 0
+    assert (tmp_path / 'baseline.txt').read_text().splitlines() == inputs[0]
+
+
+def test_missing_inputs_are_actionable(tmp_path, inputs):
+    invoke(tmp_path, inputs)
+    (tmp_path / 'results.json').unlink()
+    run = subprocess.run([sys.executable, str(SCRIPT), '--results', str(tmp_path / 'results.json')],
+                         text=True, capture_output=True)
+    assert run.returncode == 2 and 'Melange baseline:' in run.stderr
+    assert 'Traceback' not in run.stderr
+
+
+@pytest.mark.parametrize('existing', [False, True])
+def test_make_update_baseline_reuses_results_or_runs_suite(tmp_path, existing):
+    shutil.copy(ROOT / 'Makefile', tmp_path)
+    (tmp_path / 'scripts').mkdir()
+    (tmp_path / 'tests/melange-suite').mkdir(parents=True)
+    (tmp_path / '_build/melange-suite').mkdir(parents=True)
+    shutil.copy(SCRIPT, tmp_path / 'scripts/check_melange_baseline.py')
+    (tmp_path / 'tests/melange-suite/baseline.txt').write_text('tests/a.ml\n')
+    (tmp_path / 'tests/melange-suite/classification.toml').write_text(
+        '[[files]]\npath="tests/a.ml"\nstatus="applicable"\n'
+        '[[files]]\npath="tests/b.ml"\nstatus="applicable"\n')
+    results = json.dumps({'results': [dict(path=f'tests/{n}.ml', status='pass') for n in ('b', 'a')]})
+    result_path = tmp_path / '_build/melange-suite/results.json'
+    (tmp_path / 'scripts/run_melange_suite.py').write_text(
+        'from pathlib import Path\nimport sys\nassert sys.argv[1:] == []\n'
+        f'Path("_build/melange-suite/results.json").write_text({results!r})\n'
+        'Path("runner-called").touch()\n')
+    if existing:
+        result_path.write_text(results)
+    for _ in range(2):
+        run = subprocess.run(['make', 'update-baseline', f'PYTHON={sys.executable}'], cwd=tmp_path,
+                             env=dict(os.environ), text=True, capture_output=True)
+        assert run.returncode == 0, run.stdout + run.stderr
+        assert (tmp_path / 'tests/melange-suite/baseline.txt').read_bytes() == b'tests/a.ml\ntests/b.ml\n'
+    assert (tmp_path / 'runner-called').exists() == (not existing)
