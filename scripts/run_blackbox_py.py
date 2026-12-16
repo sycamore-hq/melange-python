@@ -8,12 +8,11 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+import uuid
 
 from suite_report import blackbox_inventory
 
 ROOT = Path(__file__).resolve().parents[1]
-
-
 
 
 def main(argv=None):
@@ -21,12 +20,14 @@ def main(argv=None):
     parser.add_argument('--output', type=Path, default=ROOT / '_build/melange-suite/blackbox-results.json')
     parser.add_argument('--python', default=os.environ.get('MELANGE_PYTHON_BIN', 'python3'))
     args = parser.parse_args(argv)
+    run_id = uuid.uuid4().hex
     rows = []
     for entry in blackbox_inventory():
         start = time.monotonic()
         completed = subprocess.run(['dune', 'build', '@tests/blackbox-py/' + Path(entry['path']).stem,
-                                    '--force'], cwd=ROOT, capture_output=True, text=True,
-                                   env=dict(os.environ, MELANGE_PYTHON_BIN=args.python))
+                                    '--force', '--cache=disabled'], cwd=ROOT, capture_output=True, text=True,
+                                   env=dict(os.environ, MELANGE_PYTHON_BIN=args.python,
+                                            MELANGE_BLACKBOX_RUN_ID=run_id))
         row = dict(entry, status='pass' if completed.returncode == 0 else 'fail',
                    exit_code=completed.returncode, duration_ms=round((time.monotonic()-start)*1000),
                    diagnostic=completed.stdout + completed.stderr)

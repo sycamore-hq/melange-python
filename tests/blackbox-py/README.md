@@ -18,7 +18,10 @@ output and command status. `python3` comes from PATH, independent of Make's
 `PYTHON` variable; set `MELANGE_PYTHON_BIN` to explicitly select another Python.
 
 Run `python3 scripts/run_blackbox_py.py` to force each per-file Dune alias and
-write `_build/melange-suite/blackbox-results.json`. Pass that file to
+write `_build/melange-suite/blackbox-results.json`. Each collection uses a fresh
+run ID and disables Dune caching so interpreter changes and repeated runs
+execute every cram body. A failing collection writes its JSON before returning
+nonzero; CI still publishes the dashboard after test failures. Pass that file to
 `scripts/suite_report.py --blackbox-results` to publish the separate results.
 Durations and process diagnostics stay in JSON, so the dashboard is stable.
 Blackbox results never enter the applicable suite pass-rate or test total.

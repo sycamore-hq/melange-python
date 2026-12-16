@@ -122,7 +122,8 @@ def cell(text):
 
 
 def link(path):
-    return f'[{cell(path)}](../{quote(path, safe="/")})'
+    label = cell(path).replace('[', '&#91;').replace(']', '&#93;').replace('\\', '&#92;')
+    return f'[{label}](../{quote(path, safe="/")})'
 
 
 def blackbox_inventory():
@@ -141,7 +142,7 @@ def blackbox_inventory():
 
 
 def blackbox_section(results):
-    if not isinstance(results, dict) or results.get('schema_version') != 1:
+    if not isinstance(results, dict) or type(results.get('schema_version')) is not int or results['schema_version'] != 1:
         raise ValueError('invalid blackbox schema_version')
     rows = entries_by_path(results.get('results'), ('pass', 'fail'), 'blackbox results')
     expected = {e['path']: e['upstream'] for e in blackbox_inventory()}
@@ -151,7 +152,8 @@ def blackbox_section(results):
         duration = row.get('duration_ms')
         code = row.get('exit_code')
         if (row.get('upstream') != expected[path] or 'upstream' not in row
-                or type(duration) not in (int, float) or not math.isfinite(duration) or duration < 0
+                or type(duration) not in (int, float) or duration < 0
+                or (type(duration) is float and not math.isfinite(duration))
                 or type(code) is not int or (code == 0) != (row['status'] == 'pass')):
             raise ValueError(f'invalid blackbox result: {path}')
     passed = sum(r['status'] == 'pass' for r in rows.values())

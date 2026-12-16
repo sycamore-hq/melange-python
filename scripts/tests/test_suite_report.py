@@ -160,7 +160,7 @@ def test_ci_publication():
     assert 'scripts/suite_report.py --output _build/melange-suite/test-dashboard.md --github-step-summary' in text
     assert 'TMPDIR: ${{ github.workspace }}/../opam-tmp' in text
     assert 'mkdir -p "$TMPDIR"' in text
-    assert 'uses: actions/upload-artifact@v4' in text and 'if: always()' in text
+    assert 'uses: actions/upload-artifact@v4' in text and 'steps.setup.outcome' in text
     assert '_build/melange-suite/results.json' in text
 
 
@@ -485,7 +485,7 @@ def test_blackbox_inventory_provenance():
             'exception-rethrow-identity'} <= names
     for entry in entries:
         text = (ROOT / entry['path']).read_text()
-        assert 'compile x.ml' in text and 'run_python X.py' in text
+        assert ('compile x.ml' in text or 'compile_default x.ml' in text) and 'run_python X.py' in text
         if entry['upstream']:
             assert 'SPDX-License-Identifier: LGPL-2.1-or-later AND MIT' in text
             assert entry['upstream'] in text
@@ -579,3 +579,53 @@ def test_cli_invalid_blackbox_is_clean(tmp_path, data, blackbox, mutation):
     assert done.returncode == 2
     assert 'suite report:' in done.stderr and 'Traceback' not in done.stderr
     assert not (tmp_path / 'dashboard.md').exists()
+
+
+@pytest.mark.parametrize('duration', [10**309, 0, 1.25])
+def test_blackbox_large_duration(data, blackbox, duration):
+    blackbox['results'][0]['duration_ms'] = duration
+    assert 'Ported Python blackbox tests' in report.render(*data, blackbox)[2]
+
+
+def test_cli_boolean_schema_rejected(tmp_path, data, blackbox):
+    blackbox['schema_version'] = True
+    path = tmp_path / 'blackbox.json'
+    path.write_text(json.dumps(blackbox))
+    done = subprocess.run(write_inputs(tmp_path, data) + ['--blackbox-results', str(path)],
+                          capture_output=True, text=True)
+    assert done.returncode == 2 and 'schema_version' in done.stderr
+    assert 'Traceback' not in done.stderr
+
+
+def test_cli_huge_duration(tmp_path, data, blackbox):
+    blackbox['results'][0]['duration_ms'] = 10**309
+    path = tmp_path / 'blackbox.json'
+    path.write_text(json.dumps(blackbox))
+    subprocess.run(write_inputs(tmp_path, data) + ['--blackbox-results', str(path)],
+                   capture_output=True, text=True, check=True)
+
+
+@pytest.mark.parametrize('name', ['right].t', '[both].t', 'paren).t'])
+def test_table_filename_links(name):
+    from urllib.parse import quote
+    markdown_it = pytest.importorskip('markdown_it')
+    path = 'tests/blackbox-py/' + name
+    tokens = markdown_it.MarkdownIt('commonmark').enable('table').parse(
+        '| Test |\n| --- |\n| ' + report.link(path) + ' |\n')
+    cells = [tokens[i+1] for i, token in enumerate(tokens) if token.type == 'td_open']
+    assert len(cells) == 1
+    children = cells[0].children
+    links = [c for c in children if c.type == 'link_open']
+    assert len(links) == 1
+    assert links[0].attrs['href'] == '../' + quote(path, safe='/')
+    assert ''.join(c.content for c in children if c.type == 'text') == path
+
+
+def test_ci_reports_after_failure():
+    text = (ROOT / '.github/workflows/ci.yml').read_text()
+    assert 'id: setup' in text
+    for name in ('Run full applicable Melange suite', 'Collect Python blackbox results',
+                 'Publish Melange suite counts', 'Upload Melange suite results and dashboard'):
+        step = text.split('- name: ' + name + '\n', 1)[1].split('      - ', 1)[0]
+        assert "if: ${{ !cancelled() && steps.setup.outcome == 'success' }}" in step
+        assert 'continue-on-error' not in step

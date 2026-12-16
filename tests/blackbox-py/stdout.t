@@ -5,6 +5,6 @@ Upstream: compiler/test/blackbox-tests/stdout.t
   $ cat > x.ml <<'EOF'
   > let () = Format.eprintf "hello, world@."
   > EOF
-  $ compile x.ml
+  $ compile_default x.ml
   $ run_python X.py 2>&1
   hello, world
