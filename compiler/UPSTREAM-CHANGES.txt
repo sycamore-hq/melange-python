@@ -132,3 +132,11 @@ jscomp/core/mel_ast_invariant.cppo.ml
 # NAT-818: independent adjacency vectors only for Python SCC classification.
 jscomp/core/lam_scc.ml
 jscomp/core/lam_scc.mli
+
+# NAT-836: bin/dune, bin/melc.ml, bin/melc_cli.ml and
+# jscomp/core/js_config.ml (each listed uniquely above) separate the installed
+# Python command/default/library lookup from upstream development names.
+# compiler/dune (listed above) uses direct project library aliases under the
+# vendored directory; scripts select the nonrecursive @@ alias explicitly.
+# NAT-836 round 2: bin/melc.ml (listed above) resolves the namespaced PPX,
+# preserves inherited targets and initializes the command default only once.

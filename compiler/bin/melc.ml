@@ -10,6 +10,7 @@
 (*                                                                     *)
 (***********************************************************************)
 
+(* Local Python backend changes: LGPL-2.1-or-later. *)
 open Melange_compiler_libs
 open Melstd
 
@@ -75,6 +76,15 @@ let process_file sourcefile
     raise (Arg.Bad ("don't know what to do with " ^ sourcefile))
 
 
+let python_driver =
+  match Filename.basename Sys.argv.(0) with
+  | "melpy" | "melpy.exe" | "melpy_main.exe" -> true
+  | _ -> false
+
+let default_target =
+  if python_driver then Melangelib.Js_config.Python
+  else Melangelib.Js_config.Javascript
+
 let ppf = Format.err_formatter
 
 module As_ppx = struct
@@ -83,9 +93,10 @@ module As_ppx = struct
   let explicit_target = ref None
 
   let apply (type a) ~(kind : a Ml_binary.kind) (ast : a) : a =
-    Clflags.all_ppx := [ "melppx" ];
+    let rewriter = if python_driver then "melpy-ppx" else "melppx" in
+    Clflags.all_ppx := [ rewriter ];
     let ast = try
-      Cmd_ppx_apply.apply_rewriters ?target:!explicit_target ~tool_name:"melppx" kind ast
+      Cmd_ppx_apply.apply_rewriters ?target:!explicit_target ~tool_name:rewriter kind ast
     with Location.Error error ->
       (* Rewriters transport located errors in the output AST. Exiting here
          instead would make the calling compiler report a subprocess failure. *)
@@ -360,15 +371,18 @@ let main: Melc_cli.t -> _ Cmdliner.Term.ret
       Js_config.no_version_header := bs_no_version_header;
     if bs_diagnose then Js_config.diagnose := bs_diagnose;
     (match target with
-    | None | Some ("javascript" | "js") ->
+    | None -> ()
+    | Some ("javascript" | "js") ->
         Js_config.emit_target := Js_config.Javascript
     | Some ("python" | "py") -> Js_config.emit_target := Js_config.Python
     | Some other ->
         raise
           (Arg.Bad
              ("invalid --target " ^ other ^ " (expected javascript or python)")));
-    As_ppx.explicit_target :=
-      (match target with None -> None | Some _ -> Some !Js_config.emit_target);
+    (* A command default is only a fallback for a context-free PPX input.
+       Source-level flags must also preserve the target already selected. *)
+    Option.iter target ~f:(fun _ ->
+      As_ppx.explicit_target := Some !Js_config.emit_target);
     if where then print_standard_library ();
     if verbose then begin
       Log.set_level Verbose;
@@ -431,7 +445,7 @@ let main: Melc_cli.t -> _ Cmdliner.Term.ret
 let melc_cmd =
   let open Cmdliner in
   let doc = "the Melange compiler" in
-  let info = Cmd.info "melc" ~doc in
+  let info = Cmd.info (if python_driver then "melpy" else "melc") ~doc in
   Cmd.v info Term.(ret (const main $ Melc_cli.cmd))
 
 (** parse flags in @mel.config *)
@@ -465,5 +479,6 @@ let () =
   Melangelib.Ast_config.add_signature
     flags file_level_flags_handler;
 
+  Js_config.emit_target := default_target;
   let argv = Melc_cli.normalize_argv Sys.argv in
   exit (Cmdliner.Cmd.eval ~argv melc_cmd)

@@ -68,7 +68,7 @@ The existing -o - convention is a literal filename, not stdout.
 
 The JavaScript default still uses stdout, with explicit target producing identical output.
 
-  $ MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange" melpy foo_bar.ml > default.js
+  $ MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange" melc foo_bar.ml > default.js
   $ MELANGELIB="../../compiler/jscomp/stdlib/.stdlib.objs/melange:../../compiler/jscomp/runtime/.js.objs/melange" melpy --target js foo_bar.ml > explicit.js
   $ cmp default.js explicit.js
   $ test ! -f foo_bar.js

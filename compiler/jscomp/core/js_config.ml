@@ -27,9 +27,17 @@ open Import
 let executable_name =
   lazy (Unix.realpath (Paths.normalize_absolute_path Sys.executable_name))
 
+type emit_target = Javascript | Python
+
+let emit_target = ref Javascript
+
 let stdlib_paths =
   let ( // ) = Paths.( // ) in
-  let package_name = "melange" in
+  let python_driver =
+    match Filename.basename Sys.argv.(0) with
+    | "melpy" | "melpy.exe" | "melpy_main.exe" -> true
+    | _ -> false in
+  let package_name = if python_driver then "melange-python" else "melange" in
   lazy
     (match Sys.getenv "MELANGELIB" with
     | value -> (
@@ -55,9 +63,14 @@ let stdlib_paths =
           Lazy.force executable_name |> Filename.dirname |> Filename.dirname
         in
         (* <root>/<path>/melange *)
-        List.map
+        let bases = List.map
           ~f:(fun path -> root // path // package_name)
-          Include_dirs.paths)
+          Include_dirs.paths in
+        if not python_driver then bases else
+        List.concat_map [root // "lib" // "melange-python"] ~f:(fun base ->
+          match !emit_target with
+          | Python -> [base // "python"; base // "python/.melange-python-cmj"]
+          | Javascript -> [base // "js/stdlib"; base // "js/runtime"]))
 
 let no_version_header = ref false
 let cross_module_inline = ref false
@@ -75,7 +88,3 @@ let no_export = ref false
 let as_ppx = ref false
 let as_pp = ref false
 let preamble = ref None
-
-type emit_target = Javascript | Python
-
-let emit_target = ref Javascript

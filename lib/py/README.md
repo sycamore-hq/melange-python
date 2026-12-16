@@ -5,7 +5,7 @@
 The Python-only OCaml library exposes `Py.Exn.Error`, `Py.Exn.name`, and
 `Py.Exn.message`. Dune builds its interface, Python implementation, and CMJ
 with `--target python`; `dune build @install` installs them as the findlib
-package `melange_python.py` (the repository's current package namespace).
+package `melange-python.py`.
 
 Add `lib/py` to `MELANGELIB` in the build tree, or the installed findlib package
 directory after installation, and copy `Py.py` beside the compiled application.

@@ -157,7 +157,7 @@ def test_clean_target_only_build(tmp_path, sandbox):
         subprocess.run(['dune', 'build', '-j', '1', '--cache', 'disabled',
                         '--build-dir', str(build), '--sandbox', sandbox,
                         'compiler/bin/melc_main.exe', 'compiler/bin/melppx.exe',
-                        '@compiler/project-libs'], cwd=ROOT, check=True,
+                        '@@compiler/project-libs'], cwd=ROOT, check=True,
                        stdout=subprocess.DEVNULL)
     subprocess.run(['dune', 'build', '-j', '8', '--cache', 'disabled', '--build-dir', str(build),
                     *(['--sandbox', sandbox] if sandbox else []),

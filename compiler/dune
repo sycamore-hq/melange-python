@@ -36,5 +36,5 @@
 (alias
  (name project-libs)
  (deps
-  (alias_rec jscomp/stdlib/all)
-  (alias_rec jscomp/runtime/all)))
+  (alias jscomp/stdlib/all)
+  (alias jscomp/runtime/all)))
