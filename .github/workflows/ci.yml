@@ -32,9 +32,11 @@ jobs:
       - name: Run project tests
         run: opam exec -- make test
       - name: Run full applicable Melange suite
-        run: opam exec -- python3 scripts/run_melange_suite.py
+        run: opam exec -- python3 scripts/run_melange_suite.py --timeout 60
       - name: Publish Melange suite counts
         run: opam exec -- python3 scripts/suite_report.py --output _build/melange-suite/test-dashboard.md --github-step-summary
+      - name: Check Melange baseline regressions
+        run: opam exec -- python3 scripts/check_melange_baseline.py
       - name: Upload Melange suite results and dashboard
         if: always()
         uses: actions/upload-artifact@v4
