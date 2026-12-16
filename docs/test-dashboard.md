@@ -492,11 +492,40 @@ Pass rate is pass / applicable × 100. Skips and support files are excluded from
 
 - [compiler/jscomp/test/gpr_3519_jsx_test.ml](../compiler/jscomp/test/gpr_3519_jsx_test.ml)
 
+## Ported Python blackbox tests
+
+Excluded from the Melange applicable 70% pass-rate calculation and test total.
+
+Total: 18; pass: 18; fail: 0.
+
+| Test | Upstream source | Status |
+| --- | --- | --- |
+| [tests/blackbox-py/complex-constant-inline.t](../tests/blackbox-py/complex-constant-inline.t) | [compiler/test/blackbox-tests/complex-constant-inline.t](../compiler/test/blackbox-tests/complex-constant-inline.t) | pass |
+| [tests/blackbox-py/custom-predef.t](../tests/blackbox-py/custom-predef.t) | [compiler/test/blackbox-tests/custom-predef.t](../compiler/test/blackbox-tests/custom-predef.t) | pass |
+| [tests/blackbox-py/exception-rethrow-identity.t](../tests/blackbox-py/exception-rethrow-identity.t) | MIT Python regression (no pinned upstream source) | pass |
+| [tests/blackbox-py/float-negative-zero-formatting.t](../tests/blackbox-py/float-negative-zero-formatting.t) | MIT Python regression (no pinned upstream source) | pass |
+| [tests/blackbox-py/function-assignment-const.t](../tests/blackbox-py/function-assignment-const.t) | [compiler/test/blackbox-tests/function-assignment-const.t](../compiler/test/blackbox-tests/function-assignment-const.t) | pass |
+| [tests/blackbox-py/intoverflow.t](../tests/blackbox-py/intoverflow.t) | [compiler/test/blackbox-tests/intoverflow.t](../compiler/test/blackbox-tests/intoverflow.t) | pass |
+| [tests/blackbox-py/opaque.t](../tests/blackbox-py/opaque.t) | [compiler/test/blackbox-tests/opaque.t](../compiler/test/blackbox-tests/opaque.t) | pass |
+| [tests/blackbox-py/option-shape.t](../tests/blackbox-py/option-shape.t) | [compiler/test/blackbox-tests/option-shape.t](../compiler/test/blackbox-tests/option-shape.t) | pass |
+| [tests/blackbox-py/print-exn.t](../tests/blackbox-py/print-exn.t) | [compiler/test/blackbox-tests/print-exn.t](../compiler/test/blackbox-tests/print-exn.t) | pass |
+| [tests/blackbox-py/reserved-keywords.t](../tests/blackbox-py/reserved-keywords.t) | [compiler/test/blackbox-tests/reserved-keywords.t](../compiler/test/blackbox-tests/reserved-keywords.t) | pass |
+| [tests/blackbox-py/stdlib-array.t](../tests/blackbox-py/stdlib-array.t) | [compiler/test/blackbox-tests/stdlib-array.t](../compiler/test/blackbox-tests/stdlib-array.t) | pass |
+| [tests/blackbox-py/stdlib-bool.t](../tests/blackbox-py/stdlib-bool.t) | [compiler/test/blackbox-tests/stdlib-bool.t](../compiler/test/blackbox-tests/stdlib-bool.t) | pass |
+| [tests/blackbox-py/stdout.t](../tests/blackbox-py/stdout.t) | [compiler/test/blackbox-tests/stdout.t](../compiler/test/blackbox-tests/stdout.t) | pass |
+| [tests/blackbox-py/syntactic-function-arity.t](../tests/blackbox-py/syntactic-function-arity.t) | [compiler/test/blackbox-tests/syntactic-function-arity.t](../compiler/test/blackbox-tests/syntactic-function-arity.t) | pass |
+| [tests/blackbox-py/unicode-in-regular-strings.t](../tests/blackbox-py/unicode-in-regular-strings.t) | [compiler/test/blackbox-tests/unicode-in-regular-strings.t](../compiler/test/blackbox-tests/unicode-in-regular-strings.t) | pass |
+| [tests/blackbox-py/unit-arity-compilation.t](../tests/blackbox-py/unit-arity-compilation.t) | [compiler/test/blackbox-tests/unit-arity-compilation.t](../compiler/test/blackbox-tests/unit-arity-compilation.t) | pass |
+| [tests/blackbox-py/using-stdlib.t](../tests/blackbox-py/using-stdlib.t) | [compiler/test/blackbox-tests/using-stdlib.t](../compiler/test/blackbox-tests/using-stdlib.t) | pass |
+| [tests/blackbox-py/wrong-option-compilation.t](../tests/blackbox-py/wrong-option-compilation.t) | [compiler/test/blackbox-tests/wrong-option-compilation.t](../compiler/test/blackbox-tests/wrong-option-compilation.t) | pass |
+
+
 ## Reproduce
 
 Run from the repository root with the project opam environment active:
 
 ```sh
+python3 scripts/run_blackbox_py.py
 python3 scripts/run_melange_suite.py
-python3 scripts/suite_report.py
+python3 scripts/suite_report.py --blackbox-results _build/melange-suite/blackbox-results.json
 ```

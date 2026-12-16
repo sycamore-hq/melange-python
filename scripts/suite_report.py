@@ -5,6 +5,7 @@ import argparse
 from collections import Counter, defaultdict
 import html
 import json
+import math
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -124,7 +125,47 @@ def link(path):
     return f'[{cell(path)}](../{quote(path, safe="/")})'
 
 
-def render(results, classification):
+def blackbox_inventory():
+    entries = json.loads((ROOT / 'tests/blackbox-py/manifest.json').read_text())['tests']
+    paths = [e['path'] for e in entries]
+    actual = {p.relative_to(ROOT).as_posix() for p in (ROOT / 'tests/blackbox-py').glob('*.t')}
+    if len(paths) != len(set(paths)) or set(paths) != actual:
+        raise ValueError('blackbox manifest coverage mismatch or duplicate')
+    for entry in entries:
+        upstream = entry['upstream']
+        if upstream is not None and (not upstream.startswith('compiler/test/blackbox-tests/')
+                                     or '..' in Path(upstream).parts
+                                     or not (ROOT / upstream).is_file()):
+            raise ValueError('invalid blackbox upstream source')
+    return sorted(entries, key=lambda e: e['path'])
+
+
+def blackbox_section(results):
+    if not isinstance(results, dict) or results.get('schema_version') != 1:
+        raise ValueError('invalid blackbox schema_version')
+    rows = entries_by_path(results.get('results'), ('pass', 'fail'), 'blackbox results')
+    expected = {e['path']: e['upstream'] for e in blackbox_inventory()}
+    if rows.keys() != expected.keys():
+        raise ValueError('blackbox coverage mismatch: missing or extra results')
+    for path, row in rows.items():
+        duration = row.get('duration_ms')
+        code = row.get('exit_code')
+        if (row.get('upstream') != expected[path] or 'upstream' not in row
+                or type(duration) not in (int, float) or not math.isfinite(duration) or duration < 0
+                or type(code) is not int or (code == 0) != (row['status'] == 'pass')):
+            raise ValueError(f'invalid blackbox result: {path}')
+    passed = sum(r['status'] == 'pass' for r in rows.values())
+    lines = ['## Ported Python blackbox tests', '',
+             'Excluded from the Melange applicable 70% pass-rate calculation and test total.', '',
+             f'Total: {len(rows)}; pass: {passed}; fail: {len(rows) - passed}.', '',
+             '| Test | Upstream source | Status |', '| --- | --- | --- |']
+    for path, row in sorted(rows.items()):
+        source = link(row['upstream']) if row['upstream'] else 'MIT Python regression (no pinned upstream source)'
+        lines.append(f"| {link(path)} | {source} | {row['status']} |")
+    return '\n'.join(lines) + '\n'
+
+
+def render(results, classification, blackbox=None):
     files = entries_by_path(classification['files'], ('applicable', 'skip', 'support'), 'classification')
     rows = entries_by_path(results['results'], STATUSES, 'results')
     applicable = {p for p, e in files.items() if e['status'] == 'applicable'}
@@ -182,14 +223,19 @@ def render(results, classification):
         lines += [f'### {cell(category)} ({len(paths)})', '']
         lines += [f'- {link(path)}' for path in sorted(paths)]
         lines.append('')
+    if blackbox is not None:
+        section = blackbox_section(blackbox)
+        compact += '\n' + section
+        lines += [section, '']
     lines += ['## Reproduce', '', 'Run from the repository root with the project opam environment active:', '',
-              '```sh', 'python3 scripts/run_melange_suite.py', 'python3 scripts/suite_report.py', '```', '']
+              '```sh', 'python3 scripts/run_blackbox_py.py', 'python3 scripts/run_melange_suite.py', 'python3 scripts/suite_report.py --blackbox-results _build/melange-suite/blackbox-results.json', '```', '']
     return summary, compact, '\n'.join(lines)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--results', type=Path, default=ROOT / '_build/melange-suite/results.json')
+    parser.add_argument('--blackbox-results', type=Path)
     parser.add_argument('--classification', type=Path, default=ROOT / 'tests/melange-suite/classification.toml')
     parser.add_argument('--output', type=Path, default=ROOT / 'docs/test-dashboard.md')
     parser.add_argument('--summary-file', type=Path)
@@ -197,7 +243,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         summary, compact, report = render(json.loads(args.results.read_text()),
-                                          tomllib.loads(args.classification.read_text()))
+                                          tomllib.loads(args.classification.read_text()),
+                                          json.loads(args.blackbox_results.read_text()) if args.blackbox_results else None)
         destinations = {args.summary_file} if args.summary_file else set()
         github = os.environ.get('GITHUB_STEP_SUMMARY')
         if args.github_step_summary and not github:

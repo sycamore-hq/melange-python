@@ -151,7 +151,7 @@ def test_committed_dashboard():
     for target in links:
         assert not Path(target).is_absolute()
         assert (path.parent / unquote(target)).exists(), target
-    assert 'python3 scripts/run_melange_suite.py\npython3 scripts/suite_report.py' in text
+    assert 'python3 scripts/run_melange_suite.py\npython3 scripts/suite_report.py --blackbox-results' in text
 
 
 def test_ci_publication():
@@ -468,3 +468,114 @@ def test_multiple_explicit_locations_preserve_surrounding_diagnostics(quote):
 @pytest.mark.parametrize('path', ['/', '/+/+', '/tmp/a / b/f.ml'])
 def test_explicit_location_does_not_use_general_component_heuristic(path):
     assert report.diagnostic(f'File "{path}", line 7') == 'File "<absolute-path>", line 7'
+
+
+@pytest.fixture
+def blackbox():
+    return dict(schema_version=1, results=[dict(e, status='pass', exit_code=0, duration_ms=1)
+                                          for e in report.blackbox_inventory()])
+
+
+def test_blackbox_inventory_provenance():
+    entries = report.blackbox_inventory()
+    ports = [e for e in entries if e['upstream']]
+    assert len(ports) >= 15
+    names = {Path(e['path']).stem for e in entries}
+    assert {'intoverflow', 'print-exn', 'float-negative-zero-formatting',
+            'exception-rethrow-identity'} <= names
+    for entry in entries:
+        text = (ROOT / entry['path']).read_text()
+        assert 'compile x.ml' in text and 'run_python X.py' in text
+        if entry['upstream']:
+            assert 'SPDX-License-Identifier: LGPL-2.1-or-later AND MIT' in text
+            assert entry['upstream'] in text
+        else:
+            assert 'SPDX-License-Identifier: MIT' in text
+
+
+@pytest.mark.parametrize('failed', [False, True])
+def test_blackbox_accounting_separate(data, blackbox, failed):
+    before = report.render(*data)
+    if failed:
+        blackbox['results'][0].update(status='fail', exit_code=1)
+    summary, compact, markdown = report.render(*data, blackbox)
+    assert summary == before[0]
+    assert compact.startswith(before[1])
+    assert markdown.split('## Failures')[0] == before[2].split('## Failures')[0]
+    count = len(blackbox['results'])
+    assert f'Total: {count}; pass: {count - failed}; fail: {int(failed)}.' in compact
+    assert 'Excluded from the Melange applicable 70% pass-rate calculation and test total.' in markdown
+    blackbox['results'].reverse()
+    assert report.render(*data, blackbox) == (summary, compact, markdown)
+
+
+@pytest.mark.parametrize('mutation', ['missing', 'extra', 'duplicate', 'status', 'source',
+                                    'duration', 'negative', 'nan', 'exit', 'schema', 'rows'])
+def test_rejects_invalid_blackbox(data, blackbox, mutation):
+    rows = blackbox['results']
+    if mutation == 'missing': rows.pop()
+    elif mutation == 'extra': rows.append(dict(rows[0], path='tests/blackbox-py/extra.t'))
+    elif mutation == 'duplicate': rows.append(rows[0])
+    elif mutation == 'status': rows[0]['status'] = 'skip'
+    elif mutation == 'source': rows[0]['upstream'] = 'compiler/missing.t'
+    elif mutation == 'duration': rows[0].pop('duration_ms')
+    elif mutation == 'negative': rows[0]['duration_ms'] = -1
+    elif mutation == 'nan': rows[0]['duration_ms'] = float('nan')
+    elif mutation == 'exit': rows[0]['exit_code'] = 1
+    elif mutation == 'schema': blackbox['schema_version'] = 42
+    else: blackbox['results'] = None
+    with pytest.raises(ValueError, match='blackbox'):
+        report.render(*data, blackbox)
+
+
+def test_blackbox_commonmark(data, blackbox):
+    markdown_it = pytest.importorskip('markdown_it')
+    markdown = report.render(*data, blackbox)[2]
+    tokens = markdown_it.MarkdownIt('commonmark').parse(markdown)
+    headings = [tokens[i+1].content for i, t in enumerate(tokens) if t.type == 'heading_open']
+    assert headings.count('Ported Python blackbox tests') == 1
+    links = [c.attrs['href'] for t in tokens if t.children for c in t.children if c.type == 'link_open']
+    for e in blackbox['results']:
+        assert '../' + e['path'] in links
+        if e['upstream']: assert '../' + e['upstream'] in links
+
+
+def test_cli_requires_explicit_blackbox_file(tmp_path, data):
+    command = write_inputs(tmp_path, data) + ['--blackbox-results', str(tmp_path / 'missing.json')]
+    completed = subprocess.run(command, capture_output=True, text=True)
+    assert completed.returncode == 2 and 'suite report:' in completed.stderr
+
+
+def test_ci_blackbox_publication():
+    text = (ROOT / '.github/workflows/ci.yml').read_text()
+    assert 'python3 scripts/run_blackbox_py.py' in text
+    assert '--blackbox-results _build/melange-suite/blackbox-results.json' in text
+    assert '            _build/melange-suite/blackbox-results.json' in text
+
+
+def test_cli_blackbox_summary(tmp_path, data, blackbox):
+    path = tmp_path / 'blackbox.json'
+    path.write_text(json.dumps(blackbox))
+    summary = tmp_path / 'step-summary.md'
+    command = write_inputs(tmp_path, data) + ['--blackbox-results', str(path),
+                                             '--summary-file', str(summary)]
+    done = subprocess.run(command, capture_output=True, text=True, check=True)
+    assert done.stdout == report.render(*data)[0] + '\n'
+    assert 'Ported Python blackbox tests' in summary.read_text()
+    assert 'Excluded from the Melange applicable 70%' in summary.read_text()
+    assert 'Ported Python blackbox tests' in (tmp_path / 'dashboard.md').read_text()
+
+
+@pytest.mark.parametrize('mutation', ['missing', 'duplicate', 'invalid'])
+def test_cli_invalid_blackbox_is_clean(tmp_path, data, blackbox, mutation):
+    rows = blackbox['results']
+    if mutation == 'missing': rows.pop()
+    elif mutation == 'duplicate': rows.append(rows[0])
+    else: rows[0]['status'] = 'unknown'
+    path = tmp_path / 'blackbox.json'
+    path.write_text(json.dumps(blackbox))
+    done = subprocess.run(write_inputs(tmp_path, data) + ['--blackbox-results', str(path)],
+                          capture_output=True, text=True)
+    assert done.returncode == 2
+    assert 'suite report:' in done.stderr and 'Traceback' not in done.stderr
+    assert not (tmp_path / 'dashboard.md').exists()
