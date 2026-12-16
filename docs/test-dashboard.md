@@ -20,7 +20,7 @@ Pass rate is pass / applicable × 100. Skips and support files are excluded from
 
 ## Failures grouped by first_error
 
-### Error: melange-python: unsupported construct Lletrec non-function binding (5)
+### `Error: melange-python: unsupported construct Lletrec non-function binding` (5)
 
 - [compiler/jscomp/test/a_recursive_type.ml](../compiler/jscomp/test/a_recursive_type.ml) — compile_error / compile
 - [compiler/jscomp/test/flattern_order_test.ml](../compiler/jscomp/test/flattern_order_test.ml) — compile_error / compile
@@ -28,62 +28,62 @@ Pass rate is pass / applicable × 100. Skips and support files are excluded from
 - [compiler/jscomp/test/rec_fun_test.ml](../compiler/jscomp/test/rec_fun_test.ml) — compile_error / compile
 - [compiler/jscomp/test/recursive_records_test.ml](../compiler/jscomp/test/recursive_records_test.ml) — compile_error / compile
 
-### execute exceeded 30s timeout (3)
+### `execute exceeded 30s timeout` (3)
 
 - [compiler/jscomp/test/bdd.ml](../compiler/jscomp/test/bdd.ml) — **TIMEOUT** / execute
 - [compiler/jscomp/test/demo_int_map.ml](../compiler/jscomp/test/demo_int_map.ml) — **TIMEOUT** / execute
 - [compiler/jscomp/test/stdlib_bytes_utf8_test.ml](../compiler/jscomp/test/stdlib_bytes_utf8_test.ml) — **TIMEOUT** / execute
 
-### melc: internal error, uncaught exception: File &quot;./lam_convert.cppo.ml&quot;, line 314, characters 19-25: Assertion failed (2)
+### `melc: internal error, uncaught exception: File "./lam_convert.cppo.ml", line 314, characters 19-25: Assertion failed` (2)
 
 - [compiler/jscomp/test/test_pervasive.ml](../compiler/jscomp/test/test_pervasive.ml) — compile_error / compile
 - [compiler/jscomp/test/test_primitive.ml](../compiler/jscomp/test/test_primitive.ml) — compile_error / compile
 
-### Error: melange-python: unsupported Pccall primitive caml_int64_min (1)
+### `Error: melange-python: unsupported Pccall primitive caml_int64_min` (1)
 
 - [compiler/jscomp/test/bs_min_max_test.ml](../compiler/jscomp/test/bs_min_max_test.ml) — compile_error / compile
 
-### Error: melange-python: unsupported construct Lsend (1)
+### `Error: melange-python: unsupported construct Lsend` (1)
 
 - [compiler/jscomp/test/test_obj.ml](../compiler/jscomp/test/test_obj.ml) — compile_error / compile
 
-### Error: melange-python: unsupported construct duprecord (1)
+### `Error: melange-python: unsupported construct duprecord` (1)
 
 - [compiler/jscomp/test/large_record_duplication_test.ml](../compiler/jscomp/test/large_record_duplication_test.ml) — compile_error / compile
 
-### FAIL File &quot;406_primitive_test.ml&quot;, line 24, characters 6-13 id 2: {&#x27;TAG&#x27;: 0, &#x27;_0&#x27;: &#x27;Python&#x27;} vs {&#x27;_0&#x27;: &#x27;Melange&#x27;, &#x27;TAG&#x27;: 0} (1)
+### `FAIL File "406_primitive_test.ml", line 24, characters 6-13 id 2: {'TAG': 0, '_0': 'Python'} vs {'_0': 'Melange', 'TAG': 0}` (1)
 
 - [compiler/jscomp/test/406_primitive_test.ml](../compiler/jscomp/test/406_primitive_test.ml) — execution_error / execute
 
-### FAIL File &quot;hash_collision_test.ml&quot;, line 27, characters 9-16 id 3: 1 vs 0 (1)
+### `FAIL File "hash_collision_test.ml", line 27, characters 9-16 id 3: 1 vs 0` (1)
 
 - [compiler/jscomp/test/hash_collision_test.ml](../compiler/jscomp/test/hash_collision_test.ml) — execution_error / execute
 
-### FAIL File &quot;random_test.ml&quot;, line 26, characters 5-12 id 2: [False, True, False, True, False, True, ...] vs [True, True, True, True, True, False, ...] (1)
+### `FAIL File "random_test.ml", line 26, characters 5-12 id 2: [False, True, False, True, False, True, ...] vs [True, True, True, True, True, False, ...]` (1)
 
 - [compiler/jscomp/test/random_test.ml](../compiler/jscomp/test/random_test.ml) — execution_error / execute
 
-### FAIL iteration: 10000 vs -1 (1)
+### `FAIL iteration: 10000 vs -1` (1)
 
 - [compiler/jscomp/test/map_test.ml](../compiler/jscomp/test/map_test.ml) — execution_error / execute
 
-### Fatal error: exception File &quot;gpr_2474.ml&quot;, line 6, characters 4-9: Pattern matching failed (1)
+### `Fatal error: exception File "gpr_2474.ml", line 6, characters 4-9: Pattern matching failed` (1)
 
 - [compiler/jscomp/test/gpr_2474.ml](../compiler/jscomp/test/gpr_2474.ml) — execution_error / execute
 
-### Fatal error: exception Not_found (1)
+### `Fatal error: exception Not_found` (1)
 
 - [compiler/jscomp/test/list_stack.ml](../compiler/jscomp/test/list_stack.ml) — execution_error / execute
 
-### Fatal error: exception Stack overflow (1)
+### `Fatal error: exception Stack overflow` (1)
 
 - [compiler/jscomp/test/qcc.ml](../compiler/jscomp/test/qcc.ml) — execution_error / execute
 
-### ModuleNotFoundError: No module named &#x27;U&#x27; (1)
+### `ModuleNotFoundError: No module named 'U'` (1)
 
 - [compiler/jscomp/test/test_ari.ml](../compiler/jscomp/test/test_ari.ml) — execution_error / execute
 
-### SyntaxError: too many nested parentheses (1)
+### `SyntaxError: too many nested parentheses` (1)
 
 - [compiler/jscomp/test/int64_string_test.ml](../compiler/jscomp/test/int64_string_test.ml) — execution_error / execute
 

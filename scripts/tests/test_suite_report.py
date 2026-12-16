@@ -43,8 +43,8 @@ def test_counts_grouping_and_determinism(data):
     for row in ('| Compile error | 1 |', '| Execution error | 1 |', '| **Timeout** | 1 |',
                 '| Support (excluded from test totals) | 1 |', '| Test total (applicable + skip) | 7 |'):
         assert row in compact
-    assert '### Error: shared (2)' in markdown
-    assert markdown.index('### Error: shared') < markdown.index('### execute exceeded')
+    assert '### `Error: shared` (2)' in markdown
+    assert markdown.index('### `Error: shared`') < markdown.index('### `execute exceeded')
     assert 'tests/compile.ml) — compile_error / compile' in markdown
     assert 'tests/execute.ml) — execution_error / execute' in markdown
     assert 'tests/timeout.ml) — **TIMEOUT** / execute' in markdown
@@ -128,7 +128,7 @@ def test_diagnostics_hide_machine_paths_and_escape_markdown(data):
     data[0]['results'][1]['first_error'] = 'Error: /tmp/run-abc/file.py | <bad> `value`'
     text = report.render(*data)[2]
     assert '/tmp/' not in text
-    assert '&lt;absolute-path&gt;' in text and '&#124;' in text and '&lt;bad&gt;' in text
+    assert '### `` Error: <absolute-path> | <bad> `value` `` (1)' in text
 
 
 def test_committed_dashboard():
@@ -162,3 +162,40 @@ def test_ci_publication():
     assert 'mkdir -p "$TMPDIR"' in text
     assert 'uses: actions/upload-artifact@v4' in text and 'if: always()' in text
     assert '_build/melange-suite/results.json' in text
+
+
+
+def test_division_diagnostics_remain_separate(data):
+    data[0]['results'][1]['first_error'] = 'FAIL operator /: 1 vs 0'
+    data[0]['results'][2]['first_error'] = 'FAIL operator /.: 1 vs 0'
+    markdown = report.render(*data)[2]
+    assert '### `FAIL operator /: 1 vs 0` (1)' in markdown
+    assert '### `FAIL operator /.: 1 vs 0` (1)' in markdown
+    assert '<absolute-path>' not in markdown
+
+
+@pytest.mark.parametrize('diagnostic, expected', [
+    ('**literal** or [expr](term)', '`**literal** or [expr](term)`'),
+    ('`value`', '`` `value` ``'),
+    ('before ``value`` after', '```before ``value`` after```'),
+    ('```value`', '```` ```value` ````'),
+    ('<absolute-path> | _value_', '`<absolute-path> | _value_`'),
+])
+def test_diagnostic_headings_render_literal_markdown(data, diagnostic, expected):
+    data[0]['results'][1]['first_error'] = diagnostic
+    markdown = report.render(*data)[2]
+    assert f'### {expected} (1)' in markdown
+
+
+@pytest.mark.parametrize('path', ['/tmp/run-abc/file.py', '/home/example/work/file.ml',
+                                  '/usr/bin/python3', '/.cache/build/file.py'])
+def test_normalize_machine_paths_only(path):
+    assert report.diagnostic(f'Error: {path}: failed') == 'Error: <absolute-path>: failed'
+    assert report.diagnostic('FAIL operator /: 1 vs 0') == 'FAIL operator /: 1 vs 0'
+    assert report.diagnostic('FAIL operator /.: 1 vs 0') == 'FAIL operator /.: 1 vs 0'
+
+
+@pytest.mark.parametrize('operator', ['/', '/.', '/~', '/+', '//', '/='])
+def test_normalization_preserves_ocaml_operators(operator):
+    error = f'FAIL operator {operator}: 1 vs 0'
+    assert report.diagnostic(error) == error

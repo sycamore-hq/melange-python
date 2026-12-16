@@ -38,8 +38,17 @@ def entries_by_path(entries, statuses, label):
 def diagnostic(text):
     """Remove checkout/staging paths while preserving stable diagnostic content."""
     text = text.replace(str(ROOT) + '/', '')
-    # Diagnostics can contain absolute compiler, interpreter and temporary paths.
-    return re.sub(r'(?<![\w.])/(?:[^\s\"\'<>:,]+/)*[^\s\"\'<>:,]*', '<absolute-path>', text)
+    # Require a filename character: OCaml division operators / and /. are not paths.
+    return re.sub(r'(?<![\w.])/[.~-]*\w[^\s\"\'<>:,]*', '<absolute-path>', text)
+
+
+def inline_code(text):
+    """Render diagnostics literally, including arbitrary backtick runs."""
+    text = ' '.join(text.split())
+    fence = '`' * (max((len(run) for run in re.findall(r'`+', text)), default=0) + 1)
+    if text.startswith('`') or text.endswith('`'):
+        text = ' ' + text + ' '
+    return fence + text + fence
 
 
 def cell(text):
@@ -96,7 +105,7 @@ def render(results, classification):
     if not failures:
         lines += ['None.', '']
     for error, entries in sorted(failures.items(), key=lambda pair: (-len(pair[1]), pair[0])):
-        lines += [f'### {cell(error)} ({len(entries)})', '']
+        lines += [f'### {inline_code(error)} ({len(entries)})', '']
         for path, status, phase in sorted(entries):
             label = '**TIMEOUT**' if status == 'timeout' else status
             lines.append(f'- {link(path)} — {label} / {phase}')
