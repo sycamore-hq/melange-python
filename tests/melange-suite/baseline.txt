@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 compiler/jscomp/test/a.ml
 compiler/jscomp/test/a_list_test.ml
 compiler/jscomp/test/a_scope_bug.ml

@@ -13,6 +13,7 @@ import sys
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
+HEADER = '# SPDX-License-Identifier: MIT'
 STATUSES = ('pass', 'compile_error', 'execution_error', 'timeout')
 
 
@@ -77,12 +78,15 @@ def main(argv=None):
         raw = args.baseline.read_bytes()
         if b'\r' in raw or (raw and not raw.endswith(b'\n')):
             raise ValueError('baseline must use LF endings and end with a newline')
-        baseline = raw.decode('utf-8').splitlines()
+        lines = raw.decode('utf-8').split('\n')
+        if lines[0] != HEADER:
+            raise ValueError(f'baseline line 1 must be exactly {HEADER!r}')
+        baseline = lines[1:-1]
         regressions, new = compare(baseline, json.loads(args.results.read_text()),
                                    tomllib.loads(args.classification.read_text()))
         if args.update:
             merged = sorted(set(baseline) | set(new))
-            args.baseline.write_bytes(''.join(p + '\n' for p in merged).encode('utf-8'))
+            args.baseline.write_bytes((HEADER + '\n' + ''.join(p + '\n' for p in merged)).encode('utf-8'))
             print(f'Updated baseline: {len(merged)} files; retained all {len(baseline)} existing entries')
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(2, f'Melange baseline: {error}\n')

@@ -10,6 +10,8 @@ import sys
 
 import pytest
 
+HEADER = '# SPDX-License-Identifier: MIT\n'
+
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / 'scripts/check_melange_baseline.py'
 spec = importlib.util.spec_from_file_location('baseline', SCRIPT)
@@ -22,7 +24,7 @@ def inputs(tmp_path):
     paths = [f'tests/{name}.ml' for name in ('a', 'b', 'c')]
     manifest = {'files': [dict(path=p, status='applicable') for p in paths]}
     results = {'results': [dict(path=p, status='pass', first_error='') for p in paths]}
-    (tmp_path / 'baseline.txt').write_text(paths[0] + '\n' + paths[1] + '\n')
+    (tmp_path / 'baseline.txt').write_text(HEADER + paths[0] + '\n' + paths[1] + '\n')
     return paths, results, manifest
 
 
@@ -53,7 +55,7 @@ def test_preserves_every_old_entry_and_reports_new_pass(tmp_path, inputs, status
     if status != 'pass':
         assert f'REGRESSION {paths[0]}: {status}:' in run.stdout
         assert ('no diagnostic recorded' if status == 'missing' else 'deliberate failure') in run.stdout
-    expected = ''.join(p + '\n' for p in paths).encode() if update else original
+    expected = (HEADER + ''.join(p + '\n' for p in paths)).encode() if update else original
     assert (tmp_path / 'baseline.txt').read_bytes() == expected
     # A second update is deterministic and continues to retain regressions.
     if update:
@@ -74,6 +76,7 @@ def test_preserves_every_old_entry_and_reports_new_pass(tmp_path, inputs, status
     (b'\xff\n', 'utf-8'), (b'tests/unknown.ml\n', 'non-applicable')])
 @pytest.mark.parametrize('update', [False, True])
 def test_invalid_baseline_never_rewritten(tmp_path, inputs, content, error, update):
+    content = HEADER.encode() + content
     (tmp_path / 'baseline.txt').write_bytes(content)
     run = invoke(tmp_path, inputs, *(['--update'] if update else []))
     assert run.returncode == 2
@@ -118,9 +121,9 @@ def test_invalid_results_fail_cleanly(tmp_path, inputs, mutation, message):
 
 
 def test_empty_baseline_can_be_initialized(tmp_path, inputs):
-    (tmp_path / 'baseline.txt').write_bytes(b'')
+    (tmp_path / 'baseline.txt').write_text(HEADER)
     assert invoke(tmp_path, inputs, '--update').returncode == 0
-    assert (tmp_path / 'baseline.txt').read_text().splitlines() == inputs[0]
+    assert (tmp_path / 'baseline.txt').read_text().splitlines() == [HEADER.rstrip('\n'), *inputs[0]]
 
 
 def test_missing_inputs_are_actionable(tmp_path, inputs):
@@ -139,7 +142,7 @@ def test_make_update_baseline_reuses_results_or_runs_suite(tmp_path, existing):
     (tmp_path / 'tests/melange-suite').mkdir(parents=True)
     (tmp_path / '_build/melange-suite').mkdir(parents=True)
     shutil.copy(SCRIPT, tmp_path / 'scripts/check_melange_baseline.py')
-    (tmp_path / 'tests/melange-suite/baseline.txt').write_text('tests/a.ml\n')
+    (tmp_path / 'tests/melange-suite/baseline.txt').write_text(HEADER + 'tests/a.ml\n')
     (tmp_path / 'tests/melange-suite/classification.toml').write_text(
         '[[files]]\npath="tests/a.ml"\nstatus="applicable"\n'
         '[[files]]\npath="tests/b.ml"\nstatus="applicable"\n')
@@ -155,5 +158,53 @@ def test_make_update_baseline_reuses_results_or_runs_suite(tmp_path, existing):
         run = subprocess.run(['make', 'update-baseline', f'PYTHON={sys.executable}'], cwd=tmp_path,
                              env=dict(os.environ), text=True, capture_output=True)
         assert run.returncode == 0, run.stdout + run.stderr
-        assert (tmp_path / 'tests/melange-suite/baseline.txt').read_bytes() == b'tests/a.ml\ntests/b.ml\n'
+        assert (tmp_path / 'tests/melange-suite/baseline.txt').read_bytes() == (HEADER + 'tests/a.ml\ntests/b.ml\n').encode()
     assert (tmp_path / 'runner-called').exists() == (not existing)
+
+
+@pytest.mark.parametrize('content', [
+    b'', b'tests/a.ml\n', b'# SPDX-License-Identifier: Apache-2.0\ntests/a.ml\n',
+    b'# SPDX-License-Identifier: MIT \ntests/a.ml\n',
+    b' # SPDX-License-Identifier: MIT\ntests/a.ml\n',
+    b'\n# SPDX-License-Identifier: MIT\ntests/a.ml\n',
+    HEADER.encode() + b'# stray comment\ntests/a.ml\n',
+    HEADER.encode() + b'tests/a.ml\n\n',
+    HEADER.encode() + HEADER.encode() + b'tests/a.ml\n'])
+@pytest.mark.parametrize('update', [False, True])
+def test_strict_header_and_no_comments_or_blank_lines(tmp_path, inputs, content, update):
+    path = tmp_path / 'baseline.txt'
+    path.write_bytes(content)
+    run = invoke(tmp_path, inputs, *(['--update'] if update else []))
+    assert run.returncode == 2
+    assert 'Melange baseline:' in run.stderr and 'Traceback' not in run.stderr
+    assert path.read_bytes() == content
+
+
+def test_header_only_update_remains_header_only_without_new_passes(tmp_path, inputs):
+    path = tmp_path / 'baseline.txt'
+    path.write_text(HEADER)
+    for row in inputs[1]['results']:
+        row['status'] = 'compile_error'
+    assert invoke(tmp_path, inputs, '--update').returncode == 0
+    assert path.read_bytes() == HEADER.encode()
+
+
+def test_make_update_committed_baseline_zero_diff(tmp_path):
+    shutil.copy(ROOT / 'Makefile', tmp_path)
+    (tmp_path / 'scripts').mkdir()
+    (tmp_path / 'tests/melange-suite').mkdir(parents=True)
+    (tmp_path / '_build/melange-suite').mkdir(parents=True)
+    shutil.copy(SCRIPT, tmp_path / 'scripts/check_melange_baseline.py')
+    for name in ('baseline.txt', 'classification.toml'):
+        shutil.copy(ROOT / 'tests/melange-suite' / name, tmp_path / 'tests/melange-suite' / name)
+    path = tmp_path / 'tests/melange-suite/baseline.txt'
+    original = path.read_bytes()
+    lines = original.decode().splitlines()
+    assert lines[0] + '\n' == HEADER and len(lines[1:]) == 239
+    (tmp_path / '_build/melange-suite/results.json').write_text(json.dumps({
+        'results': [dict(path=p, status='pass') for p in lines[1:]]}))
+    run = subprocess.run(['make', 'update-baseline', f'PYTHON={sys.executable}'], cwd=tmp_path,
+                         text=True, capture_output=True)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert '239 files, 0 regressions, 0 newly passing' in run.stdout
+    assert path.read_bytes() == original
