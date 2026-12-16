@@ -43,6 +43,22 @@ def diagnostic(text):
         prefix = str(ROOT) + '/'
         return path[len(prefix):] if path.startswith(prefix) else '<absolute-path>'
 
+    def filesystem_path(path, *, known_root=False):
+        components = path[1:].split('/')
+        if (not path.startswith('/') or len(components) < 2
+                or re.search(r'[:;,<>\r\n]', path)
+                or any(not part or part != part.strip() for part in components)):
+            return False
+        if known_root and path.startswith(str(ROOT) + '/'):
+            return True
+        words = [bool(re.search(r'\w', part)) for part in components]
+        return any(words) and all(part in ('.', '..') or word
+                                  for part, word in zip(components, words))
+
+    def normalize_unquoted(match):
+        path = match.group()
+        return normalize_path(path) if filesystem_path(path) else path
+
     # Consume entire path components, including POSIX filename punctuation.
     # Slashes separate components; diagnostic quoting/bracketing ends a token.
     segment = r"""[^\s/"'`()\[\]{}<>,;:]+"""
@@ -53,21 +69,20 @@ def diagnostic(text):
 
     def normalize(match):
         if match.group('quote') is None:
-            return normalize_path(match.group())
+            return normalize_unquoted(match)
         quote, content = match.group('quote', 'content')
         if not content.startswith('/'):
             return match.group()  # A quoted URL is never a filesystem path.
-        # A quoted path must start at the opening quote and have at least two
-        # nonempty components. Spaces/punctuation inside it are filename data.
-        if re.fullmatch(r'/[^/\r\n]+(?:/[^/\r\n]+)+', content):
-            # Decode diagnostic quote/backslash escapes for repository-prefix
-            # matching, including checkouts whose names contain spaces/quotes.
-            path = re.sub(r'\\([\\' + quote + r'])', r'\1', content)
+        # Decode quote/backslash escapes before checking components and the
+        # exact checkout prefix. Internal spaces are legitimate filename data;
+        # whitespace at component boundaries and prose separators are not.
+        path = re.sub(r'\\([\\' + quote + r'])', r'\1', content)
+        if filesystem_path(path, known_root=True):
             content = normalize_path(path)
             content = content.replace('\\', '\\\\').replace(quote, '\\' + quote)
         else:
-            # Single-slash operators are not multi-segment filesystem paths.
-            content = re.sub(unquoted, lambda m: normalize_path(m.group()), content)
+            # Preserve operator prose and normalize only genuine embedded paths.
+            content = re.sub(unquoted, normalize_unquoted, content)
         return quote + content + quote
 
     return re.sub(quoted + '|' + unquoted, normalize, text)

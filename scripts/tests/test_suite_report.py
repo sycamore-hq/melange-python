@@ -343,3 +343,80 @@ def test_escaped_quotes_in_repository_path(monkeypatch, quote, root):
 def test_other_quote_character_in_filename(quote, other):
     assert report.diagnostic(f'{quote}/tmp/a{other} b/c.ml{quote}') == (
         quote + '<absolute-path>' + quote)
+
+
+@pytest.mark.parametrize('quote', ['"', "'"])
+def test_quoted_operator_prose_keeps_distinct_groups(data, quote):
+    errors = [f'FAIL {quote}/ vs /.{quote}', f'FAIL {quote}/ vs /+{quote}']
+    for row, error in zip(data[0]['results'][1:3], errors):
+        row['first_error'] = error
+    markdown = report.render(*data)[2]
+    for error in errors:
+        assert f'### `{error}` (1)' in markdown
+    assert '<absolute-path>' not in markdown
+
+
+@pytest.mark.parametrize('quote', ['"', "'"])
+def test_slash_prefixed_quoted_prose_keeps_embedded_path_separator(quote):
+    assert report.diagnostic(f'FAIL {quote}/a/b vs /c/d{quote}') == (
+        f'FAIL {quote}<absolute-path> vs <absolute-path>{quote}')
+
+
+@pytest.mark.parametrize('quote', ['"', "'"])
+@pytest.mark.parametrize('separator', [': expected ', ', expected ', '; expected '])
+def test_quoted_path_diagnostic_suffix_keeps_distinct_groups(data, quote, separator):
+    for row, value in zip(data[0]['results'][1:3], [1, 2]):
+        row['first_error'] = f'FAIL {quote}/a/b{separator}{value}{quote}'
+    markdown = report.render(*data)[2]
+    for value in [1, 2]:
+        assert f'### `FAIL {quote}<absolute-path>{separator}{value}{quote}` (1)' in markdown
+
+
+@pytest.mark.parametrize('quote', ['', '"', "'"])
+@pytest.mark.parametrize('sequence', ['/+/+', '/./.', '/=/~', '/+/.', '/~ /='])
+def test_pure_operator_path_sequences_are_preserved(quote, sequence):
+    error = f'FAIL {quote}{sequence}{quote}'
+    assert report.diagnostic(error) == error
+
+
+@pytest.mark.parametrize('quote', ['', '"', "'"])
+def test_operator_path_sequences_keep_distinct_groups(data, quote):
+    errors = [f'FAIL {quote}/+/+{quote}', f'FAIL {quote}/./.{quote}',
+              f'FAIL {quote}/+/.{quote}', f'FAIL {quote}/=/~{quote}']
+    for pair in [errors[:2], errors[2:]]:
+        for row, error in zip(data[0]['results'][1:3], pair):
+            row['first_error'] = error
+        markdown = report.render(*data)[2]
+        for error in pair:
+            assert f'### `{error}` (1)' in markdown
+        assert '<absolute-path>' not in markdown
+
+
+@pytest.mark.parametrize('quote', ['"', "'"])
+@pytest.mark.parametrize('path', ['/ a/b', '/a/b '])
+def test_quoted_component_boundary_spaces_are_not_swallowed(quote, path):
+    expected = path if path.startswith('/ ') else '<absolute-path> '
+    assert report.diagnostic(quote + path + quote) == quote + expected + quote
+
+
+@pytest.mark.parametrize('quote', ['"', "'"])
+@pytest.mark.parametrize('path', [
+    '/tmp/build linux/file.ml', '/tmp/build+linux/file.ml',
+    '/tmp/build=linux/file.ml', '/tmp/build@linux/file.ml',
+    '/tmp/build~linux/file.ml', '/tmp/build%20linux/file.ml',
+    '/tmp/build日本語/file.ml', '/tmp/./file.ml', '/tmp/../file.ml',
+])
+def test_word_bearing_quoted_components_remain_paths(quote, path):
+    assert report.diagnostic(quote + path + quote) == quote + '<absolute-path>' + quote
+
+
+def test_known_checkout_prefix_handles_nonword_filename_component(monkeypatch):
+    monkeypatch.setattr(report, 'ROOT', Path('/tmp/repo root'))
+    assert report.diagnostic('"/tmp/repo root/+/file.ml"') == '"+/file.ml"'
+
+
+@pytest.mark.parametrize('quote', ['"', "'"])
+@pytest.mark.parametrize('suffix', [', line 7', '<expected 1', '>expected 1'])
+def test_quoted_diagnostic_delimiters_are_preserved(quote, suffix):
+    assert report.diagnostic(f'FAIL {quote}/a/b{suffix}{quote}') == (
+        f'FAIL {quote}<absolute-path>{suffix}{quote}')
