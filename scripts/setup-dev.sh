@@ -23,9 +23,9 @@ if [ ! -x .venv/bin/python ]; then
   fi
 fi
 if command -v uv >/dev/null 2>&1; then
-  uv pip install --python .venv/bin/python -e runtime/python pytest build "hatchling>=1.27"
+  uv pip install --python .venv/bin/python -e runtime/python pytest build "hatchling>=1.33"
 else
-  .venv/bin/python -m pip install -e runtime/python pytest build "hatchling>=1.27"
+  .venv/bin/python -m pip install -e runtime/python pytest build "hatchling>=1.33"
 fi
 .venv/bin/python -c 'import melange_runtime'
 echo "setup-dev: ok (ocaml $(ocaml -vnum), $(.venv/bin/python -c 'import sys; print("python %d.%d.%d" % sys.version_info[:3])'))"

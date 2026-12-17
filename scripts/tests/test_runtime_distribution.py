@@ -305,7 +305,9 @@ def test_build_rejects_invalid_release(tmp_path, origin, mutation):
     assert not list(output.glob('*.whl'))
 
 
-def test_sdist_rejects_stale_cached_version(tmp_path):
+@pytest.mark.parametrize('mutation', ['stale', 'leading_zero', 'prefix', 'local',
+                                     'missing', 'duplicate', 'trailing_space', 'folded'])
+def test_sdist_rejects_stale_cached_version(tmp_path, mutation):
     dist = tmp_path / 'dist'
     run(sys.executable, '-m', 'build', '--sdist', '--no-isolation',
         '--outdir', str(dist), str(PACKAGE), cwd=tmp_path)
@@ -315,7 +317,20 @@ def test_sdist_rejects_stale_cached_version(tmp_path):
         archive.extractall(extracted, filter='data')
     source, = extracted.iterdir()
     info = source / 'PKG-INFO'
-    updated, count = re.subn(r'^Version: .+$', 'Version: ' + next_version(ROOT),
+    version = canonical_version(ROOT)
+    major, minor, patch = version.split('.')
+    replacement = {
+        'stale': 'Version: ' + next_version(ROOT),
+        'leading_zero': f'Version: {major}.{minor}.0{patch}',
+        'prefix': 'Version: v' + version,
+        'local': 'Version: ' + version + '+0',
+        'missing': '',
+        'duplicate': f'Version: {version}\nversion: {version}',
+        'trailing_space': 'Version: ' + version + ' ',
+        'folded': 'Version: ' + version + '\n  ',
+    }[mutation]
+    updated, count = re.subn(r'^Version: .+\n',
+                             lambda _: replacement + '\n' if replacement else '',
                              info.read_text(), flags=re.M)
     assert count == 1
     info.write_text(updated)
@@ -324,5 +339,7 @@ def test_sdist_rejects_stale_cached_version(tmp_path):
                              '--outdir', str(output), str(source)], cwd=tmp_path,
                             text=True, capture_output=True)
     assert result.returncode != 0
-    assert 'build metadata version mismatch' in result.stdout + result.stderr
+    diagnostic = ('Missing required core metadata: Version' if mutation == 'missing'
+                  else 'build metadata version mismatch')
+    assert diagnostic in result.stdout + result.stderr
     assert not list(output.glob('*.whl'))
