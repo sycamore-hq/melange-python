@@ -751,9 +751,10 @@ project-owned compiler tests in the vendored workspace.
 The package also installs six files below `doc/melange-python/`: README,
 the MIT LICENSE, COPYING, COPYING.LESSER, LICENSE.python-backend, and the
 unchanged upstream copyright notice and linking exception at `compiler/LICENSE`. This
-directory is separate from upstream `doc/melange/`. Build metadata requires
-Python through conf-python-3 and links the pinned menhirLib directly; it does
-not require the Menhir generator.
+directory is separate from upstream `doc/melange/`. Package metadata requires
+Python through conf-python-3 at build time and runtime because the installed
+`melpy dune-rules` command invokes `python3 -I`. It links the pinned menhirLib
+directly and does not require the Menhir generator.
 
 NAT-836 Round 3 installs `compiler/LICENSE` unchanged at
 `doc/melange-python/compiler/LICENSE`, preserving the relative reference from

@@ -24,6 +24,9 @@ def test_installed_package(tmp_path):
     run('dune', 'build', 'melange-python.opam')
     assert opam.read_bytes() == original
     assert '# SPDX-License-Identifier: MIT' in opam.read_text()
+    # The installed dune-rules command invokes python3 on every use.
+    python_dependency = re.findall(r'^\s*"conf-python-3"([^\n]*)$', opam.read_text(), re.M)
+    assert python_dependency == ['']  # Unconditional dependency, without {build}.
     for flags in ((), ('--strict',)):
         assert 'Passed.' in run('opam', 'lint', *flags, str(opam))
     run('dune', 'build', '-p', 'melange-python', '@install')

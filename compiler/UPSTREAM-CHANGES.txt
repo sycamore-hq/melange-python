@@ -159,3 +159,6 @@ jscomp/core/lam_scc.mli
 
 # NAT-839 Round 5: bin/melc.ml (listed uniquely above) launches the installed
 # generator with Python isolated mode, ignoring ambient Python import settings.
+
+# NAT-839 Round 8: UPSTREAM.md documents the unconditional conf-python-3
+# dependency required by the installed Python rule generator.

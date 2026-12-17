@@ -27,6 +27,8 @@ and CI toolchain OCaml 5.3.0, Melange 7.0.1-53 at
 `ddc1436070616766f45e5000b7822c7156c36515`, and compiler-libs at
 `7bac456ba90ad3252a9afda6cf304a06bc8baf09`. No dependency on opam `melange`
 is needed; all compiler libraries are built from the vendored source.
+`conf-python-3` is an unconditional dependency at build time and runtime:
+the installed `melpy dune-rules` command invokes `python3 -I` on every use.
 
 ## Vendored workspace
 
