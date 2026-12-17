@@ -20,7 +20,7 @@ def test_clean_install_workflow():
     assert triggers['push'] == {'branches': ['main'], 'tags': ['v*']}
     job = workflow['jobs']['clean-install']
     assert job['runs-on'] == 'ubuntu-latest'
-    assert job['env']['TMPDIR'] == '${{ runner.temp }}/opam-tmp'
+    assert job['env']['TMPDIR'] == '${{ github.workspace }}/../opam-tmp'
     steps = job['steps']
     actions = {step['uses']: step.get('with', {}) for step in steps if 'uses' in step}
     assert actions['actions/checkout@v4'] == {'path': 'checkout', 'persist-credentials': False}
