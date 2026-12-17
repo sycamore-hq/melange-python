@@ -10,6 +10,10 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def plain_diagnostic(text):
+    return re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]', '', text)
+
+
 def test_installed_package(tmp_path):
     def run(*args, cwd=ROOT, env=None):
         return subprocess.run(args, cwd=cwd, env=env, check=True,
@@ -49,8 +53,8 @@ def test_installed_package(tmp_path):
     # Both executables share Cmdliner terms, but their query and target defaults
     # differ. Help must describe the real driver, including after relocation.
     melc = str(ROOT / '_build/default/compiler/bin/melc_main.exe')
-    python_help = ' '.join(run(compiler, '--help=plain', env=env).split())
-    js_help = ' '.join(run(melc, '--help=plain', env=env).split())
+    python_help = ' '.join(plain_diagnostic(run(compiler, '--help=plain', env=env)).split())
+    js_help = ' '.join(plain_diagnostic(run(melc, '--help=plain', env=env)).split())
     assert 'Print installed Python import root and exit' in python_help
     assert '--where must be used alone' in python_help
     assert 'Print colon-separated JavaScript library search path and exit' in js_help
@@ -59,7 +63,7 @@ def test_installed_package(tmp_path):
     assert 'melpy dune-rules [--check] DIR' in python_help
     assert 'dune-rules' not in js_help
     result = subprocess.run([melc, 'dune-rules'], cwd=tmp_path, env=env, text=True, capture_output=True)
-    assert result.returncode != 0 and "don't know what to do with dune-rules" in result.stderr
+    assert result.returncode != 0 and "don't know what to do with dune-rules" in plain_diagnostic(result.stderr)
     assert '(default: Python)' in python_help
     assert '(default: JavaScript)' in js_help
     search_path = run(melc, '--where', env=env)
@@ -122,7 +126,7 @@ def test_installed_package(tmp_path):
          '--mel-cmi-only', str(source)], cwd=tmp_path, env=env,
         text=True, capture_output=True)
     assert conflict.returncode != 0
-    assert '--target python conflicts with compiler target js' in conflict.stderr
+    assert '--target python conflicts with compiler target js' in plain_diagnostic(conflict.stderr)
 
     belt = tmp_path / 'belt_check.ml'
     belt.write_text('let () =\n  assert (List.map ((+) 1) [1; 2] = [2; 3]);\n  assert (String.concat "," ["a"; "b"] = "a,b");\n  assert (Belt.List.length [1; 2] = 2);\n  assert (Belt.Array.get [|7|] 0 = Some 7);\n  assert (Belt.Option.getWithDefault None 8 = 8);\n  (try raise (Failure "caught") with Failure s -> assert (s = "caught"));\n  print_endline "belt works"\n')
@@ -135,7 +139,7 @@ def test_installed_package(tmp_path):
         env['PATH'] = os.pathsep.join((str(active_prefix / 'bin'), '/usr/bin', '/bin'))
         root = active_prefix / 'lib/melange-python/python'
         assert run('melpy', '--where', cwd=tmp_path, env=env) == str(root) + '\n'
-        assert ' '.join(run(compiler, '--help=plain', env=env).split()) == python_help
+        assert ' '.join(plain_diagnostic(run(compiler, '--help=plain', env=env)).split()) == python_help
         assert run(str(link), '--where', cwd=tmp_path, env=env) == str(root) + '\n'
         assert run(str(chained), '--where', cwd=tmp_path, env=env) == str(root) + '\n'
         assert run('./melpy', '--where', cwd=active_prefix / 'bin', env=env) == str(root) + '\n'
@@ -210,7 +214,7 @@ def test_installed_package(tmp_path):
         result = subprocess.run([compiler, *flags], cwd=tmp_path, env=env,
                                 text=True, capture_output=True)
         assert result.returncode != 0
-        assert diagnostic in re.sub(r'\x1b\[[0-9;]*m', '', result.stderr)
+        assert diagnostic in plain_diagnostic(result.stderr)
 
     # Raw-token validation covers ignored flags, explicit defaults, repeated
     # flags and separators regardless of their position in the argument list.
@@ -229,11 +233,11 @@ def test_installed_package(tmp_path):
             # compilation error rather than a query; only query-mode errors
             # have the standalone diagnostic.
             if flags[0] != '--':
-                assert '--where must be used alone' in result.stderr
+                assert '--where must be used alone' in plain_diagnostic(result.stderr)
             assert result.stdout == ''
     for flags in (('--help=plain',), ('--where', '--help=plain'),
                   ('--help=plain', '--where')):
-        assert 'must be used alone' in ' '.join(run(compiler, *flags, cwd=tmp_path, env=env).split())
+        assert 'must be used alone' in ' '.join(plain_diagnostic(run(compiler, *flags, cwd=tmp_path, env=env)).split())
     assert 'Melange' in run(compiler, '--version', cwd=tmp_path, env=env)
     # Explicit -I wins over MELANGELIB; the latter replaces installed defaults.
     override = tmp_path / 'override'
@@ -262,7 +266,7 @@ def test_installed_package(tmp_path):
     build_compiler = ROOT / '_build/default/compiler/bin/melpy_main.exe'
     result = subprocess.run([str(build_compiler), '--where'], text=True, capture_output=True)
     assert result.returncode != 0
-    assert 'installed Python runtime directory does not exist' in result.stderr
+    assert 'installed Python runtime directory does not exist' in plain_diagnostic(result.stderr)
 
 
 def test_python_install_completeness():

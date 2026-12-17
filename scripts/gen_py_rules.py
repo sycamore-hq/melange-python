@@ -19,9 +19,15 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 LIBRARIES = ('stdlib-py/dist',)
+# Dependency discovery and compilation must parse with the same environment.
+INSTALLED_ENV_OVERRIDES = (
+    'MELANGELIB', 'OCAMLLIB', 'CAMLLIB', 'OCAMLPARAM',
+    'MELANGE_INTERNAL_RUNTIME_PRIMS', 'MELANGE_INTERNAL_PY_LIBRARY',
+    'BUILD_PATH_PREFIX_MAP', 'OCAML_BINANNOT_WITHENV',
+)
 
 
-def dependencies(package):
+def dependencies(package, *, installed=False):
     sources = sorted([*package.glob('*.ml'), *package.glob('*.mli')])
     units = {}
     for source in sources:
@@ -36,8 +42,10 @@ def dependencies(package):
     for stem in units.values():
         if not (package / (stem + '.ml')).exists():
             raise ValueError(f'{stem}.mli: missing implementation {stem}.ml')
+    environment = ({key: value for key, value in os.environ.items()
+                    if key not in INSTALLED_ENV_OVERRIDES} if installed else None)
     result = subprocess.run(['ocamldep', '-modules', *[s.name for s in sources]],
-                            cwd=package, text=True, capture_output=True, check=True)
+                            cwd=package, text=True, capture_output=True, check=True, env=environment)
     names = {stem[0].upper() + stem[1:]: stem for stem in units.values()}
     deps = {}
     for line in result.stdout.splitlines():
@@ -81,7 +89,7 @@ def generate(package, *, ppx=None, py_library=False, mt_library=False, belt_libr
     if py_library and any(source.stem.casefold() == 'py'
                           for source in [*package.glob('*.ml'), *package.glob('*.mli')]):
         raise ValueError('local Py unit conflicts with --py-library')
-    ordered, deps = dependencies(package)
+    ordered, deps = dependencies(package, installed=installed)
     if installed:
         compiler = '%{bin:melpy}'
         options = ' -ppx melpy-ppx'
@@ -202,9 +210,7 @@ def generate(package, *, ppx=None, py_library=False, mt_library=False, belt_libr
         if installed:
             # Clear inputs that can alter library lookup, parsing or artifacts;
             # installed defaults and explicit -I paths are declared above.
-            isolated_env = ('env -u MELANGELIB -u OCAMLLIB -u CAMLLIB -u OCAMLPARAM '
-                            '-u MELANGE_INTERNAL_RUNTIME_PRIMS -u MELANGE_INTERNAL_PY_LIBRARY '
-                            '-u BUILD_PATH_PREFIX_MAP -u OCAML_BINANNOT_WITHENV')
+            isolated_env = 'env ' + ' '.join(f'-u {key}' for key in INSTALLED_ENV_OVERRIDES)
             compile_action = f'(run {isolated_env} {compiler} --target python{options} -I dist -I {stage} {flags}-o {stage}/{output} {stage}/{filename})'
         else:
             compile_action = f'(setenv MELANGELIB "{melangelib}"\n    (run python3 %{{dep:{root}/scripts/run-python-compiler.py}} {compiler} --target python{options} -I dist -I {stage} {flags}-o {stage}/{output} {stage}/{filename}))'

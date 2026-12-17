@@ -45,7 +45,8 @@ root on `PYTHONPATH`; the output tree does not bundle them. The rules use instal
 `melpy` and `melpy-ppx`, including for `[@@mel.module "math"]` FFI attributes.
 Dependency ordering comes from `ocamldep -modules`; cycles are rejected.
 Each compilation uses a private directory and declares its dependencies for
-Dune sandboxing. Generated installed compile actions ignore ambient `MELANGELIB`
+Dune sandboxing. Installed dependency discovery and generated compile actions
+share the same sanitized compiler environment, ignoring ambient `MELANGELIB`
 so undeclared external interfaces cannot change incremental builds. They also
 clear `OCAMLLIB`, `CAMLLIB`, `OCAMLPARAM`, `BUILD_PATH_PREFIX_MAP`,
 `OCAML_BINANNOT_WITHENV`, `MELANGE_INTERNAL_RUNTIME_PRIMS` and
@@ -60,6 +61,9 @@ Temporary-directory and OCaml runtime settings retain
 their normal behavior. `PATH` and `OCAMLPATH` resolve the tools and libraries
 tracked by Dune's installed-file dependencies. Direct `melpy` invocation retains
 its documented `MELANGELIB` override; checkout generator rules are unchanged.
+The installed generator runs with `python3 -I`, ignoring `PYTHONPATH`,
+`PYTHONHOME`, user site packages and imports from the current directory so local
+files cannot shadow its Python standard-library modules.
 
 For a custom or relocated prefix, put its `bin` directory on `PATH` and its
 `lib` directory on `OCAMLPATH` before building. Generated rules use Dune's

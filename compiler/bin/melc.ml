@@ -496,7 +496,7 @@ let () =
     let script = Filename.concat (Filename.dirname (Js_config.python_runtime_root ())) "gen_py_rules.py" in
     let args = Array.to_list (Array.sub Sys.argv ~pos:2 ~len:(Array.length Sys.argv - 2)) in
     let command = String.concat ~sep:" " (List.map ~f:Filename.quote
-      ("python3" :: script :: "--installed" :: args)) in
+      ("python3" :: "-I" :: script :: "--installed" :: args)) in
     exit (Sys.command command)
   end;
   let argv = Melc_cli.normalize_argv Sys.argv in

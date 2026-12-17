@@ -2,11 +2,16 @@
 """Generate and build a user package outside the checkout, including relocation."""
 import os
 from pathlib import Path
+import re
 import shlex
 import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def plain_diagnostic(text):
+    return re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]', '', text)
 
 
 def test_installed_dune_rules(tmp_path):
@@ -48,18 +53,18 @@ def test_installed_dune_rules(tmp_path):
         env['OCAMLPATH'] = str(active / 'lib')
         compiler = str(active / 'bin/melpy')
         root = run(compiler, '--where', env=env).stdout.strip()
-        help_text = run(compiler, 'dune-rules', '--help', env=env).stdout
+        help_text = plain_diagnostic(run(compiler, 'dune-rules', '--help', env=env).stdout)
         assert help_text.startswith('usage: melpy dune-rules ')
         assert 'gen_py_rules.py' not in help_text
         for unsupported in ('--py-library', '--belt-library', '--mt-library', '--stdlib', '--ppx', '--installed'):
             assert unsupported not in help_text
             result = run(compiler, 'dune-rules', unsupported, str(package), env=env, check=False)
             assert result.returncode == 2
-            assert f'unrecognized arguments: {unsupported}' in result.stderr
-            assert 'Traceback' not in result.stderr
-        assert 'DUNE RULES' in run(compiler, '--help=plain', env=env).stdout
+            assert f'unrecognized arguments: {unsupported}' in plain_diagnostic(result.stderr)
+            assert 'Traceback' not in plain_diagnostic(result.stderr)
+        assert 'DUNE RULES' in plain_diagnostic(run(compiler, '--help=plain', env=env).stdout)
         melc = str(ROOT / '_build/default/compiler/bin/melc_main.exe')
-        assert 'DUNE RULES' not in run(melc, '--help=plain', env=env).stdout
+        assert 'DUNE RULES' not in plain_diagnostic(run(melc, '--help=plain', env=env).stdout)
         run(compiler, 'dune-rules', '--', str(package), env=env)
         target = package / 'dune.inc'
         rules = target.read_text()
@@ -75,6 +80,43 @@ def test_installed_dune_rules(tmp_path):
         output = package / '_build/default/dist'
         assert {'Base.py', 'Answer.py', 'Main.py', '__init__.py'} <= {p.name for p in output.iterdir()}
         assert run(sys.executable, '-m', 'Main', cwd=output, env=env).stdout == '42\n1.41421356237\n'
+        discovery = tmp_path / ('discovery ' + active.name)
+        discovery.mkdir()
+        (discovery / 'dune-project').write_text((package / 'dune-project').read_text())
+        (discovery / 'dune').write_text('(include dune.inc)\n')
+        (discovery / 'base.ml').write_text('let x = 1\n')
+        (discovery / 'main.ml').write_text('let () = print_int Base.x\n')
+        clean = dict(env)
+        clean.pop('OCAMLPARAM', None)
+        run(compiler, 'dune-rules', '.', cwd=discovery, env=clean)
+        expected = (discovery / 'dune.inc').read_bytes()
+        shadow = discovery / 'python shadow'
+        shadow.mkdir()
+        for directory in (discovery, shadow):
+            (directory / 'argparse.py').write_text('raise RuntimeError("shadow argparse loaded")\n')
+            (directory / 'sitecustomize.py').write_text('raise RuntimeError("shadow sitecustomize loaded")\n')
+        ambient = dict(env, OCAMLPARAM='_,open=Main',
+                       PYTHONPATH=os.pathsep.join((str(shadow), str(discovery))),
+                       PYTHONHOME=str(shadow / 'bogus home'))
+        for sandbox in ('copy', 'symlink'):
+            result = run(compiler, 'dune-rules', '.', cwd=discovery, env=ambient)
+            assert not result.stderr
+            assert (discovery / 'dune.inc').read_bytes() == expected
+            run(compiler, 'dune-rules', '--check', '.', cwd=discovery, env=ambient)
+            # Every compiler override stripped from actions is also stripped
+            # during discovery, even those that would break Dune's own startup.
+            hostile = dict(ambient, MELANGELIB=str(shadow), OCAMLLIB=str(shadow),
+                           CAMLLIB=str(shadow), BUILD_PATH_PREFIX_MAP='invalid',
+                           OCAML_BINANNOT_WITHENV='1', MELANGE_INTERNAL_RUNTIME_PRIMS=str(shadow / 'inventory'),
+                           MELANGE_INTERNAL_PY_LIBRARY='1')
+            run(compiler, 'dune-rules', '.', cwd=discovery, env=hostile)
+            run(compiler, 'dune-rules', '--check', '.', cwd=discovery, env=hostile)
+            assert (discovery / 'dune.inc').read_bytes() == expected
+            run('dune', 'clean', cwd=discovery, env=ambient)
+            run('dune', 'build', '--sandbox=' + sandbox, cwd=discovery, env=ambient)
+            run('dune', 'build', '--sandbox=' + sandbox, cwd=discovery, env=ambient)
+            assert run(sys.executable, '-m', 'Main', cwd=discovery / '_build/default/dist', env=env).stdout == '1'
+            run(compiler, 'dune-rules', '--check', '.', cwd=discovery, env=ambient)
         # Ambient include overrides must neither break declared libraries nor
         # admit an external CMI that Dune cannot track across incremental builds.
         external = tmp_path / ('external ' + active.name)
@@ -120,7 +162,7 @@ def test_installed_dune_rules(tmp_path):
                     result = run('dune', 'build', '--sandbox=' + sandbox, cwd=undeclared,
                                  env=poisoned, check=False)
                     assert result.returncode != 0
-                    assert 'Unbound module Custom' in result.stderr
+                    assert 'Unbound module Custom' in plain_diagnostic(result.stderr)
         # The include must preserve Dune's implicit default alias: both native
         # and Python targets are built, including after prefix relocation.
         run(compiler, 'dune-rules', str(mixed), env=env)
@@ -156,9 +198,9 @@ def test_installed_dune_rules(tmp_path):
             result = run(compiler, 'dune-rules', '--check', str(package), env=env, check=False)
             assert result.returncode != 0
             expected_repair = shlex.join(['melpy', 'dune-rules', '--', str(package)])
-            assert result.stderr == f'{target}: stale; run {expected_repair}\n'
-            assert 'scripts/gen_py_rules.py' not in result.stderr
-            repair = result.stderr.strip().split('stale; run ', 1)[1]
+            assert plain_diagnostic(result.stderr) == f'{target}: stale; run {expected_repair}\n'
+            assert 'scripts/gen_py_rules.py' not in plain_diagnostic(result.stderr)
+            repair = plain_diagnostic(result.stderr).strip().split('stale; run ', 1)[1]
             subprocess.run(repair, shell=True, env=env, check=True)
             run(compiler, 'dune-rules', '--check', '--', str(package), env=env)
             if change in ('utf16', 'invalid_utf8'):
@@ -171,5 +213,5 @@ def test_installed_dune_rules(tmp_path):
         # The installed command shares ocamldep planning, including cycle errors.
         (package / 'base.ml').write_text('let values = [|Answer.value|]\n')
         result = run(compiler, 'dune-rules', str(package), env=env, check=False)
-        assert result.returncode != 0 and 'dependency cycle' in result.stderr
+        assert result.returncode != 0 and 'dependency cycle' in plain_diagnostic(result.stderr)
         (package / 'base.ml').write_text(sources['base.ml'])
