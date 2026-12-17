@@ -42,14 +42,32 @@ def test_shared_release_version():
     assert_shared_version(ROOT)
 
 
-@pytest.fixture
-def version_checkout(tmp_path):
+@pytest.fixture(params=["'", '"'])
+def version_checkout(tmp_path, request):
     for name in ('scripts/package_version.py', 'dune-project', 'melange-python.opam',
                  'runtime/python/pyproject.toml', 'runtime/python/melange_runtime/__init__.py'):
         target = tmp_path / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, target)
+    source = tmp_path / 'runtime/python/melange_runtime/__init__.py'
+    version = canonical_version(tmp_path)
+    # Set the initial quote style explicitly, independent of checkout spelling.
+    source.write_text(f'__version__ = {request.param}{version}{request.param}\n')
+    assert canonical_version(tmp_path) == version
     return tmp_path
+
+
+def replace_release_version(root, version):
+    source = root / 'runtime/python/melange_runtime/__init__.py'
+    original = source.read_text()
+    pattern = runpy.run_path(str(root / 'scripts/package_version.py'))['VERSION_PATTERN']
+    matches = list(re.finditer(pattern, original, re.M))
+    assert len(matches) == 1
+    match = matches[0]
+    updated = original[:match.start('version')] + version + original[match.end('version'):]
+    assert updated != original, 'release fixture replacement must change the source'
+    source.write_text(updated)
+    assert canonical_version(root) == version
 
 
 def next_version(root):
@@ -64,13 +82,15 @@ def assert_drift(root, filename):
     assert filename + ' version mismatch' in result.stderr
 
 
-def test_release_bump(version_checkout):
+@pytest.mark.parametrize('starting_bumps', [0, 1])
+def test_release_bump(version_checkout, starting_bumps):
     root = version_checkout
-    original = assert_shared_version(root)
+    for _ in range(starting_bumps):
+        replace_release_version(root, next_version(root))
+        run(sys.executable, str(root / 'scripts/package_version.py'), '--write', cwd=root)
+    assert_shared_version(root)
     bumped = next_version(root)
-    source = root / 'runtime/python/melange_runtime/__init__.py'
-    source.write_text(source.read_text().replace(f'__version__ = "{original}"',
-                                               f'__version__ = "{bumped}"'))
+    replace_release_version(root, bumped)
     assert_drift(root, 'dune-project')
     run(sys.executable, str(root / 'scripts/package_version.py'), '--write', cwd=root)
     assert assert_shared_version(root) == bumped
@@ -81,7 +101,10 @@ def test_release_metadata_drift(version_checkout, filename):
     root = version_checkout
     version = assert_shared_version(root)
     path = root / filename
-    path.write_text(path.read_text().replace(version, next_version(root)))
+    original = path.read_text()
+    updated = original.replace(version, next_version(root))
+    assert updated != original, 'metadata drift fixture must change the source'
+    path.write_text(updated)
     assert_drift(root, filename)
 
 
