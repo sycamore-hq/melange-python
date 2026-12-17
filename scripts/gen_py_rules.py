@@ -200,7 +200,12 @@ def generate(package, *, ppx=None, py_library=False, mt_library=False, belt_libr
         output = unit + ('.cmi' if extension == '.mli' else '.py')
         flags = '-c ' if extension == '.mli' else ''
         if installed:
-            compile_action = f'(run {compiler} --target python{options} -I dist -I {stage} {flags}-o {stage}/{output} {stage}/{filename})'
+            # Clear inputs that can alter library lookup, parsing or artifacts;
+            # installed defaults and explicit -I paths are declared above.
+            isolated_env = ('env -u MELANGELIB -u OCAMLLIB -u CAMLLIB -u OCAMLPARAM '
+                            '-u MELANGE_INTERNAL_RUNTIME_PRIMS -u MELANGE_INTERNAL_PY_LIBRARY '
+                            '-u BUILD_PATH_PREFIX_MAP -u OCAML_BINANNOT_WITHENV')
+            compile_action = f'(run {isolated_env} {compiler} --target python{options} -I dist -I {stage} {flags}-o {stage}/{output} {stage}/{filename})'
         else:
             compile_action = f'(setenv MELANGELIB "{melangelib}"\n    (run python3 %{{dep:{root}/scripts/run-python-compiler.py}} {compiler} --target python{options} -I dist -I {stage} {flags}-o {stage}/{output} {stage}/{filename}))'
         rules.append(f'''(rule

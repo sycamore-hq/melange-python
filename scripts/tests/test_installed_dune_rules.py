@@ -75,6 +75,52 @@ def test_installed_dune_rules(tmp_path):
         output = package / '_build/default/dist'
         assert {'Base.py', 'Answer.py', 'Main.py', '__init__.py'} <= {p.name for p in output.iterdir()}
         assert run(sys.executable, '-m', 'Main', cwd=output, env=env).stdout == '42\n1.41421356237\n'
+        # Ambient include overrides must neither break declared libraries nor
+        # admit an external CMI that Dune cannot track across incremental builds.
+        external = tmp_path / ('external ' + active.name)
+        external.mkdir()
+        custom = external / 'custom.mli'
+        custom.write_text('val x : int\n')
+        run(compiler, '-c', 'custom.mli', cwd=external, env=env)
+        poisoned = dict(env, MELANGELIB=os.pathsep.join((str(external), root, root + '/.melange-python-cmj')))
+        undeclared = tmp_path / ('undeclared ' + active.name)
+        undeclared.mkdir()
+        (undeclared / 'dune-project').write_text((package / 'dune-project').read_text())
+        (undeclared / 'dune').write_text('(include dune.inc)\n')
+        main = undeclared / 'main.ml'
+        for sandbox in ('copy', 'symlink'):
+            bogus = dict(env, MELANGELIB=str(external / 'does not exist'),
+                         OCAMLPARAM='_,I=' + str(external),
+                         MELANGE_INTERNAL_RUNTIME_PRIMS=str(external / 'inventory'),
+                         MELANGE_INTERNAL_PY_LIBRARY='1')
+            run(compiler, 'dune-rules', '--check', str(package), env=bogus)
+            run('dune', 'clean', cwd=package, env=bogus)
+            run('dune', 'build', '--sandbox=' + sandbox, cwd=package, env=bogus)
+            # Force a real incremental recompilation as well as a cached build.
+            (package / 'main.ml').write_text(sources['main.ml'] + '\n')
+            run('dune', 'build', '--sandbox=' + sandbox, cwd=package, env=bogus)
+            run('dune', 'build', '--sandbox=' + sandbox, cwd=package, env=bogus)
+            assert run(sys.executable, '-m', 'Main', cwd=output, env=bogus).stdout == '42\n1.41421356237\n'
+            (package / 'main.ml').write_text(sources['main.ml'])
+            assert not (external / 'inventory').exists()
+            # Seed a successful tracked build, then try the undeclared external
+            # interface on both incremental and clean actions, before/after change.
+            main.write_text('let f () : int = 1\n')
+            run(compiler, 'dune-rules', str(undeclared), env=poisoned)
+            run('dune', 'clean', cwd=undeclared, env=poisoned)
+            run('dune', 'build', '--sandbox=' + sandbox, cwd=undeclared, env=poisoned)
+            main.write_text('let f () : int = Custom.x\n')
+            for declaration in ('val x : int\n', 'val x : string\n'):
+                custom.write_text(declaration)
+                run(compiler, '-c', 'custom.mli', cwd=external, env=env)
+                run(compiler, 'dune-rules', '--check', str(undeclared), env=poisoned)
+                for clean in (False, True):
+                    if clean:
+                        run('dune', 'clean', cwd=undeclared, env=poisoned)
+                    result = run('dune', 'build', '--sandbox=' + sandbox, cwd=undeclared,
+                                 env=poisoned, check=False)
+                    assert result.returncode != 0
+                    assert 'Unbound module Custom' in result.stderr
         # The include must preserve Dune's implicit default alias: both native
         # and Python targets are built, including after prefix relocation.
         run(compiler, 'dune-rules', str(mixed), env=env)
