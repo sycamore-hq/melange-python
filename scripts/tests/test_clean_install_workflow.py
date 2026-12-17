@@ -2,6 +2,7 @@
 """Guard the clean CI recipe and exercise archive-only runtime installation."""
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -41,6 +42,9 @@ def test_clean_install_workflow():
         '[ ! -e "${GITHUB_WORKSPACE}/checkout" ]',
         'python3 -m venv "$RUNNER_TEMP/runtime-venv"',
         '-m pip install --no-index --no-deps "$RUNNER_TEMP"/runtime-dist/*.whl',
+        'VERSION="$(opam show --field=installed-version melange-python)"',
+        '[[ -n "$VERSION" && "$VERSION" != "--" ]]',
+        'export VERSION',
         'melange_runtime.__version__ == importlib.metadata.version("melange-runtime") == os.environ["VERSION"]',
         'cd "$RUNNER_TEMP/template-basic"',
         '[[ "$IMPORT_ROOT" == "$OPAM_PREFIX/"* ]]',
@@ -56,9 +60,29 @@ def test_clean_install_workflow():
     cursor = 0
     for command in ordered:
         cursor = runs.index(command, cursor) + len(command)
+    assert not re.search(r'opam show[^\n]*--installed(?:\s|$|\))', runs)
     assert runs.count('opam exec -- dune build') == 1
     assert runs.count('assert sys.version_info[:2] == (3, 12)') >= 3
     assert runs.rstrip().endswith('[ ! -e "${GITHUB_WORKSPACE}/checkout" ]')
+
+
+def test_installed_version_query():
+    workflow = yaml.safe_load((ROOT / '.github/workflows/clean-install.yml').read_text())
+    steps = workflow['jobs']['clean-install']['steps']
+    runtime = next(step['run'] for step in steps
+                   if step.get('name') == 'Install the runtime from its wheel')
+    # Exercise the workflow's exact query/guards using a real installed package;
+    # reading dune's version does not pin or install anything in the shared switch.
+    query = runtime[runtime.index('VERSION='):runtime.index('export VERSION')]
+    assert query.startswith('VERSION="$(opam show --field=installed-version melange-python)"\n')
+    command = 'set -euo pipefail\n' + query.replace('melange-python', 'dune')
+    command += 'printf "%s\\n" "$VERSION"'
+    result = subprocess.run(['bash', '-c', command], check=True, text=True,
+                            capture_output=True)
+    expected = subprocess.run(['opam', 'var', 'dune:version'], check=True,
+                              text=True, capture_output=True).stdout.strip()
+    assert expected and expected != '--'
+    assert result.stdout.strip() == expected
 
 
 def test_archives_without_checkout():

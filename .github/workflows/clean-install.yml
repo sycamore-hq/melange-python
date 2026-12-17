@@ -65,8 +65,10 @@ jobs:
           unset PYTHONPATH PYTHONHOME
           python3 -m venv "$RUNNER_TEMP/runtime-venv"
           "$RUNNER_TEMP/runtime-venv/bin/python" -m pip install --no-index --no-deps "$RUNNER_TEMP"/runtime-dist/*.whl
-          VERSION="$(opam show --field=version melange-python --installed)" \
-            "$RUNNER_TEMP/runtime-venv/bin/python" -I -c 'import importlib.metadata, os, pathlib, sys, melange_runtime; assert sys.version_info[:2] == (3, 12); assert pathlib.Path(melange_runtime.__file__).is_relative_to(sys.prefix); assert melange_runtime.__version__ == importlib.metadata.version("melange-runtime") == os.environ["VERSION"]'
+          VERSION="$(opam show --field=installed-version melange-python)"
+          [[ -n "$VERSION" && "$VERSION" != "--" ]]
+          export VERSION
+          "$RUNNER_TEMP/runtime-venv/bin/python" -I -c 'import importlib.metadata, os, pathlib, sys, melange_runtime; assert sys.version_info[:2] == (3, 12); assert pathlib.Path(melange_runtime.__file__).is_relative_to(sys.prefix); assert melange_runtime.__version__ == importlib.metadata.version("melange-runtime") == os.environ["VERSION"]'
       - name: Build and run the isolated template
         shell: bash
         run: |
