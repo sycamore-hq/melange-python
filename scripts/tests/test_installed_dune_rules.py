@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: MIT
+"""Generate and build a user package outside the checkout, including relocation."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_installed_dune_rules(tmp_path):
+    def run(*args, cwd=tmp_path, env=None, check=True):
+        result = subprocess.run(args, cwd=cwd, env=env, text=True, capture_output=True)
+        if check:
+            assert result.returncode == 0, result.stdout + result.stderr
+        return result
+
+    run('dune', 'build', '-p', 'melange-python', '@install', cwd=ROOT)
+    prefix = tmp_path / 'prefix'
+    run('dune', 'install', 'melange-python', '--prefix', str(prefix), cwd=ROOT)
+    package = tmp_path / "user package's sources"
+    package.mkdir()
+    (package / 'dune-project').write_text('(lang dune 3.21)\n(using directory-targets 0.1)\n')
+    (package / 'dune').write_text('(include dune.inc)\n')
+    sources = {
+        'base.ml': 'let values = Belt.Array.map [|20; 22|] (fun x -> x)\n',
+        'base.mli': 'val values : int array\n',
+        'answer.ml': 'let value = Array.fold_left (+) 0 Base.values\n',
+        'main.ml': 'external sqrt : float -> float = "sqrt" [@@mel.module "math"]\nlet () = print_int Answer.value; print_newline (); print_float (sqrt 2.); print_newline ()\n',
+    }
+    for name, content in sources.items():
+        (package / name).write_text(content)
+    initial_rules = None
+    for active in (prefix, tmp_path / 'relocated prefix'):
+        if active != prefix:
+            prefix.rename(active)
+            assert not prefix.exists()
+        env = os.environ.copy()
+        for name in ('MELANGELIB', 'PYTHONPATH', 'OCAMLPATH'):
+            env.pop(name, None)
+        env['PATH'] = str(active / 'bin') + os.pathsep + env['PATH']
+        env['OCAMLPATH'] = str(active / 'lib')
+        compiler = str(active / 'bin/melpy')
+        root = run(compiler, '--where', env=env).stdout.strip()
+        run(compiler, 'dune-rules', str(package), env=env)
+        target = package / 'dune.inc'
+        rules = target.read_text()
+        assert str(ROOT) not in rules and str(prefix) not in rules and str(active) not in rules
+        assert 'scripts/' not in rules
+        if initial_rules is not None:
+            assert rules == initial_rules
+        initial_rules = rules
+        run(compiler, 'dune-rules', '--check', str(package), env=env)
+        run('dune', 'clean', cwd=package, env=env)
+        run('dune', 'build', '--sandbox=symlink', cwd=package, env=env)
+        env['PYTHONPATH'] = root
+        output = package / '_build/default/dist'
+        assert (output / '__init__.py').exists()
+        assert run(sys.executable, '-m', 'Main', cwd=output, env=env).stdout == '42\n1.41421356237\n'
+        for change in ('add', 'remove', 'rename', 'dependency', 'modified', 'missing'):
+            if change == 'add':
+                (package / 'extra.ml').write_text('let x = 1\n')
+            elif change == 'remove':
+                (package / 'answer.ml').unlink()
+            elif change == 'rename':
+                (package / 'answer.ml').rename(package / 'other.ml')
+            elif change == 'dependency':
+                (package / 'main.ml').write_text('let () = print_int Base.values.(0)\n')
+            elif change == 'modified':
+                target.write_text(rules + '\n')
+            else:
+                target.unlink()
+            result = run(compiler, 'dune-rules', '--check', str(package), env=env, check=False)
+            assert result.returncode != 0
+            assert 'stale; run melpy dune-rules' in result.stderr
+            assert 'scripts/gen_py_rules.py' not in result.stderr
+            repair = result.stderr.strip().split('stale; run ', 1)[1]
+            subprocess.run(repair, shell=True, env=env, check=True)
+            run(compiler, 'dune-rules', '--check', str(package), env=env)
+            for source in package.glob('*.ml*'):
+                source.unlink()
+            for name, content in sources.items():
+                (package / name).write_text(content)
+            run(compiler, 'dune-rules', str(package), env=env)
+        # The installed command shares ocamldep planning, including cycle errors.
+        (package / 'base.ml').write_text('let values = [|Answer.value|]\n')
+        result = run(compiler, 'dune-rules', str(package), env=env, check=False)
+        assert result.returncode != 0 and 'dependency cycle' in result.stderr
+        (package / 'base.ml').write_text(sources['base.ml'])

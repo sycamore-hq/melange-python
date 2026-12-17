@@ -56,6 +56,10 @@ def test_installed_package(tmp_path):
     assert 'Print colon-separated JavaScript library search path and exit' in js_help
     assert 'installed Python import root' not in js_help
     assert '--where must be used alone' not in js_help
+    assert 'melpy dune-rules [--check] DIR' in python_help
+    assert 'dune-rules' not in js_help
+    result = subprocess.run([melc, 'dune-rules'], cwd=tmp_path, env=env, text=True, capture_output=True)
+    assert result.returncode != 0 and "don't know what to do with dune-rules" in result.stderr
     assert '(default: Python)' in python_help
     assert '(default: JavaScript)' in js_help
     search_path = run(melc, '--where', env=env)
