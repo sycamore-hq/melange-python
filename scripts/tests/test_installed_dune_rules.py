@@ -41,9 +41,15 @@ def test_installed_dune_rules(tmp_path):
     (mixed / 'dune-project').write_text('(lang dune 3.21)\n(using directory-targets 0.1)\n')
     (mixed / 'dune').write_text('(executable (name main))\n(include dune.inc)\n')
     (mixed / 'main.ml').write_text('let () = print_endline "ok"\n')
+    # Only cache directories within the import root are excluded, regardless
+    # of whether an installation ancestor happens to have the same name.
+    cache = prefix / 'lib/melange-python/python/__pycache__'
+    cache.mkdir(exist_ok=True)
+    (cache / 'not_a_library.py').write_text('raise AssertionError("cache imported")\n')
     initial_rules = None
-    for active in (prefix, tmp_path / 'relocated prefix'):
+    for active in (prefix, tmp_path / 'relocated prefix/__pycache__/installed'):
         if active != prefix:
+            active.parent.mkdir(parents=True)
             prefix.rename(active)
             assert not prefix.exists()
         env = os.environ.copy()
@@ -53,6 +59,12 @@ def test_installed_dune_rules(tmp_path):
         env['OCAMLPATH'] = str(active / 'lib')
         compiler = str(active / 'bin/melpy')
         root = run(compiler, '--where', env=env).stdout.strip()
+        assert root == str(active / 'lib/melange-python/python')
+        if initial_rules is not None:
+            # Relocation alone must leave the existing committed include valid.
+            before = (package / 'dune.inc').read_bytes()
+            run(compiler, 'dune-rules', '--check', '.', cwd=package, env=env)
+            assert before == initial_rules.encode('utf-8')
         help_text = plain_diagnostic(run(compiler, 'dune-rules', '--help', env=env).stdout)
         assert help_text.startswith('usage: melpy dune-rules ')
         assert 'gen_py_rules.py' not in help_text
@@ -70,7 +82,10 @@ def test_installed_dune_rules(tmp_path):
         rules = target.read_text()
         assert str(ROOT) not in rules and str(prefix) not in rules and str(active) not in rules
         assert 'scripts/' not in rules
+        assert '%{lib:melange-python:' in rules
+        assert 'not_a_library.py' not in rules
         if initial_rules is not None:
+            assert target.read_bytes() == before
             assert rules == initial_rules
         initial_rules = rules
         run(compiler, 'dune-rules', '--check', str(package), env=env)
