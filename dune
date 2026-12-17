@@ -1,3 +1,4 @@
+(data_only_dirs templates)
 (vendored_dirs compiler)
 (env
  (_
