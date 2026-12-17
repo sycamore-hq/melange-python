@@ -784,3 +784,10 @@ applying options. Only one literal --where token is a valid installed-root query
 extra flags, defaults, repeats and separators fail with Cmdliner's exit 124.
 Help keeps Cmdliner precedence, version alone works, and -c remains ignored for
 ordinary compilation. LGPL notices remain intact; ADR 0005 states this contract.
+
+NAT-837 Round 4 makes shared `bin/melc_cli.ml` help select the real driver's
+`--where` behavior and target default via Js_config.python_driver. melpy describes
+the standalone installed Python root; internal melc describes its colon-separated
+JavaScript library search path. JavaScript-only preamble/package/module-system
+options are explicitly qualified. Parsing and query behavior are unchanged.
+The original LGPL header remains intact; the file is uniquely listed in UPSTREAM-CHANGES.txt.

@@ -150,3 +150,6 @@ jscomp/core/lam_scc.mli
 
 # NAT-837 Round 3: bin/melc.ml, bin/melc_cli.ml and bin/melc_cli.mli
 # (uniquely listed above) validate standalone --where against original argv.
+
+# NAT-837 Round 4: bin/melc_cli.ml (uniquely listed above) selects accurate
+# --where and --target help for each driver and qualifies JavaScript-only docs.

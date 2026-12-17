@@ -46,6 +46,26 @@ def test_installed_package(tmp_path):
     assert node is not None
     env['PATH'] = os.pathsep.join((str(prefix / 'bin'), '/usr/bin', '/bin'))
     root = prefix / 'lib/melange-python/python'
+    # Both executables share Cmdliner terms, but their query and target defaults
+    # differ. Help must describe the real driver, including after relocation.
+    melc = str(ROOT / '_build/default/compiler/bin/melc_main.exe')
+    python_help = ' '.join(run(compiler, '--help=plain', env=env).split())
+    js_help = ' '.join(run(melc, '--help=plain', env=env).split())
+    assert 'Print installed Python import root and exit' in python_help
+    assert '--where must be used alone' in python_help
+    assert 'Print colon-separated JavaScript library search path and exit' in js_help
+    assert 'installed Python import root' not in js_help
+    assert '--where must be used alone' not in js_help
+    assert '(default: Python)' in python_help
+    assert '(default: JavaScript)' in js_help
+    search_path = run(melc, '--where', env=env)
+    paths = search_path.rstrip('\n').split(':')
+    assert search_path == ':'.join(paths) + '\n'
+    assert paths and all(Path(path).is_absolute() and Path(path).name == 'melange' for path in paths)
+    assert '/lib/melange-python/' not in search_path
+    # MELANGELIB remains a colon-separated search-path override for melc.
+    js_override = dict(env, MELANGELIB=os.pathsep.join((str(tmp_path), str(prefix))))
+    assert run(melc, '--where', env=js_override) == js_override['MELANGELIB'] + '\n'
     for invocation in (compiler, 'melpy'):
         assert run(invocation, '--where', cwd=tmp_path, env=env) == str(root) + '\n'
     link = tmp_path / 'melpy-link'
@@ -111,6 +131,7 @@ def test_installed_package(tmp_path):
         env['PATH'] = os.pathsep.join((str(active_prefix / 'bin'), '/usr/bin', '/bin'))
         root = active_prefix / 'lib/melange-python/python'
         assert run('melpy', '--where', cwd=tmp_path, env=env) == str(root) + '\n'
+        assert ' '.join(run(compiler, '--help=plain', env=env).split()) == python_help
         assert run(str(link), '--where', cwd=tmp_path, env=env) == str(root) + '\n'
         assert run(str(chained), '--where', cwd=tmp_path, env=env) == str(root) + '\n'
         assert run('./melpy', '--where', cwd=active_prefix / 'bin', env=env) == str(root) + '\n'

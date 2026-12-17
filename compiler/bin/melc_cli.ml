@@ -153,7 +153,7 @@ let bs_syntax_only =
   repeatable_flag (Arg.info [ "bs-syntax-only"; "mel-syntax-only" ] ~doc)
 
 let bs_package_name =
-  let doc = "Set package name, useful when you want to produce npm packages" in
+  let doc = "Set JavaScript package name (JavaScript target only)" in
   Arg.(
     value
     & opt (some string) None
@@ -188,11 +188,15 @@ let color =
 
 (* TODO: preamble file? *)
 let preamble =
-  let doc = "a string to be pre-prended to the generated javascript" in
+  let doc = "Prepend a string to JavaScript output (JavaScript target only)" in
   Arg.(value & opt (some string) None & info [ "preamble" ] ~doc)
 
 let where =
-  let doc = "Print installed Python import root and exit (melpy: --where must be used alone)" in
+  let doc =
+    if Melangelib.Js_config.python_driver then
+      "Print installed Python import root and exit (--where must be used alone)"
+    else "Print colon-separated JavaScript library search path and exit"
+  in
   repeatable_flag (Arg.info [ "where" ] ~doc)
 
 let verbose =
@@ -276,7 +280,7 @@ module Internal = struct
       let print fmt ms = Format.fprintf fmt "%s" (Module_system.to_string ms) in
       Arg.conv ~docv:"module system" (parse, print)
     in
-    let doc = "Specify the module type for JS imports" in
+    let doc = "Specify the module type for JavaScript imports (JavaScript target only)" in
     let docv = "module-type" in
     Arg.(
       value
@@ -459,7 +463,8 @@ let store_occurrences =
   repeatable_flag (Arg.info [ "bin-annot-occurrences" ] ~doc)
 
 let target =
-  let doc = "Code generation target: javascript or python (default: Python for melpy, JavaScript for melc)" in
+  let default = if Melangelib.Js_config.python_driver then "Python" else "JavaScript" in
+  let doc = "Code generation target: javascript or python (default: " ^ default ^ ")" in
   Arg.(value & opt (some string) None & info [ "target" ] ~doc ~docv:"TARGET")
 
 module Compat = struct
