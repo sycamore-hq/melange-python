@@ -249,19 +249,24 @@ def main():
     installed = len(sys.argv) > 1 and sys.argv[1] == "--installed"
     if installed:
         del sys.argv[1]
-    parser = argparse.ArgumentParser(description=__doc__)
+    if installed:
+        parser = argparse.ArgumentParser(
+            prog='melpy dune-rules',
+            description='Generate dune.inc for a Python package using installed melpy, melpy-ppx and libraries.')
+    else:
+        parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('package', type=Path)
-    parser.add_argument('--ppx', choices=['melppx'])
-    parser.add_argument('--py-library', action='store_true')
-    parser.add_argument('--belt-library', action='store_true', help='use M6 Belt and checkout PPX')
-    parser.add_argument('--mt-library', action='store_true', help='use tests/mt-py harness')
+    if not installed:
+        parser.add_argument('--ppx', choices=['melppx'])
+        parser.add_argument('--py-library', action='store_true')
+        parser.add_argument('--belt-library', action='store_true', help='use M6 Belt and checkout PPX')
+        parser.add_argument('--mt-library', action='store_true', help='use tests/mt-py harness')
     parser.add_argument('--check', action='store_true')
-    parser.add_argument('--stdlib', action='store_true', help='isolated M5 Stdlib bootstrap rules')
+    if not installed:
+        parser.add_argument('--stdlib', action='store_true', help='isolated M5 Stdlib bootstrap rules')
     args = parser.parse_args()
     try:
         if installed:
-            if args.stdlib or args.ppx or args.py_library or args.mt_library or args.belt_library:
-                raise ValueError('installed mode enables installed libraries and melpy-ppx automatically')
             installed_root = Path(__file__).resolve().parent / 'python'
             content = generate(args.package, installed_root=installed_root)
         elif args.stdlib:
@@ -272,22 +277,25 @@ def main():
         else:
             content = generate(args.package, ppx=args.ppx, py_library=args.py_library, mt_library=args.mt_library, belt_library=args.belt_library)
         target = args.package / 'dune.inc'
+        encoded = content.encode('utf-8')
         if args.check:
-            if not target.exists() or target.read_text() != content:
-                options = ['--ppx', args.ppx] if args.ppx else []
-                if args.stdlib:
-                    options.append('--stdlib')
-                if args.py_library:
-                    options.append('--py-library')
-                if args.belt_library:
-                    options.append('--belt-library')
-                if args.mt_library:
-                    options.append('--mt-library')
+            if not target.exists() or target.read_bytes() != encoded:
+                options = []
+                if not installed:
+                    options = ['--ppx', args.ppx] if args.ppx else []
+                    if args.stdlib:
+                        options.append('--stdlib')
+                    if args.py_library:
+                        options.append('--py-library')
+                    if args.belt_library:
+                        options.append('--belt-library')
+                    if args.mt_library:
+                        options.append('--mt-library')
                 repair = shlex.join([*(["melpy", "dune-rules"] if installed else [sys.executable, sys.argv[0]]), *options,
                                      '--', str(args.package)])
                 parser.exit(1, f'{target}: stale; run {repair}\n')
         else:
-            target.write_text(content)
+            target.write_bytes(encoded)
     except subprocess.CalledProcessError as error:
         parser.exit(1, error.stderr or f'{error}\n')
     except (ValueError, OSError) as error:

@@ -2,6 +2,7 @@
 """Generate and build a user package outside the checkout, including relocation."""
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 
@@ -42,7 +43,19 @@ def test_installed_dune_rules(tmp_path):
         env['OCAMLPATH'] = str(active / 'lib')
         compiler = str(active / 'bin/melpy')
         root = run(compiler, '--where', env=env).stdout.strip()
-        run(compiler, 'dune-rules', str(package), env=env)
+        help_text = run(compiler, 'dune-rules', '--help', env=env).stdout
+        assert help_text.startswith('usage: melpy dune-rules ')
+        assert 'gen_py_rules.py' not in help_text
+        for unsupported in ('--py-library', '--belt-library', '--mt-library', '--stdlib', '--ppx', '--installed'):
+            assert unsupported not in help_text
+            result = run(compiler, 'dune-rules', unsupported, str(package), env=env, check=False)
+            assert result.returncode == 2
+            assert f'unrecognized arguments: {unsupported}' in result.stderr
+            assert 'Traceback' not in result.stderr
+        assert 'DUNE RULES' in run(compiler, '--help=plain', env=env).stdout
+        melc = str(ROOT / '_build/default/compiler/bin/melc_main.exe')
+        assert 'DUNE RULES' not in run(melc, '--help=plain', env=env).stdout
+        run(compiler, 'dune-rules', '--', str(package), env=env)
         target = package / 'dune.inc'
         rules = target.read_text()
         assert str(ROOT) not in rules and str(prefix) not in rules and str(active) not in rules
@@ -57,7 +70,7 @@ def test_installed_dune_rules(tmp_path):
         output = package / '_build/default/dist'
         assert (output / '__init__.py').exists()
         assert run(sys.executable, '-m', 'Main', cwd=output, env=env).stdout == '42\n1.41421356237\n'
-        for change in ('add', 'remove', 'rename', 'dependency', 'modified', 'missing'):
+        for change in ('add', 'remove', 'rename', 'dependency', 'modified', 'utf16', 'invalid_utf8', 'missing'):
             if change == 'add':
                 (package / 'extra.ml').write_text('let x = 1\n')
             elif change == 'remove':
@@ -68,20 +81,27 @@ def test_installed_dune_rules(tmp_path):
                 (package / 'main.ml').write_text('let () = print_int Base.values.(0)\n')
             elif change == 'modified':
                 target.write_text(rules + '\n')
+            elif change == 'utf16':
+                target.write_bytes(rules.encode('utf-16'))
+            elif change == 'invalid_utf8':
+                target.write_bytes(b'\xff\xfe\x80')
             else:
                 target.unlink()
             result = run(compiler, 'dune-rules', '--check', str(package), env=env, check=False)
             assert result.returncode != 0
-            assert 'stale; run melpy dune-rules' in result.stderr
+            expected_repair = shlex.join(['melpy', 'dune-rules', '--', str(package)])
+            assert result.stderr == f'{target}: stale; run {expected_repair}\n'
             assert 'scripts/gen_py_rules.py' not in result.stderr
             repair = result.stderr.strip().split('stale; run ', 1)[1]
             subprocess.run(repair, shell=True, env=env, check=True)
-            run(compiler, 'dune-rules', '--check', str(package), env=env)
+            run(compiler, 'dune-rules', '--check', '--', str(package), env=env)
+            if change in ('utf16', 'invalid_utf8'):
+                assert target.read_bytes() == rules.encode('utf-8')
             for source in package.glob('*.ml*'):
                 source.unlink()
             for name, content in sources.items():
                 (package / name).write_text(content)
-            run(compiler, 'dune-rules', str(package), env=env)
+            run(compiler, 'dune-rules', '--', str(package), env=env)
         # The installed command shares ocamldep planning, including cycle errors.
         (package / 'base.ml').write_text('let values = [|Answer.value|]\n')
         result = run(compiler, 'dune-rules', str(package), env=env, check=False)
