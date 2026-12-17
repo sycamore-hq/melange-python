@@ -39,6 +39,17 @@ include does not override that alias. To build only the generated Python
 outputs, use `dune build @bin/py` for this layout, or `dune build @py` when
 the generated include is at the project root.
 
+Local units share a flat Python import namespace with installed libraries.
+Names in a `melpy dune-rules` directory must not collide, case-insensitively,
+with installed Stdlib/Belt/runtime modules or packages (for example `Array`,
+`List`, `Stdlib`, `Belt`, or `melange_runtime`). This restriction applies to
+unused modules and `.mli` files too. Both generation and `--check` reject all
+conflicting files with a rename diagnostic, preserving any existing include.
+Rename the local units and update their references, then regenerate the rules.
+Reserved names come from the actual installed Python modules/packages and
+OCaml interfaces, so relocation does not change the check. Checkout generator
+callers retain their existing behavior.
+
 The output directory contains your modules, interfaces, CMJ metadata and
 `__init__.py`. Stdlib, Belt and `melange_runtime` load from the installed import
 root on `PYTHONPATH`; the output tree does not bundle them. The rules use installed

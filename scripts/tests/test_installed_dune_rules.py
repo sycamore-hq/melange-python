@@ -43,7 +43,13 @@ def test_installed_dune_rules(tmp_path):
     (mixed / 'main.ml').write_text('let () = print_endline "ok"\n')
     # Only cache directories within the import root are excluded, regardless
     # of whether an installation ancestor happens to have the same name.
-    cache = prefix / 'lib/melange-python/python/__pycache__'
+    python_root = prefix / 'lib/melange-python/python'
+    # Probe dynamic inventory discovery beyond the compiler's pinned units.
+    (python_root / 'Inventory_only.py').write_text('value = 1\n')
+    (python_root / 'inventory_pkg').mkdir()
+    (python_root / 'inventory_pkg/__init__.py').write_text('')
+    (python_root / 'inventory_namespace').mkdir()
+    cache = python_root / '__pycache__'
     cache.mkdir(exist_ok=True)
     (cache / 'not_a_library.py').write_text('raise AssertionError("cache imported")\n')
     initial_rules = None
@@ -95,6 +101,60 @@ def test_installed_dune_rules(tmp_path):
         output = package / '_build/default/dist'
         assert {'Base.py', 'Answer.py', 'Main.py', '__init__.py'} <= {p.name for p in output.iterdir()}
         assert run(sys.executable, '-m', 'Main', cwd=output, env=env).stdout == '42\n1.41421356237\n'
+        collision = tmp_path / ('collision ' + active.name)
+        collision.mkdir()
+        (collision / 'dune-project').write_text((package / 'dune-project').read_text())
+        (collision / 'dune').write_text('(include dune.inc)\n')
+        (collision / 'main.ml').write_text('let () = print_int (List.length (ArrayLabels.to_list [|1;2|]))\n')
+        include = collision / 'dune.inc'
+        cases = (
+            {'array.ml': 'let count = 40\n'},
+            {'array.mli': 'val count : int\n'},
+            {'melange_runtime.ml': 'let count = 40\n'},
+            {'inventory_only.ml': 'let count = 40\n'},
+            {'inventory_pkg.ml': 'let count = 40\n'},
+            {'inventory_namespace.ml': 'let count = 40\n'},
+            {'js.ml': 'let count = 40\n'},
+            {'ARRAY.ml': 'let count = 40\n', 'array.mli': 'val count : int\n',
+             'belt.ml': 'let count = 40\n', 'stdlib.ml': 'let count = 40\n',
+             'list.ml': 'let count = 40\n', 'melange_runtime.ml': 'let count = 40\n'},
+        )
+        for files in cases:
+            for name, text in files.items():
+                (collision / name).write_text(text)
+            expected_names = {'array': 'Array', 'belt': 'Belt', 'stdlib': 'Stdlib',
+                              'list': 'List', 'melange_runtime': 'melange_runtime',
+                              'inventory_only': 'Inventory_only', 'inventory_pkg': 'inventory_pkg',
+                              'inventory_namespace': 'inventory_namespace', 'js': 'Js'}
+            lines = []
+            for name in sorted(files):
+                stem = Path(name).stem
+                lines.append(f'  {name} ({stem[0].upper() + stem[1:]}) conflicts with installed {expected_names[stem.lower()]}')
+            diagnostic = ('local module names conflict with installed libraries:\n'
+                          + '\n'.join(lines)
+                          + '\nRename the conflicting local modules before running melpy dune-rules again.\n')
+            # Reject before creating a missing include or changing arbitrary bytes.
+            for existing in (None, b'preserve existing include\x00\xff\r\n'):
+                if include.exists():
+                    include.unlink()
+                if existing is not None:
+                    include.write_bytes(existing)
+                for flags in ((), ('--check',)):
+                    result = run(compiler, 'dune-rules', *flags, '.', cwd=collision, env=env, check=False)
+                    assert result.returncode == 1
+                    assert plain_diagnostic(result.stderr) == diagnostic
+                    if existing is not None:
+                        assert include.read_bytes() == existing
+                    else:
+                        assert not include.exists()
+            for name in files:
+                (collision / name).unlink()
+        (collision / 'array.ml').write_text('let count = 40\n')
+        (collision / 'array.ml').rename(collision / 'local_array.ml')
+        run(compiler, 'dune-rules', '.', cwd=collision, env=env)
+        run(compiler, 'dune-rules', '--check', '.', cwd=collision, env=env)
+        run('dune', 'build', '--sandbox=copy', cwd=collision, env=env)
+        assert run(sys.executable, '-m', 'Main', cwd=collision / '_build/default/dist', env=env).stdout == '2'
         discovery = tmp_path / ('discovery ' + active.name)
         discovery.mkdir()
         (discovery / 'dune-project').write_text((package / 'dune-project').read_text())
