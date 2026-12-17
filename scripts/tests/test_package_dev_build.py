@@ -53,7 +53,8 @@ def test_git_pin_build_preserves_release_version(tmp_path):
 
     run('git', 'clone', '--quiet', '--no-local', str(ROOT), str(clone), cwd=tmp_path)
     assert run('git', 'rev-parse', 'HEAD') == run('git', 'rev-parse', 'HEAD', cwd=ROOT)
-    expected = runpy.run_path(str(ROOT / 'runtime/python/melange_runtime/__init__.py'))['__version__']
+    # The caller may have an uncommitted release bump; this recipe builds HEAD.
+    expected = runpy.run_path(str(clone / 'runtime/python/melange_runtime/__init__.py'))['__version__']
     originals = {name: (clone / name).read_bytes()
                  for name in ('dune-project', 'melange-python.opam')}
 
