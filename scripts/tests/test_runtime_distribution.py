@@ -24,7 +24,7 @@ def run(*args, cwd, env=None):
 
 def canonical_version(root=ROOT):
     version = runpy.run_path(str(root / 'runtime/python/melange_runtime/__init__.py'))['__version__']
-    assert isinstance(version, str) and re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version)
+    assert isinstance(version, str) and re.fullmatch(r'(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)', version)
     return version
 
 
@@ -82,6 +82,31 @@ def test_release_metadata_drift(version_checkout, filename):
     path = root / filename
     path.write_text(path.read_text().replace(version, next_version(root)))
     assert_drift(root, filename)
+
+
+@pytest.mark.parametrize('invalid', [
+    '0.1.01', '01.0.0', '0.01.0', '00.0.0', '1.2.3.0', '1.2',
+    'v1.2.3', '1!1.2.3', '1.2.3rc1', '1.2.3.post1', '1.2.3+local',
+    ' 1.2.3', '1.2.3\n', '１.2.3', '',
+])
+def test_invalid_release_is_rejected_without_writes(version_checkout, invalid):
+    root = version_checkout
+    source = f'__version__ = {invalid!r}\n'
+    (root / 'runtime/python/melange_runtime/__init__.py').write_text(source)
+    originals = {name: (root / name).read_bytes()
+                 for name in ('dune-project', 'melange-python.opam')}
+    # The parser and both command modes share the same strict validation.
+    parse = runpy.run_path(str(root / 'scripts/package_version.py'))['release_version']
+    with pytest.raises(SystemExit) as error:
+        parse(source)
+    assert repr(invalid) in str(error.value)
+    for flag in ('--write', '--check'):
+        result = subprocess.run([sys.executable, str(root / 'scripts/package_version.py'),
+                                 flag], cwd=root, text=True, capture_output=True)
+        assert result.returncode != 0
+        assert 'invalid release version' in result.stderr
+        assert repr(invalid) in result.stderr
+        assert {name: (root / name).read_bytes() for name in originals} == originals
 
 
 def test_runtime_distribution(tmp_path):
