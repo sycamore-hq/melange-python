@@ -196,3 +196,42 @@ def test_tracked_documentation_inventory():
     for name in ('README.md', 'templates/basic/README.md', 'runtime/python/README.md',
                  'compiler/UPSTREAM.md'):
         assert ROOT / name in scanned
+
+
+
+@pytest.mark.parametrize('prefix', ['> ', '> > ', '- ', '* ', '+ ', '1. ', '2) ', '> - > '])
+@pytest.mark.parametrize('wrapped', [False, True])
+@pytest.mark.parametrize('target, status', [('missing.md', 1), ('guide.md', 0)])
+def test_container_reference_cli(tmp_path, prefix, wrapped, target, status):
+    # Includes the exact review reproducer with prefix='> ' and wrapped=False.
+    definition = '[guide]:\n' + prefix + target if wrapped else '[guide]: ' + target
+    text = prefix + '[Read the guide][guide]\n' + prefix.rstrip() + '\n' + prefix + definition
+    (tmp_path / 'README.md').write_text(text)
+    (tmp_path / 'guide.md').write_text('# Guide\n')
+    result = subprocess.run([sys.executable, str(ROOT / 'scripts/check_doc_links.py'),
+                             '--root', str(tmp_path)], capture_output=True, text=True)
+    assert result.returncode == status, result.stdout + result.stderr
+    if status:
+        assert 'missing.md' in result.stdout
+
+
+@pytest.mark.parametrize('prefix', ['> ', '> > ', '- ', '1. ', '> - > '])
+def test_container_multiline_inline(tmp_path, prefix):
+    assert check(tmp_path, prefix + '[read\n' + prefix + 'more](missing.md)')
+    assert check(tmp_path, prefix + '[read\n' + prefix + 'more](guide.md)') == []
+    assert check(tmp_path, prefix + '[read\n' + prefix.rstrip() + '\n' +
+                 prefix + 'more](missing.md)') == []
+
+
+@pytest.mark.parametrize('prefix', ['> ', '> > ', '- ', '1. ', '> - > '])
+@pytest.mark.parametrize('fence', ['```', '~~~'])
+def test_container_fences_and_headings(tmp_path, prefix, fence):
+    code = '\n'.join(prefix + line for line in
+                     (fence, '[guide]: missing.md', '[bad](missing.md)',
+                      '<file:///home/me/x>', '# Hidden', fence))
+    assert check(tmp_path, code) == []
+    assert links.heading_slugs(code) == set()
+    headings = prefix + '# Heading ###\n' + prefix + '## Heading\n'
+    assert links.heading_slugs(headings) == {'heading', 'heading-1'}
+    assert check(tmp_path, '[heading](guide.md#heading) [duplicate](guide.md#heading-1)',
+                 headings) == []

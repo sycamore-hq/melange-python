@@ -17,11 +17,27 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def without_container_prefixes(text):
+    """Expose Markdown content inside quote/list containers to every parser pass.
+
+    Remove one marker at a time so mixed and nested containers work as well as
+    plain blockquotes. A bare '>' becomes an empty line, preserving paragraph
+    boundaries for soft-wrapped inline labels and reference destinations.
+    """
+    marker = re.compile(r'^ {0,3}(?:>[ \t]?|(?:[-*+]|[0-9]{1,9}[.)])(?:[ \t]+|$))')
+    lines = []
+    for line in text.splitlines():
+        while match := marker.match(line):
+            line = line[match.end():]
+        lines.append(line)
+    return '\n'.join(lines)
+
+
 def without_blocks(text):
     text = re.sub(r'<!--.*?-->', '', text, flags=re.S)
     lines = []
     fence = None
-    for line in text.splitlines():
+    for line in without_container_prefixes(text).splitlines():
         marker = re.match(r'^\s{0,3}(`{3,}|~{3,})', line)
         if fence:
             if re.match(r'^\s{0,3}' + re.escape(fence[0]) + '{' + str(fence[1]) + r',}\s*$', line):
