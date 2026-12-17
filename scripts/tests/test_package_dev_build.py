@@ -19,8 +19,9 @@ def parse_build_recipe(raw):
     for token in lexer:
         tokens.extend(token if re.fullmatch(r'[\[\]{}]+', token) else [token])
     commands = []
-    cursor = 0
-    while cursor < len(tokens):
+    assert tokens[0] == '['
+    cursor = 1
+    while tokens[cursor] != ']':
         assert tokens[cursor] == '['
         cursor += 1
         args = []
@@ -68,7 +69,10 @@ def test_git_pin_build_preserves_release_version(tmp_path):
     assert not re.search(r'\bsubst\b|\{\s*dev\s*\}', opam_text)
     for flags in ((), ('--strict',)):
         assert 'Passed.' in run('opam', 'lint', *flags, 'melange-python.opam')
-    raw = run('opam', 'show', '--raw', '--field=build', './melange-python.opam')
+    # opam show unwraps singleton lists, so parse the generated field itself.
+    field = re.search(r'^build:\s*', opam_text, re.M)
+    assert field is not None
+    raw = opam_text[field.end():]
     recipe = parse_build_recipe(raw)
     assert recipe == [[(arg, None) for arg in
                        ('dune', 'build', '-p', 'name', '-j', 'jobs', '@install')]
