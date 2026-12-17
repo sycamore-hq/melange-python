@@ -2,6 +2,7 @@
 ; SPDX-License-Identifier: MIT
 (using directory-targets 0.1)
 (name melange-python)
+(version 0.1.0)
 (generate_opam_files true)
 (source (github sycamore-hq/melange-python))
 (authors "Nathan Sculli")
