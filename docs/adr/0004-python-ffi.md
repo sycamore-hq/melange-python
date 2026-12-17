@@ -542,13 +542,12 @@ ignore it on Python. Unknown/deferred `py.*` attributes also fail with a source
 error. This rule makes the allowlist complete without assigning invented
 semantics to attributes the pin does not recognize.
 
-Keep the temporary [M2 Stdlib shim](../m2-stdlib-shim.md) until NAT-812 in M5.
-[py_js_ffi_shim.ml](../../compiler/jscomp/core/py_js_ffi_shim.ml) recognizes the
-interim console-log and `Number.NaN` specifications, and preserves the typed
-`Stdlib.string_of_int` origin separately. These compatibility paths are not
+The temporary [M2 Stdlib shim](../m2-stdlib-shim.md) was removed when the
+compiled Stdlib landed in NAT-812. Its former `py_js_ffi_shim.ml` recognized
+interim console-log and `Number.NaN` specifications and preserved the typed
+`Stdlib.string_of_int` origin separately. Those compatibility paths were not
 public `Js.*` support or additional `mel.*` aliases. Preserve supported Stdlib
-behavior while enforcing target separation for user declarations; do not
-broaden the shim based on an erased specification shared with `Js.*`.
+behavior while enforcing target separation for user declarations.
 
 ## Consequences and validation
 

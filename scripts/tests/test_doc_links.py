@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: MIT
+"""Documentation destinations, public instructions, and GitHub issue form contract."""
+import importlib.util
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = importlib.util.spec_from_file_location('check_doc_links', ROOT / 'scripts/check_doc_links.py')
+links = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(links)
+
+
+def check(tmp_path, text, target='# Target\n'):
+    (tmp_path / 'README.md').write_text(text)
+    (tmp_path / 'guide.md').write_text(target)
+    return links.check(tmp_path)[1]
+
+
+@pytest.mark.parametrize('link', [
+    '[guide](guide.md)', '[dir](docs)', '[self](#hello)',
+    '[cross](guide.md#target)', '[encoded](guide%2Emd?plain=1#target)',
+    '[reference][guide]\n\n[guide]: guide.md#target "Title"',
+    '[guide][]\n\n[guide]: <guide.md#target>',
+    '[guide]\n\n[guide]: guide.md#target',
+    '[external](https://example.com/no.md#absent)', '[mail](mailto:a@example.com)',
+])
+def test_valid(tmp_path, link):
+    (tmp_path / 'docs').mkdir()
+    assert check(tmp_path, '# Hello\n' + link) == []
+
+
+def test_duplicate_and_formatted_headings(tmp_path):
+    assert check(tmp_path, '[one](guide.md#hello-world) [two](guide.md#hello-world-1) '
+                 '[three](guide.md#hello-world-2) [collision](guide.md#hello-world-1-1)',
+                 '# Hello `world`!\n## Hello *world*!\n## Hello world!\n## Hello world-1\n') == []
+    assert links.heading_slugs('Title\n=====\n\n## Café & tea\n') == {'title', 'café--tea'}
+
+
+@pytest.mark.parametrize('code', [
+    '```md\n[bad](absent)\n# Hidden\n```',
+    '~~~~\n[bad](absent)\n~~~\n# Hidden\n~~~~',
+    '`[bad](absent)`', '`` `[bad](absent)` ``',
+    '<!-- [bad](absent) -->',
+])
+def test_ignore_code(tmp_path, code):
+    assert check(tmp_path, code) == []
+    assert 'hidden' not in links.heading_slugs(code)
+
+
+@pytest.mark.parametrize('link, message', [
+    ('missing.md', 'missing file'), ('guide.md#absent', 'missing anchor'),
+    ('#absent', 'missing anchor'), ('../outside.md', 'escapes repository'),
+    ('file:///tmp/a.md', 'local machine'), ('/home/me/a.md', 'local machine'),
+    ('/Users/me/a.md', 'local machine'), ('C:\\Users\\me\\a.md', 'local machine'),
+    ('/tmp/a.md', 'local machine'), ('%2Fhome/me/a.md', 'local machine'),
+])
+def test_invalid(tmp_path, link, message):
+    errors = check(tmp_path, f'[bad](<{link}>)')
+    assert len(errors) == 1
+    assert message in errors[0]
+
+
+def test_balanced_and_space_paths(tmp_path):
+    (tmp_path / 'guide(v2).md').write_text('# Details')
+    (tmp_path / 'a b.md').write_text('# Details')
+    assert check(tmp_path, '[v2](guide(v2).md#details) [space](<a b.md#details>)') == []
+
+
+def test_symlink_escape(tmp_path):
+    (tmp_path / 'escape.md').symlink_to(ROOT / 'README.md')
+    assert 'escapes repository' in check(tmp_path, '[bad](escape.md)')[0]
+
+
+def test_repository():
+    result = subprocess.run([sys.executable, str(ROOT / 'scripts/check_doc_links.py')],
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_issue_form():
+    path = ROOT / '.github/ISSUE_TEMPLATE/bug_report.yml'
+    assert path.read_text().startswith('# SPDX-License-Identifier: MIT')
+    form = yaml.safe_load(path.read_text())
+    assert isinstance(form['name'], str) and isinstance(form['description'], str)
+    assert isinstance(form['body'], list) and len(form['body']) == 6
+    ids = set()
+    for field in form['body']:
+        assert field['type'] in {'input', 'textarea'}
+        assert re.fullmatch('[a-zA-Z0-9_-]+', field['id'])
+        assert field['id'] not in ids
+        ids.add(field['id'])
+        assert isinstance(field['attributes']['label'], str)
+        assert isinstance(field['attributes']['description'], str)
+        assert field['validations']['required'] is True
+    assert ids == {'summary', 'reproducer', 'behavior', 'revision', 'versions', 'environment'}
+
+
+@pytest.mark.parametrize('name', ['README.md', 'templates/basic/README.md'])
+def test_user_instructions(name):
+    text = (ROOT / name).read_text()
+    for phrase in ('Python 3.12+', '5.3.0', '3.21+', '32-bit', "two's-complement",
+                   'int32', 'nativeint', 'int64', '64-bit', 'UTF-8', 'surrogateescape',
+                   'bytearray', 'SomeBox', 'Some ()', 'Some None', 'Some (Some None)',
+                   'bug', 'OCaml', 'opam', 'Dune', 'JavaScript', 'make check-no-js',
+                   'make test-upstream', 'melange-runtime', 'runtime/python/',
+                   'wheel', 'sdist', 'not yet published', 'PyPI', 'opam-repository',
+                   'Stdlib', 'Belt', 'hello', '1.4142135623730951',
+                   'cp -R templates/basic ../my-melange-python-app',
+                   'cd ../my-melange-python-app'):
+        assert phrase in text, (name, phrase)
+    template = (ROOT / 'templates/basic/README.md').read_text()
+    commands = [line for block in re.findall(r'```sh\n(.*?)```', template, re.S)
+                for line in block.splitlines()]
+    for command in commands:
+        assert command in text
+
+
+def test_ci_and_setup():
+    workflow = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())
+    steps = workflow['jobs']['test']['steps']
+    assert any(step.get('name') == 'Check documentation links' and
+               'make check-doc-links' in step['run'] for step in steps)
+    assert 'PyYAML' in (ROOT / 'scripts/setup-dev.sh').read_text()
+    assert 'check-doc-links:\n\t$(PYTHON) scripts/check_doc_links.py' in (ROOT / 'Makefile').read_text()

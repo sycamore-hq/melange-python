@@ -1,46 +1,173 @@
+<!-- SPDX-License-Identifier: MIT -->
+
 # Melange Python
 
-An OCaml-to-Python compiler backend built on [Melange](https://melange.re/).
+An OCaml-to-Python compiler built on [Melange](https://melange.re/).
+The pinned Melange 7.0.1-53 frontend passes grouped Lam to the Python backend,
+which emits one Python file per OCaml compilation unit. `melpy` defaults to
+Python; `--target python` and `--target js` select a target explicitly.
 
-Melange's frontend is kept as-is through optimized Lam. A new backend then lowers Lam to a Python IR, runs tail-call and scope passes, and prints one `.py` file per OCaml module:
+## Installation
 
+Use **Python 3.12+**, Git, opam, and an **OCaml 5.3.0** switch with **Dune 3.21+**.
+Ensure `python3` selects Python 3.12 or newer. The compiler is **not yet published
+to the public opam-repository**. Pin and install it from Git:
+
+```sh
+opam switch create melange-python ocaml-base-compiler.5.3.0
+eval "$(opam env --switch=melange-python)"
+opam pin add --no-action melange-python git+https://github.com/sycamore-hq/melange-python.git
+opam install melange-python
 ```
-.ml / .re
-  -> parse / PPX / typemod
-  -> Translmod + Lambda_simplif
-  -> Lam_convert + Lam passes
-  -> Lam_coercion (grouped Lam)
-       `-- Python: lam_compile_python -> Py IR -> TCO/scope passes -> py_dump -> .py
+
+The opam dependency solver installs Dune 3.21+ and the compiler dependencies.
+The vendored compiler needs no separate upstream `melange` package. See
+[package names and lookup](docs/adr/0005-packaging-names.md) and
+[source pins](compiler/UPSTREAM.md).
+
+### Python runtime package
+
+The MIT Python distribution `melange-runtime` (import name `melange_runtime`)
+is **not yet published to PyPI**. To install from a checkout:
+
+```sh
+git clone https://github.com/sycamore-hq/melange-python.git
+cd melange-python
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install ./runtime/python
 ```
 
-Milestone 1 compiles that program with `melpy --target python`. The driver is Melange 7.0.1-53 (OCaml 5.3) through grouped Lam. A Python IR, a keyword-scope pass, and a self-tail-call pass sit in front of the `.py` printer. The JavaScript backend is still in the tree and is not used for `--target python`.
+Alternatively, build distributions and install either the wheel or sdist:
 
-The full Melange 7.0.1-53 source and compiler libraries are pinned under `compiler/`. See [`compiler/UPSTREAM.md`](compiler/UPSTREAM.md) for provenance and the update procedure.
+```sh
+python3 -m pip install build
+python3 -m build runtime/python
+python3 -m pip install runtime/python/dist/melange_runtime-0.1.0-py3-none-any.whl
+# Or: python3 -m pip install runtime/python/dist/melange_runtime-0.1.0.tar.gz
+python3 -c 'import melange_runtime; print(melange_runtime.__version__)'
+```
 
-## Quickstart
+The standalone package supplies only `melange_runtime`, **not Stdlib or Belt**.
+The opam installation already bundles that runtime alongside compiled Stdlib
+and Belt in the import root printed by `melpy --where`.
+`PYTHONPATH="$(melpy --where)"` makes all three available to generated programs,
+including the template below; a separate pip install is unnecessary for that
+procedure. A deployment using the standalone runtime must also provide any
+compiled Stdlib/Belt modules its program imports. See the
+[runtime package instructions](runtime/python/README.md).
 
-The compiler builds from the vendored source. Install Git, Make, opam, and Python 3.12 or newer (with virtualenv support), then create or select an OCaml **5.3.0** opam switch. CI uses OCaml 5.3.0 and Python 3.12 on GitHub-hosted Ubuntu. Run these commands from the repository root:
+## Template quickstart
+
+Templates are kept in the Git repository, rather than the opam installation.
+From a checkout, copy the template to a new directory outside the repository:
+
+```sh
+cp -R templates/basic ../my-melange-python-app
+cd ../my-melange-python-app
+```
+
+Use the installed compiler's opam environment. For a relocated installation,
+put its `bin` on `PATH` and `lib` on `OCAMLPATH` first. Check the committed
+rules before building:
+
+```sh
+melpy dune-rules --check bin
+dune build
+```
+
+Run both modules from their output directory:
+
+```sh
+(cd _build/default/bin/dist && PYTHONPATH="$(melpy --where)" python3 -m Hello)
+(cd _build/default/bin/dist && PYTHONPATH="$(melpy --where)" python3 -m Ffi_sqrt)
+```
+
+Or run the files directly from the project root:
+
+```sh
+PYTHONPATH="$(melpy --where)" python3 _build/default/bin/dist/Hello.py
+PYTHONPATH="$(melpy --where)" python3 _build/default/bin/dist/Ffi_sqrt.py
+```
+
+`Hello` prints `hello` followed by a newline. `Ffi_sqrt` calls `math.sqrt(2.0)`
+and prints `1.4142135623730951` followed by a newline.
+After adding, removing or renaming modules or changing dependencies, regenerate
+and commit the rules; never edit `dune.inc` manually:
+
+```sh
+melpy dune-rules bin
+```
+
+See the [template README](templates/basic/README.md) and
+[Dune rules reference](docs/dune-rules.md).
+
+## Language semantics
+
+Python 3.12+ is required. The [semantics reference](docs/semantics.md) and
+[value representation ADR](docs/adr/0002-value-representation.md) define the rules:
+
+- `int`, `int32`, and `nativeint` are signed 32-bit integers with two's-complement
+  wraparound, regardless of host width. `2147483647 + 1` yields `-2147483648`.
+  `int64` uses signed 64-bit wraparound. Integer division truncates toward zero;
+  remainder follows the dividend's sign.
+- An OCaml string is a Python `str` in canonical UTF-8 with `surrogateescape`,
+  preserving all bytes, including invalid UTF-8 and NUL, without Unicode
+  normalization. Length, indexing, slicing, concatenation, comparison and hashing
+  operate on encoded bytes. OCaml `bytes` uses mutable `bytearray`;
+  string/bytes conversions copy.
+- Option `None` is the singleton `melange_runtime.caml_option.NONE`, distinct
+  from Python `None` (unit). Ordinary `Some x` erases its wrapper; sentinel or
+  boxed payloads use immutable `SomeBox` depth wrappers to preserve absence at
+  each nesting level. `Some ()` is Python `None`, `Some None` is `SomeBox(0)`,
+  and `Some (Some None)` is `SomeBox(1)`. Extraction removes one logical `Some`
+  level. Test absence with sentinel identity, never Python truthiness or
+  `x is None`.
+
+Reference: [FFI](docs/ffi.md), [FFI design](docs/adr/0004-python-ffi.md),
+[modules](docs/modules.md), [tail calls](docs/tail-calls.md),
+[Stdlib status](docs/STDLIB_STATUS.md), and [unsupported features](docs/unsupported.md).
+
+## Development checkout
+
+Install Git, Make, opam and Python 3.12+ with virtualenv support, and select the
+OCaml 5.3.0 switch above. From the repository root:
 
 ```sh
 opam exec -- ./scripts/setup-dev.sh
 opam exec -- make test
 opam exec -- dune build test/hello/dist
 python3 _build/default/test/hello/dist/hello.py
-```
-
-For a named local switch, use `opam exec --switch=melange-python --` in place of `opam exec --` in each command. The setup script checks OCaml and Python, installs the exact pinned opam build dependencies used by CI, and creates `.venv` with the local `melange-runtime` package and `pytest`. No externally installed `melange` package is needed. See [`compiler/UPSTREAM.md`](compiler/UPSTREAM.md) for dependency versions and source pins.
-
-`make test` runs `dune build @runtest` for the project tests, including `tests/cram/hello.t` and `tests/printer`, followed by pytest on `runtime/python/tests` and `scripts/tests`. It uses `.venv/bin/python` after setup (otherwise `python3`). The final Quickstart command prints `hello` and exits 0. The Dune rule copies `melange_runtime` next to the artifact, so that command needs no `PYTHONPATH`. `test/run-hello.sh` is the same hello check.
-
-Additional checks:
-
-```sh
 opam exec -- make test-upstream-smoke
 opam exec -- make test-upstream
 opam exec -- make check-no-js
+opam exec -- make check-doc-links
 ```
 
-`make test-upstream-smoke` runs the fast JavaScript-target `console.log` smoke check. `make test-upstream` runs the pinned upstream JavaScript blackbox suite: 132 compatible cases with 8 documented exclusions. The full suite also needs Node.js (CI uses 22.16.0), `jq`, and `tree`; see [`compiler/UPSTREAM.md`](compiler/UPSTREAM.md#upstream-javascript-blackbox-runner-nat-845) for dependencies and exclusion reasons. `make check-no-js` checks tracked JavaScript against the unchanged upstream allowlist and verifies upstream source integrity.
+For a named switch use `opam exec --switch=melange-python --` in each command.
+Setup installs pinned development dependencies and creates `.venv` with the
+runtime, pytest, and build tools. `make test` runs the OCaml/Dune tests and the
+runtime/tooling pytest suites. The checkout hello command prints `hello`;
+its Dune rule bundles the runtime beside the output.
+
+No handwritten JavaScript is allowed outside the unchanged vendored `compiler/`
+upstream allowlist. CI enforces this with `make check-no-js`, including upstream
+source integrity checks. The upstream JavaScript target remains intact:
+`make test-upstream-smoke` checks a small example and `make test-upstream`
+runs 132 compatible upstream cases with 8 documented exclusions. The full suite
+needs Node.js (CI uses 22.16.0), `jq`, and `tree`; see
+[upstream dependencies and exclusions](compiler/UPSTREAM.md#upstream-javascript-blackbox-runner-nat-845).
+`make check-doc-links` validates repository documentation files and heading links.
+
+## Reporting bugs
+
+Open a [GitHub issue](https://github.com/sycamore-hq/melange-python/issues/new/choose)
+using the [bug report form](.github/ISSUE_TEMPLATE/bug_report.yml).
+Include a minimal OCaml reproducer, exact build/run commands, expected versus
+actual output (including stderr), the Melange Python commit/tag and `melpy --version`,
+`python3 --version`, `ocamlc -version`, `opam --version`, and `dune --version`.
+Include the operating system, architecture, opam switch and relevant environment
+settings. Remove secrets before submitting.
 
 ## Licensing
 

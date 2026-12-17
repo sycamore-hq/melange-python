@@ -32,7 +32,7 @@ opam exec -- make test-upstream
 opam exec -- make check-no-js
 ```
 
-`scripts/setup-dev.sh` checks for Python 3.12 or newer and OCaml 5.3.0 in the selected opam switch. It installs the exact pinned opam build dependencies and creates `.venv` with the local `melange-runtime` package and `pytest`, matching `.github/workflows/ci.yml`. The compiler and its libraries are vendored under `compiler/`; no external `melange` package is needed. See the [README Quickstart](README.md#quickstart) for prerequisites and [`compiler/UPSTREAM.md`](compiler/UPSTREAM.md) for all dependency versions.
+`scripts/setup-dev.sh` checks for Python 3.12 or newer and OCaml 5.3.0 in the selected opam switch. It installs the exact pinned opam build dependencies and creates `.venv` with the local `melange-runtime` package and `pytest`, matching `.github/workflows/ci.yml`. The compiler and its libraries are vendored under `compiler/`; no external `melange` package is needed. See the [README Quickstart](README.md#development-checkout) for prerequisites and [`compiler/UPSTREAM.md`](compiler/UPSTREAM.md) for all dependency versions.
 
 `make test` runs the Dune project tests (including `tests/cram/hello.t` and `tests/printer`), then pytest on `runtime/python/tests` and `scripts/tests`. Use `make test-upstream-smoke` for a fast local JavaScript check; compiler changes require `make test-upstream`, which CI also runs. The full suite needs Node.js (22.16.0 in CI), `jq`, and `tree`, as documented in [`compiler/UPSTREAM.md`](compiler/UPSTREAM.md#upstream-javascript-blackbox-runner-nat-845).
 

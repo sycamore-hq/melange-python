@@ -1,4 +1,4 @@
-.PHONY: test test-upstream test-upstream-smoke check-no-js check-no-recursion-limit crosscheck-native update-baseline
+.PHONY: test test-upstream test-upstream-smoke check-no-js check-no-recursion-limit crosscheck-native update-baseline check-doc-links
 
 # setup-dev.sh creates .venv when the system Python cannot install pytest.
 ifneq ($(wildcard .venv/bin/python),)
@@ -37,3 +37,7 @@ check-no-recursion-limit:
 update-baseline:
 	@test -f _build/melange-suite/results.json || $(PYTHON) scripts/run_melange_suite.py
 	$(PYTHON) scripts/check_melange_baseline.py --results _build/melange-suite/results.json --update
+
+# Validate local Markdown files and GitHub heading fragments.
+check-doc-links:
+	$(PYTHON) scripts/check_doc_links.py

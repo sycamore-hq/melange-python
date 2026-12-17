@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: MIT
+name: Bug report
+description: Report a reproducible Melange Python problem.
+body:
+  - type: input
+    id: summary
+    attributes:
+      label: Summary
+      description: Describe the problem in one sentence.
+    validations:
+      required: true
+  - type: textarea
+    id: reproducer
+    attributes:
+      label: Minimal OCaml reproducer
+      description: Include the smallest OCaml source, Dune rules, and exact build/run commands that reproduce the problem. Remove secrets.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected versus actual behavior
+      description: Include expected output and actual stdout/stderr in full.
+    validations:
+      required: true
+  - type: input
+    id: revision
+    attributes:
+      label: Melange Python commit/tag and melpy version
+      description: Give the Git commit or tag and the output of melpy --version.
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: OCaml, opam, Dune and Python versions
+      description: Paste ocamlc -version, opam --version, dune --version, and python3 --version output.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: OS and environment
+      description: Include OS/version, architecture, opam switch, installation method and relevant environment settings.
+    validations:
+      required: true
