@@ -2,12 +2,16 @@
 """Build, inspect, round-trip and install the standalone runtime offline."""
 from email.parser import BytesParser
 import os
+import re
+import runpy
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tarfile
 import zipfile
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = ROOT / 'runtime/python'
@@ -18,14 +22,70 @@ def run(*args, cwd, env=None):
                           text=True, capture_output=True).stdout
 
 
+def canonical_version(root=ROOT):
+    version = runpy.run_path(str(root / 'runtime/python/melange_runtime/__init__.py'))['__version__']
+    assert isinstance(version, str) and re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version)
+    return version
+
+
+def assert_shared_version(root):
+    version = canonical_version(root)
+    assert run(sys.executable, str(root / 'scripts/package_version.py'),
+               '--check', cwd=root).strip() == version
+    assert re.findall(r'^\(version ([^)]+)\)$', (root / 'dune-project').read_text(), re.M) == [version]
+    assert re.findall(r'^version: "([^"]+)"$', (root / 'melange-python.opam').read_text(), re.M) == [version]
+    return version
+
+
 def test_shared_release_version():
-    assert run(sys.executable, str(ROOT / 'scripts/package_version.py'),
-               '--check', cwd=ROOT).strip() == '0.1.0'
+    assert_shared_version(ROOT)
+
+
+@pytest.fixture
+def version_checkout(tmp_path):
+    for name in ('scripts/package_version.py', 'dune-project', 'melange-python.opam',
+                 'runtime/python/pyproject.toml', 'runtime/python/melange_runtime/__init__.py'):
+        target = tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / name, target)
+    return tmp_path
+
+
+def next_version(root):
+    major, minor, patch = map(int, canonical_version(root).split('.'))
+    return f'{major}.{minor}.{patch + 1}'
+
+
+def assert_drift(root, filename):
+    result = subprocess.run([sys.executable, str(root / 'scripts/package_version.py'),
+                             '--check'], cwd=root, text=True, capture_output=True)
+    assert result.returncode != 0
+    assert filename + ' version mismatch' in result.stderr
+
+
+def test_release_bump(version_checkout):
+    root = version_checkout
+    original = assert_shared_version(root)
+    bumped = next_version(root)
+    source = root / 'runtime/python/melange_runtime/__init__.py'
+    source.write_text(source.read_text().replace(f'__version__ = "{original}"',
+                                               f'__version__ = "{bumped}"'))
+    assert_drift(root, 'dune-project')
+    run(sys.executable, str(root / 'scripts/package_version.py'), '--write', cwd=root)
+    assert assert_shared_version(root) == bumped
+
+
+@pytest.mark.parametrize('filename', ['dune-project', 'melange-python.opam'])
+def test_release_metadata_drift(version_checkout, filename):
+    root = version_checkout
+    version = assert_shared_version(root)
+    path = root / filename
+    path.write_text(path.read_text().replace(version, next_version(root)))
+    assert_drift(root, filename)
 
 
 def test_runtime_distribution(tmp_path):
-    version = run(sys.executable, str(ROOT / 'scripts/package_version.py'),
-                  '--check', cwd=ROOT).strip()
+    version = assert_shared_version(ROOT)
     source = tmp_path / 'source'
     shutil.copytree(PACKAGE, source, ignore=shutil.ignore_patterns('dist', '__pycache__'))
     # Real caches and tests must not become distributable package contents.

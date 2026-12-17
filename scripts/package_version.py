@@ -24,8 +24,12 @@ def check(write=False):
         project.write_text(text.replace('(name melange-python)\n',
                                        f'(name melange-python)\n(version {version})\n', 1))
         subprocess.run(['dune', 'build', 'melange-python.opam'], cwd=ROOT, check=True)
-    assert re.findall(r'^\(version ([^)]+)\)$', project.read_text(), re.M) == [version], 'run package_version.py --write'
-    assert re.findall(r'^version: "([^"]+)"$', (ROOT / 'melange-python.opam').read_text(), re.M) == [version], 'regenerate melange-python.opam'
+    for name, pattern in (('dune-project', r'^\(version ([^)]+)\)$'),
+                          ('melange-python.opam', r'^version: "([^"]+)"$')):
+        actual = re.findall(pattern, (ROOT / name).read_text(), re.M)
+        if actual != [version]:
+            raise SystemExit(f'{name} version mismatch: expected {version}, found {actual}; '
+                             'run scripts/package_version.py --write')
     return version
 
 
