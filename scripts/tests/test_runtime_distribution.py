@@ -45,7 +45,8 @@ def test_shared_release_version():
 @pytest.fixture(params=["'", '"'])
 def version_checkout(tmp_path, request):
     for name in ('scripts/package_version.py', 'dune-project', 'melange-python.opam',
-                 'runtime/python/pyproject.toml', 'runtime/python/melange_runtime/__init__.py'):
+                 'runtime/python/pyproject.toml', 'runtime/python/build_version.py',
+                 'runtime/python/melange_runtime/__init__.py'):
         target = tmp_path / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, target)
@@ -174,7 +175,7 @@ def test_ambiguous_release_assignment_is_rejected(version_checkout, assignment):
 
 @pytest.mark.parametrize('quote', ["'", '"'])
 def test_version_parsers_agree(version_checkout, quote):
-    from hatchling.version.core import VersionFile
+    from hatchling.version.source.code import CodeSource
 
     root = version_checkout
     version = next_version(root)
@@ -182,9 +183,9 @@ def test_version_parsers_agree(version_checkout, quote):
     (root / 'runtime/python/melange_runtime/__init__.py').write_text(source)
     script = runpy.run_path(str(root / 'scripts/package_version.py'))
     metadata = tomllib.loads((root / 'runtime/python/pyproject.toml').read_text())
-    pattern = metadata['tool']['hatch']['version']['pattern']
-    assert pattern == script['VERSION_PATTERN']
-    assert VersionFile(str(root), 'runtime/python/melange_runtime/__init__.py').read(pattern=pattern) == version
+    config = metadata['tool']['hatch']['version']
+    assert config == {'source': 'code', 'path': 'build_version.py', 'expression': 'read_version()'}
+    assert CodeSource(str(root / 'runtime/python'), config).get_version_data()['version'] == version
     assert script['release_version'](source) == canonical_version(root) == version
     run(sys.executable, str(root / 'scripts/package_version.py'), '--write', cwd=root)
     assert assert_shared_version(root) == version
@@ -224,6 +225,7 @@ def test_runtime_distribution(tmp_path):
     def inspect_wheel(path):
         with zipfile.ZipFile(path) as archive:
             names = archive.namelist()
+            assert all(n.startswith(('melange_runtime/', f'melange_runtime-{version}.dist-info/')) for n in names)
             assert not any('__pycache__' in n or '/tests/' in n or '/test_' in n for n in names)
             expected = {f'melange_runtime/{p.name}' for p in (PACKAGE / 'melange_runtime').glob('*.py')}
             assert {n for n in names if n.startswith('melange_runtime/')} == expected
@@ -262,3 +264,65 @@ for module in modules:
 print(runtime.__version__)
 '''.replace('VERSION', repr(version))
     assert run(python, '-I', '-c', probe, cwd=tmp_path, env=env).strip() == version
+
+
+@pytest.mark.parametrize('origin', ['source', 'sdist'])
+@pytest.mark.parametrize('mutation', ['duplicate', 'adjacent', 'leading_zero'])
+def test_build_rejects_invalid_release(tmp_path, origin, mutation):
+    source = tmp_path / 'source'
+    shutil.copytree(PACKAGE, source, ignore=shutil.ignore_patterns('dist', '__pycache__'))
+    if origin == 'sdist':
+        # Build a real sdist, extract it outside the checkout, then tamper with
+        # its runtime source. Its own included helper must reject the wheel.
+        dist = tmp_path / 'pristine'
+        run(sys.executable, '-m', 'build', '--sdist', '--no-isolation',
+            '--outdir', str(dist), str(source), cwd=tmp_path)
+        sdist, = dist.glob('*.tar.gz')
+        extracted = tmp_path / 'unrelated'
+        with tarfile.open(sdist) as archive:
+            archive.extractall(extracted, filter='data')
+        source, = extracted.iterdir()
+        assert (source / 'build_version.py').read_bytes() == (PACKAGE / 'build_version.py').read_bytes()
+    runtime = source / 'melange_runtime/__init__.py'
+    bumped = next_version(ROOT)
+    if mutation == 'duplicate':
+        runtime.write_text(runtime.read_text() + f'\n__version__ = "{bumped}"\n')
+        diagnostic = 'exactly one literal __version__ assignment'
+    elif mutation == 'adjacent':
+        runtime.write_text(f'__version__ = "{bumped}" "0"\n')
+        diagnostic = 'invalid release assignment'
+    else:
+        major, minor, patch = bumped.split('.')
+        runtime.write_text(f'__version__ = "{major}.{minor}.0{patch}"\n')
+        diagnostic = 'invalid release version'
+    output = tmp_path / 'rejected'
+    flags = ['--wheel'] if origin == 'sdist' else []
+    result = subprocess.run([sys.executable, '-m', 'build', '--no-isolation', *flags,
+                             '--outdir', str(output), str(source)], cwd=tmp_path,
+                            text=True, capture_output=True)
+    assert result.returncode != 0
+    assert diagnostic in result.stdout + result.stderr
+    assert not list(output.glob('*.whl'))
+
+
+def test_sdist_rejects_stale_cached_version(tmp_path):
+    dist = tmp_path / 'dist'
+    run(sys.executable, '-m', 'build', '--sdist', '--no-isolation',
+        '--outdir', str(dist), str(PACKAGE), cwd=tmp_path)
+    sdist, = dist.glob('*.tar.gz')
+    extracted = tmp_path / 'unrelated'
+    with tarfile.open(sdist) as archive:
+        archive.extractall(extracted, filter='data')
+    source, = extracted.iterdir()
+    info = source / 'PKG-INFO'
+    updated, count = re.subn(r'^Version: .+$', 'Version: ' + next_version(ROOT),
+                             info.read_text(), flags=re.M)
+    assert count == 1
+    info.write_text(updated)
+    output = tmp_path / 'rejected'
+    result = subprocess.run([sys.executable, '-m', 'build', '--wheel', '--no-isolation',
+                             '--outdir', str(output), str(source)], cwd=tmp_path,
+                            text=True, capture_output=True)
+    assert result.returncode != 0
+    assert 'build metadata version mismatch' in result.stdout + result.stderr
+    assert not list(output.glob('*.whl'))
