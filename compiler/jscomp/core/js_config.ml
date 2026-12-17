@@ -31,12 +31,18 @@ type emit_target = Javascript | Python
 
 let emit_target = ref Javascript
 
+let python_driver =
+  match Filename.basename (Lazy.force executable_name) with
+  | "melpy" | "melpy.exe" | "melpy_main.exe" -> true
+  | _ -> false
+
+let python_runtime_root () =
+  let ( // ) = Paths.( // ) in
+  let root = Lazy.force executable_name |> Filename.dirname |> Filename.dirname in
+  root // "lib" // "melange-python" // "python"
+
 let stdlib_paths =
   let ( // ) = Paths.( // ) in
-  let python_driver =
-    match Filename.basename Sys.argv.(0) with
-    | "melpy" | "melpy.exe" | "melpy_main.exe" -> true
-    | _ -> false in
   let package_name = if python_driver then "melange-python" else "melange" in
   lazy
     (match Sys.getenv "MELANGELIB" with
@@ -69,7 +75,7 @@ let stdlib_paths =
         if not python_driver then bases else
         List.concat_map [root // "lib" // "melange-python"] ~f:(fun base ->
           match !emit_target with
-          | Python -> [base // "python"; base // "python/.melange-python-cmj"]
+          | Python -> [python_runtime_root (); python_runtime_root () // ".melange-python-cmj"]
           | Javascript -> [base // "js/stdlib"; base // "js/runtime"]))
 
 let no_version_header = ref false

@@ -22,6 +22,9 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA. *)
 
+val python_driver : bool
+val python_runtime_root : unit -> string
+
 val std_include_dirs : unit -> string list
 
 val no_version_header : bool ref

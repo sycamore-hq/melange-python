@@ -76,10 +76,7 @@ let process_file sourcefile
     raise (Arg.Bad ("don't know what to do with " ^ sourcefile))
 
 
-let python_driver =
-  match Filename.basename Sys.argv.(0) with
-  | "melpy" | "melpy.exe" | "melpy_main.exe" -> true
-  | _ -> false
+let python_driver = Melangelib.Js_config.python_driver
 
 let default_target =
   if python_driver then Melangelib.Js_config.Python
@@ -302,6 +299,10 @@ let main: Melc_cli.t -> _ Cmdliner.Term.ret
     } ->
   let open Melangelib in
   try
+    (* Validate before applying any compiler options. Cmdliner still handles
+       help before evaluating this term; ordinary compilation keeps Compat.c. *)
+    if python_driver && where && not (Melc_cli.standalone_where Sys.argv) then
+      raise (Arg.Bad "--where must be used alone (no other flags or operands)");
     Clflags.include_dirs :=
       (* The OCaml compiler expects include_dirs in reverse CLI order, but
          cmdliner returns it in CLI order. *)
@@ -383,7 +384,14 @@ let main: Melc_cli.t -> _ Cmdliner.Term.ret
        Source-level flags must also preserve the target already selected. *)
     Option.iter target ~f:(fun _ ->
       As_ppx.explicit_target := Some !Js_config.emit_target);
-    if where then print_standard_library ();
+    if where then (
+      if python_driver then (
+        let root = Js_config.python_runtime_root () in
+        if not (Sys.file_exists root && Sys.is_directory root) then
+          raise (Arg.Bad ("installed Python runtime directory does not exist: " ^ root));
+        print_endline root;
+        exit 0)
+      else print_standard_library ());
     if verbose then begin
       Log.set_level Verbose;
       Clflags.verbose := verbose

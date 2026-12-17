@@ -761,3 +761,33 @@ the installed root LICENSE. A recursive inspection of the pinned expanded
 `vendor/melange-compiler-libs/` found no additional COPYING or LICENSE files
 at any depth. The installed-prefix regression compares the upstream notice
 bytes with the source file. No imported compiler source was changed.
+
+## Installed Python libraries (NAT-837)
+
+`jscomp/core/js_config.ml` and `.mli` expose the executable-relative Python
+import root and identify the driver using its real executable path, including
+symlinks. Internal melc retains its existing default lookup; melpy selects only
+the current target's directories. `bin/melc.ml` implements the installed-root
+query with missing-directory diagnostics and rejects accompanying compilation
+options. `bin/melc_cli.ml` and `.mli` expose parsed defaults for that contract
+and document it in CLI help. Original LGPL notices remain intact in every file.
+
+NAT-837 Round 2 routes packaged eager imports in `jscomp/core/lam_compile_python.ml`
+through `caml_module.import_unit`, also used for deferred aliases. The MIT runtime
+tries the package sibling first, falling back to the absolute import root only
+when ModuleNotFoundError.name matches that exact sibling. Inner dependency errors
+propagate. Stdlib/Belt artifacts rebuild through their compiler dependencies.
+
+NAT-837 Round 3 replaces lossy parsed-default comparison with an exact original
+argv shape check in `bin/melc_cli.ml` / `.mli`, enforced in `bin/melc.ml` before
+applying options. Only one literal --where token is a valid installed-root query;
+extra flags, defaults, repeats and separators fail with Cmdliner's exit 124.
+Help keeps Cmdliner precedence, version alone works, and -c remains ignored for
+ordinary compilation. LGPL notices remain intact; ADR 0005 states this contract.
+
+NAT-837 Round 4 makes shared `bin/melc_cli.ml` help select the real driver's
+`--where` behavior and target default via Js_config.python_driver. melpy describes
+the standalone installed Python root; internal melc describes its colon-separated
+JavaScript library search path. JavaScript-only preamble/package/module-system
+options are explicitly qualified. Parsing and query behavior are unchanged.
+The original LGPL header remains intact; the file is uniquely listed in UPSTREAM-CHANGES.txt.

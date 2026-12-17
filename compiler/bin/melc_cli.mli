@@ -92,3 +92,5 @@ type t = {
 
 val cmd : t Cmdliner.Term.t
 val normalize_argv : string array -> string array
+
+val standalone_where : string array -> bool

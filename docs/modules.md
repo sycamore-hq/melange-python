@@ -128,3 +128,13 @@ Raw structure items (`[%%py.raw]`) execute in the generated scope at that
 structure's execution point. Top-level blocks can define globals for `py.scope`
 bindings. Local module blocks retain their relative suite indentation without
 introducing a new Python function scope.
+
+
+NAT-837 package lookup: eager unit imports and deferred module aliases use the
+same runtime loader. With a package, the qualified sibling has priority. Only
+when that exact sibling is absent does lookup continue with an absolute import
+from the Python search path (including the installed `melpy --where` root).
+An inner missing dependency in an existing sibling propagates unchanged. This
+preserves user sibling shadowing without hardcoding Stdlib/Belt unit names or
+checkout/install paths. As with arity metadata's first-artifact rule, deployments
+must put the selected user dependencies in the package or Python import path.

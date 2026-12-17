@@ -15,10 +15,10 @@ section and the NAT-753 toolchain pin.
 | `bin/melpy` | Python is the default target. `melpy foo.ml` emits `Foo.py`. Explicit `--target python` and `--target js` remain supported. Upstream owns `melc`, so the binaries can coexist. |
 | `bin/melpy-ppx` | The installed standalone PPX; upstream owns `melppx`. Compiler target context selects Python when invoked by melpy. Standalone invocation retains upstream's JS fallback; use `--target python` for standalone Python rewriting. |
 | findlib `melange-python.py` | The Py interface and implementation, below `lib/melange-python/py`. A META subpackage exposes this name. All future public libraries must use `melange-python.*`; this package never claims `melange` or `melange.*`. |
-| `lib/melange-python/python` | Python Stdlib interfaces, implementations and CMJ metadata. Compiler lookup uses this directory and its `.melange-python-cmj` subdirectory. |
+| `lib/melange-python/python` | Python Stdlib and Belt interfaces, implementations and CMJ metadata, plus the MIT `melange_runtime/` package directly inside this import root. Compiler lookup uses this directory and its `.melange-python-cmj` subdirectory. |
 | `lib/melange-python/js/stdlib`, `lib/melange-python/js/runtime` | Private JavaScript compilation artifacts for `melpy --target js`, without installing upstream findlib names or writing `lib/melange/`. |
 | `doc/melange-python/` | README, MIT license, three compiler license texts, and the unchanged upstream notice/linking exception at `compiler/LICENSE` (six files); separate from upstream `doc/melange/`. |
-| Python distribution `melange-runtime` | Import package `melange_runtime`, MIT, Python >= 3.12; distributed separately from opam. The two spellings follow Python distribution/import conventions and do not claim upstream's opam or JS runtime names. |
+| Python distribution `melange-runtime` | Import package `melange_runtime`, MIT, Python >= 3.12; also bundled in opam under `lib/melange-python/python/melange_runtime`. The two spellings follow Python distribution/import conventions and do not claim upstream's opam or JS runtime names. |
 
 Root `dune-project` generates the committed `melange-python.opam`. Dependencies
 use the verified versions in `scripts/setup-dev.sh`. OCaml is constrained to
@@ -41,7 +41,9 @@ dependencies. Root `(package melange-python)` install stanzas publish the
 private `melpy_main.exe` as `melpy` and the rewriter as `melpy-ppx`.
 The compiler libraries remain private to the executable. `packaging.inc`
 explicitly lists library artifacts to avoid installing an upstream namespace.
-When adding Stdlib artifacts, update this list alongside `stdlib-py/dune.inc`.
+When adding artifacts, update this list alongside `stdlib-py/dune.inc`,
+`belt-py/dune.inc`, and the runtime modules. An automated completeness check
+rejects omissions, stale entries, duplicate destinations, and test/cache files.
 
 ## Verification
 
@@ -52,3 +54,21 @@ Python targets and JavaScript with the explicit JS target, using the installed
 compiler and its own libraries. `tests/cram/filenames.t` compares internal
 melc's JS default with explicit JS. The upstream suite checks the independent
 vendored workspace. `make check-no-js` verifies unchanged upstream sources.
+
+## Installed Python lookup (NAT-837)
+
+`melpy --where` prints one absolute import root and a newline. It resolves the
+real executable before finding `<prefix>/lib/melange-python/python`, so PATH
+invocation, symlinks and moving an installed prefix all work. The query succeeds only when the original argument list contains exactly one
+`--where` token and no other flags or operands. Extra tokens, including `-c`,
+explicit defaults, `--target python`, repeated `--where`, and the `--` separator,
+produce exit 124 and `--where must be used alone (no other flags or operands)`.
+Cmdliner's help handling retains its normal precedence; standalone `--version`
+also remains supported. Compatibility `-c` remains ignored in ordinary compilation. A missing root is an error, including for the development executable
+in `_build`, which has no installed prefix. No checkout fallback is used.
+
+Run generated code with `PYTHONPATH="$(melpy --where)" python3 Hello.py`.
+Python compilation includes this root and its metadata subdirectory unless
+`-nostdlib` is present. `MELANGELIB` replaces these defaults; explicit `-I`
+directories precede them. The query reports the installed import root regardless
+of `MELANGELIB`. JavaScript selects only its separate installed JS libraries.

@@ -96,3 +96,13 @@ Shadowing regressions check that a sibling Python artifact without metadata
 blocks metadata from later `-I` directories. Permission assertions verify both
 published files have mode `0644` with umask `0022` and `0600` with umask `0077`.
 Cram executes with `PYTHONPATH` unset, using the installed runtime.
+
+
+NAT-837 package lookup: eager unit imports and deferred module aliases use the
+same runtime loader. With a package, the qualified sibling has priority. Only
+when that exact sibling is absent does lookup continue with an absolute import
+from the Python search path (including the installed `melpy --where` root).
+An inner missing dependency in an existing sibling propagates unchanged. This
+preserves user sibling shadowing without hardcoding Stdlib/Belt unit names or
+checkout/install paths. As with arity metadata's first-artifact rule, deployments
+must put the selected user dependencies in the package or Python import path.

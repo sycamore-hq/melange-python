@@ -140,3 +140,16 @@ jscomp/core/lam_scc.mli
 # vendored directory; scripts select the nonrecursive @@ alias explicitly.
 # NAT-836 round 2: bin/melc.ml (listed above) resolves the namespaced PPX,
 # preserves inherited targets and initializes the command default only once.
+
+# NAT-837: bin/melc.ml, bin/melc_cli.ml, bin/melc_cli.mli,
+# jscomp/core/js_config.ml and jscomp/core/js_config.mli (uniquely listed above)
+# implement the relocatable installed Python root and strict --where query.
+
+# NAT-837 Round 2: jscomp/core/lam_compile_python.ml (listed uniquely above)
+# shares guarded package-sibling/absolute lookup for eager and deferred imports.
+
+# NAT-837 Round 3: bin/melc.ml, bin/melc_cli.ml and bin/melc_cli.mli
+# (uniquely listed above) validate standalone --where against original argv.
+
+# NAT-837 Round 4: bin/melc_cli.ml (uniquely listed above) selects accurate
+# --where and --target help for each driver and qualifies JavaScript-only docs.

@@ -14,7 +14,7 @@
  (synopsis "OCaml-to-Python compiler backend built on Melange")
  (description "Compile OCaml to Python 3.12 or newer with the Melange compiler.
 Includes the melpy compiler and melpy-ppx rewriter, with an optional JavaScript target.
-The Python runtime is distributed separately as melange-runtime.")
+Includes the Python Stdlib, Belt, and melange_runtime import package.")
  (depends
   (ocaml (and (>= "5.3.0") (< "5.4")))
   (dune (= "3.24.2"))
