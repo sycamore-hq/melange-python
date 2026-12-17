@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: MIT
+"""Build, inspect, round-trip and install the standalone runtime offline."""
+from email.parser import BytesParser
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tarfile
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[2]
+PACKAGE = ROOT / 'runtime/python'
+
+
+def run(*args, cwd, env=None):
+    return subprocess.run(args, cwd=cwd, env=env, check=True,
+                          text=True, capture_output=True).stdout
+
+
+def test_shared_release_version():
+    assert run(sys.executable, str(ROOT / 'scripts/package_version.py'),
+               '--check', cwd=ROOT).strip() == '0.1.0'
+
+
+def test_runtime_distribution(tmp_path):
+    version = run(sys.executable, str(ROOT / 'scripts/package_version.py'),
+                  '--check', cwd=ROOT).strip()
+    source = tmp_path / 'source'
+    shutil.copytree(PACKAGE, source, ignore=shutil.ignore_patterns('dist', '__pycache__'))
+    # Real caches and tests must not become distributable package contents.
+    cache = source / 'melange_runtime/__pycache__'
+    cache.mkdir()
+    (cache / 'leak.pyc').write_bytes(b'cache')
+    (source / 'melange_runtime/test_leak.py').write_text('raise AssertionError')
+    dist = tmp_path / 'dist'
+    env = os.environ.copy()
+    env.pop('PYTHONPATH', None)
+    env.pop('PYTHONHOME', None)
+    run(sys.executable, '-m', 'build', '--no-isolation', '--outdir', str(dist),
+        str(source), cwd=tmp_path, env=env)
+    sdist, = dist.glob('*.tar.gz')
+    wheel, = dist.glob('*.whl')
+    assert sdist.name == f'melange_runtime-{version}.tar.gz'
+    assert wheel.name == f'melange_runtime-{version}-py3-none-any.whl'
+    license_text = (PACKAGE / 'LICENSE').read_bytes()
+
+    def metadata(raw):
+        msg = BytesParser().parsebytes(raw)
+        assert msg['Name'] == 'melange-runtime'
+        assert msg['Version'] == version
+        assert msg['Requires-Python'] == '>=3.12'
+        assert msg['License-Expression'] == 'MIT'
+        assert msg.get_all('License-File') == ['LICENSE']
+        for minor in (12, 13, 14):
+            assert f'Programming Language :: Python :: 3.{minor}' in msg.get_all('Classifier')
+
+    def inspect_wheel(path):
+        with zipfile.ZipFile(path) as archive:
+            names = archive.namelist()
+            assert not any('__pycache__' in n or '/tests/' in n or '/test_' in n for n in names)
+            expected = {f'melange_runtime/{p.name}' for p in (PACKAGE / 'melange_runtime').glob('*.py')}
+            assert {n for n in names if n.startswith('melange_runtime/')} == expected
+            info = f'melange_runtime-{version}.dist-info/'
+            metadata(archive.read(info + 'METADATA'))
+            assert archive.read(info + 'licenses/LICENSE') == license_text
+
+    inspect_wheel(wheel)
+    extracted = tmp_path / 'unrelated'
+    with tarfile.open(sdist) as archive:
+        names = archive.getnames()
+        assert not any('__pycache__' in n or '/tests/' in n or '/test_' in n for n in names)
+        base = f'melange_runtime-{version}/'
+        metadata(archive.extractfile(base + 'PKG-INFO').read())
+        assert archive.extractfile(base + 'LICENSE').read() == license_text
+        archive.extractall(extracted, filter='data')
+    roundtrip = tmp_path / 'roundtrip'
+    run(sys.executable, '-m', 'build', '--wheel', '--no-isolation', '--outdir',
+        str(roundtrip), str(extracted / base), cwd=tmp_path, env=env)
+    rebuilt, = roundtrip.glob('*.whl')
+    inspect_wheel(rebuilt)
+    venv = tmp_path / 'venv'
+    run(sys.executable, '-m', 'venv', str(venv), cwd=tmp_path, env=env)
+    python = str(venv / 'bin/python')
+    run(python, '-m', 'pip', 'install', '--no-index', '--no-deps', str(wheel),
+        cwd=tmp_path, env=env)
+    # -I also excludes user site and the working directory from imports.
+    probe = '''import importlib, importlib.metadata, pathlib, pkgutil, sys
+import melange_runtime as runtime
+assert runtime.__version__ == importlib.metadata.version('melange-runtime') == VERSION
+assert pathlib.Path(runtime.__file__).is_relative_to(sys.prefix)
+modules = list(pkgutil.iter_modules(runtime.__path__))
+assert {'caml_module', 'caml_exceptions', 'caml_int32', 'caml_int64', 'caml_string', 'caml_array', 'belt'} <= {m.name for m in modules}
+for module in modules:
+    importlib.import_module('melange_runtime.' + module.name)
+print(runtime.__version__)
+'''.replace('VERSION', repr(version))
+    assert run(python, '-I', '-c', probe, cwd=tmp_path, env=env).strip() == version
