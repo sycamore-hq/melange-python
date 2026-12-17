@@ -51,6 +51,11 @@ def test_installed_package(tmp_path):
     link = tmp_path / 'melpy-link'
     link.symlink_to(compiler)
     assert run(str(link), '--where', cwd=tmp_path, env=env) == str(root) + '\n'
+    chained = tmp_path / 'melpy-chain'
+    chained.symlink_to(link)
+    assert run(str(chained), '--where', cwd=tmp_path, env=env) == str(root) + '\n'
+    assert run('./melpy', '--where', cwd=prefix / 'bin', env=env) == str(root) + '\n'
+    assert run('./bin/melpy', '--where', cwd=prefix, env=env) == str(root) + '\n'
     for artifact in ('Stdlib.py', 'Belt.py', 'melange_runtime', '.melange-python-cmj'):
         assert (root / artifact).exists()
     assert str(ROOT) not in str(root)
@@ -62,7 +67,7 @@ def test_installed_package(tmp_path):
     env['PYTHONPATH'] = str(root)
     source = tmp_path / 'hello.ml'
     source.write_text('let () = print_endline "hello"\n')
-    for flags in ((), ('--target', 'python')):
+    for flags in ((), ('--target', 'python'), ('-c',)):
         run(compiler, *flags, str(source), cwd=tmp_path, env=env)
         assert run(sys.executable, 'Hello.py', cwd=tmp_path, env=env) == 'hello\n'
         assert not (tmp_path / 'hello.js').exists()
@@ -107,6 +112,9 @@ def test_installed_package(tmp_path):
         root = active_prefix / 'lib/melange-python/python'
         assert run('melpy', '--where', cwd=tmp_path, env=env) == str(root) + '\n'
         assert run(str(link), '--where', cwd=tmp_path, env=env) == str(root) + '\n'
+        assert run(str(chained), '--where', cwd=tmp_path, env=env) == str(root) + '\n'
+        assert run('./melpy', '--where', cwd=active_prefix / 'bin', env=env) == str(root) + '\n'
+        assert run('./bin/melpy', '--where', cwd=active_prefix, env=env) == str(root) + '\n'
         env['PYTHONPATH'] = str(root)
         run(compiler, str(source), cwd=tmp_path, env=env)
         assert run(sys.executable, 'Hello.py', cwd=tmp_path, env=env) == 'hello\n'
@@ -179,10 +187,29 @@ def test_installed_package(tmp_path):
         assert result.returncode != 0
         assert diagnostic in re.sub(r'\x1b\[[0-9;]*m', '', result.stderr)
 
-    for flags in ((str(source),), ('--target', 'js'), ('-nostdlib',), ('-I', str(root)),
-                  ('--as-ppx',), ('-o', 'unused.py')):
-        fail('--where', *flags, diagnostic='--where accepts only')
-    assert run(compiler, '--where', '--target', 'python', cwd=tmp_path, env=env) == str(root) + '\n'
+    # Raw-token validation covers ignored flags, explicit defaults, repeated
+    # flags and separators regardless of their position in the argument list.
+    extras = ((str(source),), ('-c',), ('-c', '-c'),
+              ('--target', 'python'), ('--target=python',), ('--target', 'py'),
+              ('--target', 'js'), ('--where',), ('--',), ('-nostdlib',),
+              ('--as-ppx',), ('-I', str(root)), ('-o', 'unused.py'),
+              ('-color', 'auto'), ('-color', 'always'), ('-bin-annot',),
+              ('-mel-no-cross-module-opt',), ('-w', '+a'), ('--version',))
+    for extra in extras:
+        for flags in (('--where', *extra), (*extra, '--where')):
+            result = subprocess.run([compiler, *flags], cwd=tmp_path, env=env,
+                                    text=True, capture_output=True)
+            assert result.returncode == 124, (flags, result)
+            # A separator before --where makes it an operand, which is a
+            # compilation error rather than a query; only query-mode errors
+            # have the standalone diagnostic.
+            if flags[0] != '--':
+                assert '--where must be used alone' in result.stderr
+            assert result.stdout == ''
+    for flags in (('--help=plain',), ('--where', '--help=plain'),
+                  ('--help=plain', '--where')):
+        assert 'must be used alone' in ' '.join(run(compiler, *flags, cwd=tmp_path, env=env).split())
+    assert 'Melange' in run(compiler, '--version', cwd=tmp_path, env=env)
     # Explicit -I wins over MELANGELIB; the latter replaces installed defaults.
     override = tmp_path / 'override'
     override.mkdir()

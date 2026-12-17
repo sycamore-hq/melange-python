@@ -192,7 +192,7 @@ let preamble =
   Arg.(value & opt (some string) None & info [ "preamble" ] ~doc)
 
 let where =
-  let doc = "Print installed Python import root and exit (melpy: only --target python may accompany --where)" in
+  let doc = "Print installed Python import root and exit (melpy: --where must be used alone)" in
   repeatable_flag (Arg.info [ "where" ] ~doc)
 
 let verbose =
@@ -612,7 +612,7 @@ let normalize_argv argv =
   done;
   if !nidx < len then Array.sub normalized ~pos:0 ~len:!nidx else normalized
 
-let parse_defaults () =
-  match Cmd.eval_value ~argv:[| "melc" |] (Cmd.v (Cmd.info "melc") cmd) with
-  | Ok (`Ok cli) -> cli
-  | _ -> assert false
+(* Inspect the original tokens: normalization and parsing can erase arguments,
+   ignored compatibility flags, repetitions, separators, and explicit defaults. *)
+let standalone_where argv =
+  Array.length argv = 2 && String.equal argv.(1) "--where"

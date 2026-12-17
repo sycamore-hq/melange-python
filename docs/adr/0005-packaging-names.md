@@ -59,9 +59,12 @@ vendored workspace. `make check-no-js` verifies unchanged upstream sources.
 
 `melpy --where` prints one absolute import root and a newline. It resolves the
 real executable before finding `<prefix>/lib/melange-python/python`, so PATH
-invocation, symlinks and moving an installed prefix all work. The query accepts
-only an optional `--target python` (or `py`); compilation options and sources
-are errors. A missing root is an error, including for the development executable
+invocation, symlinks and moving an installed prefix all work. The query succeeds only when the original argument list contains exactly one
+`--where` token and no other flags or operands. Extra tokens, including `-c`,
+explicit defaults, `--target python`, repeated `--where`, and the `--` separator,
+produce exit 124 and `--where must be used alone (no other flags or operands)`.
+Cmdliner's help handling retains its normal precedence; standalone `--version`
+also remains supported. Compatibility `-c` remains ignored in ordinary compilation. A missing root is an error, including for the development executable
 in `_build`, which has no installed prefix. No checkout fallback is used.
 
 Run generated code with `PYTHONPATH="$(melpy --where)" python3 Hello.py`.

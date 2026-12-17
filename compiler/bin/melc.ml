@@ -232,7 +232,7 @@ let print_version_string () =
 (* NOTE(anmonteiro): This function needs to be reentrant, as it might be called
  * multiple times (`-w` CLI flag, [@@@mel.config { flags = ... }] attribute) .*)
 let main: Melc_cli.t -> _ Cmdliner.Term.ret
-    = fun ({
+    = fun {
       Melc_cli.include_dirs;
       hidden_include_dirs;
       alerts;
@@ -296,9 +296,13 @@ let main: Melc_cli.t -> _ Cmdliner.Term.ret
       filenames;
       store_occurrences = _store_occurrences;
       target
-    } as cli) ->
+    } ->
   let open Melangelib in
   try
+    (* Validate before applying any compiler options. Cmdliner still handles
+       help before evaluating this term; ordinary compilation keeps Compat.c. *)
+    if python_driver && where && not (Melc_cli.standalone_where Sys.argv) then
+      raise (Arg.Bad "--where must be used alone (no other flags or operands)");
     Clflags.include_dirs :=
       (* The OCaml compiler expects include_dirs in reverse CLI order, but
          cmdliner returns it in CLI order. *)
@@ -382,11 +386,6 @@ let main: Melc_cli.t -> _ Cmdliner.Term.ret
       As_ppx.explicit_target := Some !Js_config.emit_target);
     if where then (
       if python_driver then (
-        (* Query mode accepts only --where and an optional Python target.
-           Compare parsed options to defaults to reject compilation flags. *)
-        let query = { (Melc_cli.parse_defaults ()) with where = true; target } in
-        if cli <> query || !Js_config.emit_target <> Js_config.Python then
-          raise (Arg.Bad "--where accepts only an optional --target python");
         let root = Js_config.python_runtime_root () in
         if not (Sys.file_exists root && Sys.is_directory root) then
           raise (Arg.Bad ("installed Python runtime directory does not exist: " ^ root));

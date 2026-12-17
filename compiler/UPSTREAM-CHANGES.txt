@@ -147,3 +147,6 @@ jscomp/core/lam_scc.mli
 
 # NAT-837 Round 2: jscomp/core/lam_compile_python.ml (listed uniquely above)
 # shares guarded package-sibling/absolute lookup for eager and deferred imports.
+
+# NAT-837 Round 3: bin/melc.ml, bin/melc_cli.ml and bin/melc_cli.mli
+# (uniquely listed above) validate standalone --where against original argv.

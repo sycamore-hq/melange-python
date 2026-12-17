@@ -777,3 +777,10 @@ through `caml_module.import_unit`, also used for deferred aliases. The MIT runti
 tries the package sibling first, falling back to the absolute import root only
 when ModuleNotFoundError.name matches that exact sibling. Inner dependency errors
 propagate. Stdlib/Belt artifacts rebuild through their compiler dependencies.
+
+NAT-837 Round 3 replaces lossy parsed-default comparison with an exact original
+argv shape check in `bin/melc_cli.ml` / `.mli`, enforced in `bin/melc.ml` before
+applying options. Only one literal --where token is a valid installed-root query;
+extra flags, defaults, repeats and separators fail with Cmdliner's exit 124.
+Help keeps Cmdliner precedence, version alone works, and -c remains ignored for
+ordinary compilation. LGPL notices remain intact; ADR 0005 states this contract.
