@@ -22,8 +22,11 @@ depends: [
   "menhirLib" {= "20260209"}
   "odoc" {with-doc}
 ]
+dev-repo: "git+https://github.com/sycamore-hq/melange-python.git"
+x-maintenance-intent: ["(latest)"]
+# SPDX-License-Identifier: MIT
+# Release versions come from the shared runtime source, including git pins.
 build: [
-  ["dune" "subst"] {dev}
   [
     "dune"
     "build"
@@ -36,6 +39,3 @@ build: [
     "@doc" {with-doc}
   ]
 ]
-dev-repo: "git+https://github.com/sycamore-hq/melange-python.git"
-x-maintenance-intent: ["(latest)"]
-# SPDX-License-Identifier: MIT
