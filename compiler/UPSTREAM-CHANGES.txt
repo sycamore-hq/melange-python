@@ -153,3 +153,12 @@ jscomp/core/lam_scc.mli
 
 # NAT-837 Round 4: bin/melc_cli.ml (uniquely listed above) selects accurate
 # --where and --target help for each driver and qualifies JavaScript-only docs.
+
+# NAT-839: bin/melc.ml (listed uniquely above) dispatches the installed
+# dune-rules subcommand for melpy and documents it in its help.
+
+# NAT-839 Round 5: bin/melc.ml (listed uniquely above) launches the installed
+# generator with Python isolated mode, ignoring ambient Python import settings.
+
+# NAT-839 Round 8: UPSTREAM.md documents the unconditional conf-python-3
+# dependency required by the installed Python rule generator.

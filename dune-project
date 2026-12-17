@@ -23,5 +23,5 @@ Includes the Python Stdlib, Belt, and melange_runtime import package.")
   (cppo (and :build (= "1.8.0")))
   (dune-build-info (= "3.24.2"))
   (ppxlib (= "0.39.0"))
-  (conf-python-3 :build)
+  conf-python-3
   (menhirLib (= "20260209"))))

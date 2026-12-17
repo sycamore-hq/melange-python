@@ -27,6 +27,8 @@ and CI toolchain OCaml 5.3.0, Melange 7.0.1-53 at
 `ddc1436070616766f45e5000b7822c7156c36515`, and compiler-libs at
 `7bac456ba90ad3252a9afda6cf304a06bc8baf09`. No dependency on opam `melange`
 is needed; all compiler libraries are built from the vendored source.
+`conf-python-3` is an unconditional dependency at build time and runtime:
+the installed `melpy dune-rules` command invokes `python3 -I` on every use.
 
 ## Vendored workspace
 
@@ -72,3 +74,18 @@ Python compilation includes this root and its metadata subdirectory unless
 `-nostdlib` is present. `MELANGELIB` replaces these defaults; explicit `-I`
 directories precede them. The query reports the installed import root regardless
 of `MELANGELIB`. JavaScript selects only its separate installed JS libraries.
+
+## Installed Dune generator (NAT-839)
+
+`melpy dune-rules [--check] DIR` reserves the first operand `dune-rules` in
+melpy only. Internal `melc` retains its compiler operand handling. The command
+runs the same NAT-792 generator installed as
+`lib/melange-python/gen_py_rules.py`, located relative to the real executable.
+Checkout callers retain their original options and byte-identical rules.
+Installed rules resolve `melpy`, `melpy-ppx` and namespaced library files through
+Dune; they contain no checkout or installation-prefix paths. PPX rewriting is
+always enabled for installed rules so FFI modules work without extra flags.
+
+See [the user procedure](../dune-rules.md) for project setup, installed library
+lookup, execution and regeneration after source/dependency changes. Commit the
+generated include and run `melpy dune-rules --check DIR` before Dune in CI.

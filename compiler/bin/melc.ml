@@ -453,7 +453,11 @@ let main: Melc_cli.t -> _ Cmdliner.Term.ret
 let melc_cmd =
   let open Cmdliner in
   let doc = "the Melange compiler" in
-  let info = Cmd.info (if python_driver then "melpy" else "melc") ~doc in
+  let man = if python_driver then
+    [ `S "DUNE RULES";
+      `P "melpy dune-rules [--check] DIR generates DIR/dune.inc for local .ml and .mli modules. Include it with (include dune.inc). Regenerate after adding, removing, renaming modules or changing dependencies. --check reports missing or stale rules. This subcommand is recognized only as the first argument; use -impl for a source named dune-rules." ]
+    else [] in
+  let info = Cmd.info (if python_driver then "melpy" else "melc") ~doc ~man in
   Cmd.v info Term.(ret (const main $ Melc_cli.cmd))
 
 (** parse flags in @mel.config *)
@@ -488,5 +492,12 @@ let () =
     flags file_level_flags_handler;
 
   Js_config.emit_target := default_target;
+  if python_driver && Array.length Sys.argv > 1 && Sys.argv.(1) = "dune-rules" then begin
+    let script = Filename.concat (Filename.dirname (Js_config.python_runtime_root ())) "gen_py_rules.py" in
+    let args = Array.to_list (Array.sub Sys.argv ~pos:2 ~len:(Array.length Sys.argv - 2)) in
+    let command = String.concat ~sep:" " (List.map ~f:Filename.quote
+      ("python3" :: "-I" :: script :: "--installed" :: args)) in
+    exit (Sys.command command)
+  end;
   let argv = Melc_cli.normalize_argv Sys.argv in
   exit (Cmdliner.Cmd.eval ~argv melc_cmd)

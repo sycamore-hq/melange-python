@@ -191,6 +191,27 @@ def test_ffi_committed_rules(name):
     subprocess.run(command, check=True)
 
 
+def test_checkout_crlf_committed_include(tmp_path):
+    checkout = tmp_path / 'crlf checkout'
+    (checkout / 'scripts').mkdir(parents=True)
+    for script in ('gen_py_rules.py', 'stdlib_py.py'):
+        shutil.copyfile(ROOT / 'scripts' / script, checkout / 'scripts' / script)
+    package = checkout / 'tests/ffi/sqrt'
+    shutil.copytree(ROOT / 'tests/ffi/sqrt', package)
+    target = package / 'dune.inc'
+    # Materialize the committed fixture exactly as a CRLF Git checkout would.
+    content = (ROOT / 'tests/ffi/sqrt/dune.inc').read_text()
+    crlf = content.replace('\n', '\r\n').encode('utf-8')
+    target.write_bytes(crlf)
+    command = [sys.executable, 'scripts/gen_py_rules.py', '--check', '--ppx', 'melppx',
+               'tests/ffi/sqrt']
+    subprocess.run(command, cwd=checkout, check=True)
+    assert target.read_bytes() == crlf  # Checking must not rewrite the checkout.
+    subprocess.run([arg for arg in command if arg != '--check'], cwd=checkout, check=True)
+    assert target.read_text() == content
+    subprocess.run(command, cwd=checkout, check=True)
+
+
 def test_ppx_and_py_library(tmp_path):
     source(tmp_path, 'main.ml', 'let () = ()')
     plain = gen.generate(tmp_path)

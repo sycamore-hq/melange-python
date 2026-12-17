@@ -481,3 +481,8 @@
   (runtime/python/melange_runtime/caml_sys.py as python/melange_runtime/caml_sys.py)
   (runtime/python/melange_runtime/curry.py as python/melange_runtime/curry.py)
 ))
+
+(install
+ (package melange-python)
+ (section lib)
+ (files (scripts/gen_py_rules.py as gen_py_rules.py)))
