@@ -199,7 +199,12 @@ def test_runtime_distribution(tmp_path):
     cache = source / 'melange_runtime/__pycache__'
     cache.mkdir()
     (cache / 'leak.pyc').write_bytes(b'cache')
-    (source / 'melange_runtime/test_leak.py').write_text('raise AssertionError')
+    for name in ('test_leak.py', 'belt_test.py', 'conftest.py'):
+        (source / 'melange_runtime' / name).write_text('raise AssertionError')
+    real_modules = list((PACKAGE / 'melange_runtime').glob('*.py'))
+    assert not any(p.name.startswith('test_') or p.name.endswith('_test.py')
+                   or p.name == 'conftest.py' for p in real_modules)
+    expected = {f'melange_runtime/{p.name}' for p in real_modules}
     dist = tmp_path / 'dist'
     env = os.environ.copy()
     env.pop('PYTHONPATH', None)
@@ -226,8 +231,9 @@ def test_runtime_distribution(tmp_path):
         with zipfile.ZipFile(path) as archive:
             names = archive.namelist()
             assert all(n.startswith(('melange_runtime/', f'melange_runtime-{version}.dist-info/')) for n in names)
-            assert not any('__pycache__' in n or '/tests/' in n or '/test_' in n for n in names)
-            expected = {f'melange_runtime/{p.name}' for p in (PACKAGE / 'melange_runtime').glob('*.py')}
+            assert not any('__pycache__' in n or '/tests/' in n or '/test_' in n
+                       or n.endswith('_test.py') or Path(n).name == 'conftest.py'
+                       for n in names)
             assert {n for n in names if n.startswith('melange_runtime/')} == expected
             info = f'melange_runtime-{version}.dist-info/'
             metadata(archive.read(info + 'METADATA'))
@@ -237,8 +243,12 @@ def test_runtime_distribution(tmp_path):
     extracted = tmp_path / 'unrelated'
     with tarfile.open(sdist) as archive:
         names = archive.getnames()
-        assert not any('__pycache__' in n or '/tests/' in n or '/test_' in n for n in names)
+        assert not any('__pycache__' in n or '/tests/' in n or '/test_' in n
+                       or n.endswith('_test.py') or Path(n).name == 'conftest.py'
+                       for n in names)
         base = f'melange_runtime-{version}/'
+        assert {n.removeprefix(base) for n in names
+                if n.startswith(base + 'melange_runtime/')} == expected
         metadata(archive.extractfile(base + 'PKG-INFO').read())
         assert archive.extractfile(base + 'LICENSE').read() == license_text
         archive.extractall(extracted, filter='data')
