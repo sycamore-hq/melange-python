@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: MIT
+"""Guard the clean CI recipe and exercise archive-only runtime installation."""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_clean_install_workflow():
+    workflow = yaml.safe_load((ROOT / '.github/workflows/clean-install.yml').read_text())
+    # PyYAML's YAML 1.1 loader treats the Actions key `on` as boolean True.
+    triggers = workflow.get('on', workflow.get(True))
+    assert {'pull_request', 'push', 'workflow_dispatch'} <= triggers.keys()
+    assert triggers['push'] == {'branches': ['main'], 'tags': ['v*']}
+    job = workflow['jobs']['clean-install']
+    assert job['runs-on'] == 'ubuntu-latest'
+    assert job['env']['TMPDIR'] == '${{ runner.temp }}/opam-tmp'
+    steps = job['steps']
+    actions = {step['uses']: step.get('with', {}) for step in steps if 'uses' in step}
+    assert actions['actions/checkout@v4'] == {'path': 'checkout', 'persist-credentials': False}
+    assert actions['actions/setup-python@v5']['python-version'] == '3.12'
+    assert actions['ocaml/setup-ocaml@v3']['ocaml-compiler'] == '5.3.0'
+    assert actions['ocaml/setup-ocaml@v3']['cache'] is False
+    assert actions['ocaml/setup-ocaml@v3']['opam-pin'] is False
+    runs = '\n'.join(step.get('run', '') for step in steps)
+    ordered = [
+        'opam switch create clean-install ocaml-base-compiler.5.3.0 --yes',
+        'echo "OPAMSWITCH=clean-install" >> "$GITHUB_ENV"',
+        'TEST_SHA="$(git -C checkout rev-parse HEAD)"',
+        'cp -R checkout/templates/basic',
+        '-m build --outdir "$RUNNER_TEMP/runtime-dist" checkout/runtime/python',
+        'opam pin add --yes --no-action melange-python "git+file://${GITHUB_WORKSPACE}/checkout#${TEST_SHA}"',
+        'opam install --yes melange-python',
+        'rm -rf "${GITHUB_WORKSPACE}/checkout"',
+        '[ ! -e "${GITHUB_WORKSPACE}/checkout" ]',
+        'python3 -m venv "$RUNNER_TEMP/runtime-venv"',
+        '-m pip install --no-index --no-deps "$RUNNER_TEMP"/runtime-dist/*.whl',
+        'melange_runtime.__version__ == importlib.metadata.version("melange-runtime") == os.environ["VERSION"]',
+        'cd "$RUNNER_TEMP/template-basic"',
+        '[[ "$IMPORT_ROOT" == "$OPAM_PREFIX/"* ]]',
+        '[[ "$IMPORT_ROOT" != "$GITHUB_WORKSPACE/"* ]]',
+        'opam exec -- melpy dune-rules --check bin',
+        'opam exec -- dune build',
+        'export PYTHONPATH="$IMPORT_ROOT"',
+        '"$PYTHON" -m Hello | tee',
+        '"$PYTHON" -m Ffi_sqrt | tee',
+        '== b"hello\\n"',
+        '== b"1.4142135623730951\\n"',
+    ]
+    cursor = 0
+    for command in ordered:
+        cursor = runs.index(command, cursor) + len(command)
+    assert runs.count('opam exec -- dune build') == 1
+    assert runs.count('assert sys.version_info[:2] == (3, 12)') >= 3
+    assert runs.rstrip().endswith('[ ! -e "${GITHUB_WORKSPACE}/checkout" ]')
+
+
+def test_archives_without_checkout():
+    # A relocated Dune installation substitutes for mutating the shared switch.
+    # The disposable source checkout really disappears before pip/template use.
+    with tempfile.TemporaryDirectory(prefix='clean-install-') as temporary:
+        outside = Path(temporary).resolve()
+        assert not outside.is_relative_to(ROOT)
+        env = os.environ.copy()
+        for name in ('PYTHONPATH', 'PYTHONHOME', 'MELANGELIB', 'OCAMLPATH'):
+            env.pop(name, None)
+
+        def run(*args, cwd=outside):
+            result = subprocess.run(args, cwd=cwd, env=env, text=True, capture_output=True)
+            assert result.returncode == 0, result.stdout + result.stderr
+            return result.stdout
+
+        checkout = outside / 'checkout'
+        run('git', 'clone', '--quiet', '--no-local', str(ROOT), str(checkout))
+        assert run('git', 'rev-parse', 'HEAD', cwd=checkout) == run('git', 'rev-parse', 'HEAD', cwd=ROOT)
+        version = run('opam', 'show', '--just-file', str(checkout / 'melange-python.opam'),
+                      '--field=version').strip()
+        template = outside / 'template-basic'
+        shutil.copytree(checkout / 'templates/basic', template)
+        dist = outside / 'runtime-dist'
+        run(sys.executable, '-m', 'build', '--no-isolation', '--outdir', str(dist),
+            str(checkout / 'runtime/python'))
+        assert len(list(dist.glob('*.tar.gz'))) == len(list(dist.glob('*.whl'))) == 1
+        run('dune', 'build', '-p', 'melange-python', '@install', cwd=checkout)
+        prefix = outside / 'prefix'
+        run('dune', 'install', 'melange-python', '--prefix', str(prefix), cwd=checkout)
+        relocated = outside / 'relocated'
+        prefix.rename(relocated)
+        shutil.rmtree(checkout)
+        assert not checkout.exists()
+        venv = outside / 'runtime-venv'
+        run(sys.executable, '-m', 'venv', str(venv))
+        python = str(venv / 'bin/python')
+        run(python, '-m', 'pip', 'install', '--no-index', '--no-deps', str(next(dist.glob('*.whl'))))
+        env['PATH'] = str(relocated / 'bin') + os.pathsep + env['PATH']
+        env['OCAMLPATH'] = str(relocated / 'lib')
+        import_root = run('melpy', '--where').strip()
+        assert Path(import_root).is_relative_to(relocated)
+        probe = run(python, '-I', '-c', 'import importlib.metadata, pathlib, sys, melange_runtime; '
+                    'assert pathlib.Path(melange_runtime.__file__).is_relative_to(sys.prefix); '
+                    'assert melange_runtime.__version__ == importlib.metadata.version("melange-runtime"); '
+                    'print(melange_runtime.__version__); print(sys.version_info[:2])')
+        assert probe.splitlines() == [version, str(sys.version_info[:2])]
+        run('melpy', 'dune-rules', '--check', 'bin', cwd=template)
+        run('dune', 'build', cwd=template)
+        env['PYTHONPATH'] = import_root
+        for module, expected in (('Hello', 'hello\n'), ('Ffi_sqrt', '1.4142135623730951\n')):
+            actual = run(python, '-m', module, cwd=template / '_build/default/bin/dist')
+            print(actual, end='')
+            assert actual == expected
+        assert not checkout.exists()
