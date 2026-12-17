@@ -224,7 +224,6 @@ def generate(package, *, ppx=None, py_library=False, mt_library=False, belt_libr
  (dirs :standard .melange-python-cmj)
  (rule (target __init__.py) (action (write-file __init__.py ""))))
 (alias (name py) (deps {' '.join(published)} dist/__init__.py))
-(alias (name default) (deps (alias py)))
 ''')
     else:
         rules.append(f'''(subdir dist

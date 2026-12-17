@@ -33,6 +33,12 @@ dune build
 (cd _build/default/bin/dist && PYTHONPATH="$(melpy --where)" python3 -m Main)
 ```
 
+Plain `dune build` uses Dune's implicit default alias (`@all`), building the
+Python outputs alongside existing targets such as native executables. The
+include does not override that alias. To build only the generated Python
+outputs, use `dune build @bin/py` for this layout, or `dune build @py` when
+the generated include is at the project root.
+
 The output directory contains your modules, interfaces, CMJ metadata and
 `__init__.py`. Stdlib, Belt and `melange_runtime` load from the installed import
 root on `PYTHONPATH`; the output tree does not bundle them. The rules use installed

@@ -31,6 +31,11 @@ def test_installed_dune_rules(tmp_path):
     }
     for name, content in sources.items():
         (package / name).write_text(content)
+    mixed = tmp_path / 'mixed root project'
+    mixed.mkdir()
+    (mixed / 'dune-project').write_text('(lang dune 3.21)\n(using directory-targets 0.1)\n')
+    (mixed / 'dune').write_text('(executable (name main))\n(include dune.inc)\n')
+    (mixed / 'main.ml').write_text('let () = print_endline "ok"\n')
     initial_rules = None
     for active in (prefix, tmp_path / 'relocated prefix'):
         if active != prefix:
@@ -68,8 +73,23 @@ def test_installed_dune_rules(tmp_path):
         run('dune', 'build', '--sandbox=symlink', cwd=package, env=env)
         env['PYTHONPATH'] = root
         output = package / '_build/default/dist'
-        assert (output / '__init__.py').exists()
+        assert {'Base.py', 'Answer.py', 'Main.py', '__init__.py'} <= {p.name for p in output.iterdir()}
         assert run(sys.executable, '-m', 'Main', cwd=output, env=env).stdout == '42\n1.41421356237\n'
+        # The include must preserve Dune's implicit default alias: both native
+        # and Python targets are built, including after prefix relocation.
+        run(compiler, 'dune-rules', str(mixed), env=env)
+        run(compiler, 'dune-rules', '--check', str(mixed), env=env)
+        run('dune', 'clean', cwd=mixed, env=env)
+        run('dune', 'build', '--sandbox=copy', cwd=mixed, env=env)
+        native = mixed / '_build/default/main.exe'
+        mixed_output = mixed / '_build/default/dist'
+        assert native.exists() and (mixed_output / 'Main.py').exists()
+        assert run(str(native), cwd=mixed, env=env).stdout == 'ok\n'
+        assert run(sys.executable, '-m', 'Main', cwd=mixed_output, env=env).stdout == 'ok\n'
+        run('dune', 'clean', cwd=mixed, env=env)
+        run('dune', 'build', '@py', '--sandbox=copy', cwd=mixed, env=env)
+        assert (mixed_output / 'Main.py').exists()
+        assert not native.exists()
         for change in ('add', 'remove', 'rename', 'dependency', 'modified', 'utf16', 'invalid_utf8', 'missing'):
             if change == 'add':
                 (package / 'extra.ml').write_text('let x = 1\n')
