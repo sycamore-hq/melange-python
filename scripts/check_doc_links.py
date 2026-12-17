@@ -7,6 +7,8 @@ fences, code spans and HTML comments do not contain documentation links.
 """
 import argparse
 import html
+import os
+from html.parser import HTMLParser
 from pathlib import Path
 import re
 import unicodedata
@@ -34,7 +36,12 @@ def without_blocks(text):
 
 
 def without_inline(text):
-    return re.sub(r'(`+)([\s\S]*?)(?<!`)\1(?!`)', lambda m: ' ' * len(m[0]), text)
+    # A closing delimiter must have exactly the opening run's length. Keep
+    # newlines so masking a code span cannot join separate paragraphs.
+    def mask(match):
+        return ''.join('\n' if c == '\n' else ' ' for c in match[0])
+
+    return re.sub(r'(?<!`)(`+)(?!`)(.*?)(?<!`)\1(?!`)', mask, text, flags=re.S)
 
 
 def heading_slugs(text):
@@ -62,46 +69,149 @@ def heading_slugs(text):
     return seen
 
 
+def unescape_destination(value):
+    # Markdown backslashes escape ASCII punctuation, not Windows path letters.
+    return html.unescape(re.sub(r"\\([!\"#$%&'()*+,\-./:;<=>?@\[\\\]\^_`{|}~])", r'\1', value))
+
+
+def read_destination(text, start):
+    """Return (decoded destination, first unused position), or None."""
+    if start >= len(text):
+        return None
+    if text[start] == '<':
+        match = re.match(r'<((?:\\.|[^<>\n])*)>', text[start:])
+        if match:
+            return unescape_destination(match[1]), start + match.end()
+        return None
+    depth = 0
+    pos = start
+    while pos < len(text):
+        char = text[pos]
+        if char == '\\' and pos + 1 < len(text) and text[pos + 1] in '()\\':
+            pos += 2
+            continue
+        if char.isspace() or char == ')' and depth == 0:
+            break
+        if char == '(':
+            depth += 1
+        elif char == ')':
+            depth -= 1
+        if char in '<>':
+            return None
+        pos += 1
+    if depth or pos == start:
+        return None
+    return unescape_destination(text[start:pos]), pos
+
+
+class HTMLDestinations(HTMLParser):
+    """HTMLParser handles quoted/unquoted attributes and character references."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.links = []
+
+    def handle_starttag(self, tag, attrs):
+        wanted = {'a': 'href', 'img': 'src'}.get(tag)
+        if wanted:
+            self.links.extend(value for key, value in attrs
+                              if key == wanted and value is not None)
+
+
 def destinations(text):
     text = without_inline(without_blocks(text))
+    found = []
+    # Parse actual tags independently; do not mistake closing tags for absolute
+    # paths or interpret Markdown syntax inside an HTML attribute as a link.
+    tags = r"</?(?i:a|img)\b(?:\s+(?:[^>\"']|\"[^\"]*\"|'[^']*')*)?\s*/?>"
+    def html_tag(match):
+        parser = HTMLDestinations()
+        parser.feed(match[0])
+        if not parser.links:
+            # <a file.md> can be an angle-delimited Markdown destination.
+            return match[0]
+        found.extend(parser.links)
+        return ''.join('\n' if c == '\n' else ' ' for c in match[0])
+
+    text = re.sub(tags, html_tag, text)
+    for match in re.finditer(r'<([^<>\s]+)>', text):
+        value = match[1]
+        if (re.match(r'[A-Za-z][A-Za-z0-9+.-]{1,31}:', value)
+                or re.match(r'[A-Za-z]:[\\/]', value)
+                or value.startswith('/') and '/' in value[1:]
+                or value.startswith('\\\\')):
+            found.append(html.unescape(value))
+
+    def key(label):
+        return ' '.join(label.casefold().split())
+
     definitions = {}
-    for match in re.finditer(r'^\s{0,3}\[([^]]+)\]:\s*(<[^>]*>|\S+)', text, re.M):
-        definitions[' '.join(match[1].lower().split())] = match[2].strip('<>')
-        yield match[2].strip('<>')
-    # Balanced parentheses allow paths such as guide(v2).md. Optional titles
-    # are skipped after the destination. Angle brackets allow spaces in paths.
-    for match in re.finditer(r'!?\[([^]\n]*)\](?:\(|\[([^]\n]*)\])?', text):
-        end = match.end()
-        if match[0].endswith('('):
-            rest = text[end:].lstrip()
-            if rest.startswith('<'):
-                close = rest.find('>')
-                if close >= 0:
-                    yield rest[1:close]
+    # One line break is allowed before the destination, never a blank line.
+    pattern = r'^ {0,3}\[([^]\n]+)\]:[ \t]*(?:\n[ \t]*(?=\S))?'
+    for match in re.finditer(pattern, text, re.M):
+        result = read_destination(text, match.end())
+        if result:
+            value, _ = result
+            definitions.setdefault(key(match[1]), value)
+            found.append(value)
+
+    # A bracket stack recognizes nested images/labels and soft line breaks.
+    # Paragraph boundaries (including masked fences) reset the stack.
+    for paragraph in re.split(r'\n[ \t]*\n', text):
+        stack = []
+        pos = 0
+        while pos < len(paragraph):
+            char = paragraph[pos]
+            if char == '\\' and pos + 1 < len(paragraph):
+                pos += 2
                 continue
-            depth = 0
-            value = []
-            for char in rest:
-                if char == ')' and depth == 0 or char.isspace() and depth == 0:
-                    break
-                if char == '(':
-                    depth += 1
-                elif char == ')':
-                    depth -= 1
-                value.append(char)
-            yield ''.join(value)
-        else:
-            label = match[2] or match[1]
-            key = ' '.join(label.lower().split())
-            if key in definitions:
-                yield definitions[key]
+            if char == '[':
+                stack.append(pos)
+            elif char == ']' and stack:
+                start = stack.pop()
+                label = paragraph[start + 1:pos]
+                end = pos + 1
+                if paragraph[end:end + 1] == '(':
+                    offset = end + 1
+                    while offset < len(paragraph) and paragraph[offset].isspace():
+                        offset += 1
+                    result = read_destination(paragraph, offset)
+                    if result:
+                        value, after = result
+                        # A destination is followed by a closing parenthesis,
+                        # or whitespace and an optional quoted/parenthesized title.
+                        suffix = paragraph[after:]
+                        if re.match(r"(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*\)", suffix):
+                            found.append(value)
+                else:
+                    reference = re.match(r'\[([^]\n]*)\]', paragraph[end:])
+                    lookup = (reference[1] or label) if reference else label
+                    if key(lookup) in definitions:
+                        found.append(definitions[key(lookup)])
+            pos += 1
+    yield from dict.fromkeys(found)
+
+
+# Prune these directories before descending: hosted CI puts its local opam
+# switch in the checkout, and installed dependency docs are not project docs.
+EXCLUDED_DIRECTORIES = {
+    '_opam', '_build', '.venv', 'venv', '.git', '.pytest_cache', '__pycache__',
+    'node_modules', 'dist',
+}
 
 
 def markdown_files(root):
-    # Include all project Markdown, but never generated/installed or vendored files.
-    return sorted(p for p in root.rglob('*.md')
-                  if not any(part in {'compiler', '_build', '.git', '.venv', '__pycache__'}
-                             for part in p.relative_to(root).parts))
+    files = []
+    for directory, directories, names in os.walk(root):
+        directories[:] = [name for name in directories
+                          if name not in EXCLUDED_DIRECTORIES
+                          and not (Path(directory) == root and name == 'compiler')]
+        files.extend(Path(directory) / name for name in names if name.endswith('.md'))
+    # Compiler provenance is project-maintained; other compiler Markdown belongs
+    # to the vendored upstream tree and has its own documentation conventions.
+    upstream = root / 'compiler/UPSTREAM.md'
+    if upstream.is_file():
+        files.append(upstream)
+    return sorted(files)
 
 
 def check(root):

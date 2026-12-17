@@ -127,3 +127,72 @@ def test_ci_and_setup():
                'make check-doc-links' in step['run'] for step in steps)
     assert 'PyYAML' in (ROOT / 'scripts/setup-dev.sh').read_text()
     assert 'check-doc-links:\n\t$(PYTHON) scripts/check_doc_links.py' in (ROOT / 'Makefile').read_text()
+
+
+@pytest.mark.parametrize('text', [
+    '[read the\nguide](missing.md)', '<file:///home/me/x>',
+    '[text](<a missing file.md>)',
+    '</home/me/x>', '<C:\\Users\\me\\x>', '[text](<missing file.md>)',
+    '<a href="missing.md">read</a>', '<a href="file:///home/me/x">read</a>',
+    '<img src="missing.png">', '<IMG SRC=missing.png>',
+    '[id]:\n  missing.md\n\n[id]', '[id]:\n  <missing file.md>\n\n[id]',
+    '![alt\nacross\nlines](missing.png)',
+    '[![alt](guide.md)](missing.md)', '[![alt](missing.png)](guide.md)',
+    '[`code`](missing.md)', '[outer [inner] label](missing.md "a title")',
+])
+def test_round_two_missing_destinations(tmp_path, text):
+    assert check(tmp_path, text), text
+
+
+@pytest.mark.parametrize('text', [
+    '[read the\nguide](guide.md)', '![alt\nlines](guide.md)',
+    '<https://example.com>', '<http://example.com>', '<mailto:a@example.com>',
+    '<br>\n<!-- <file:///home/me/x> -->\n</a>',
+    '[id]:\n  guide.md "title"\n\n[id]',
+    '[id]:\n  <guide.md>\n\n[id]',
+    '[![alt](guide.md)](guide.md#target)', '[`code`](guide.md)',
+    '[x](guide.md "title")', "[x](guide.md 'title')", '[x](guide.md (title))',
+    '<a\n href="guide.md#target">guide</a>', '<img src=guide.md>',
+    '[not a\n\nlink](missing.md)', '[not a\n```\nignored\n```\nlink](missing.md)',
+    '`<file:///home/me/x>`', '`` <file:///home/me/x> ` ``',
+    '```\n<file:///home/me/x>\n```', '~~~\n<file:///home/me/x>\n~~~',
+    '`<a href="missing.md">`', '```\n<a href="missing.md">\n```',
+])
+def test_round_two_valid_and_ignored(tmp_path, text):
+    assert check(tmp_path, text) == [], text
+
+
+@pytest.mark.parametrize('text', ['[read the\nguide](missing.md)', '<file:///home/me/x>'])
+def test_round_one_cli_reproducers(tmp_path, text):
+    (tmp_path / 'README.md').write_text(text)
+    result = subprocess.run([sys.executable, str(ROOT / 'scripts/check_doc_links.py'),
+                             '--root', str(tmp_path)], capture_output=True, text=True)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert 'missing.md' in result.stdout or 'local machine link' in result.stdout
+
+
+
+def test_toolchain_directories_are_pruned(tmp_path):
+    (tmp_path / 'README.md').write_text('# Valid project documentation\n')
+    excluded = ['_opam/doc/pkg', '_build/default', '.venv/lib', 'venv/lib',
+                '.git', '.pytest_cache', '__pycache__', 'node_modules/pkg', 'dist']
+    for directory in excluded:
+        path = tmp_path / directory
+        path.mkdir(parents=True)
+        (path / 'README.md').write_text('[broken dependency link](missing.md)')
+    result = subprocess.run([sys.executable, str(ROOT / 'scripts/check_doc_links.py'),
+                             '--root', str(tmp_path)], capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert links.markdown_files(tmp_path) == [tmp_path / 'README.md']
+
+
+def test_tracked_documentation_inventory():
+    tracked = subprocess.check_output(['git', 'ls-files', '*.md'], cwd=ROOT, text=True)
+    expected = {ROOT / name for name in tracked.splitlines()
+                if not set(Path(name).parts) & links.EXCLUDED_DIRECTORIES
+                and (not name.startswith('compiler/') or name == 'compiler/UPSTREAM.md')}
+    scanned = set(links.markdown_files(ROOT))
+    assert expected <= scanned
+    for name in ('README.md', 'templates/basic/README.md', 'runtime/python/README.md',
+                 'compiler/UPSTREAM.md'):
+        assert ROOT / name in scanned
