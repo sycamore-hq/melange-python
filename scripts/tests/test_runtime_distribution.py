@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tomllib
 import zipfile
 
 import pytest
@@ -107,6 +108,63 @@ def test_invalid_release_is_rejected_without_writes(version_checkout, invalid):
         assert 'invalid release version' in result.stderr
         assert repr(invalid) in result.stderr
         assert {name: (root / name).read_bytes() for name in originals} == originals
+
+
+@pytest.mark.parametrize('assignment', [
+    '__version__ = "{version}" "0"',
+    '__version__ = "{version}"\n__version__ = "{version}"',
+    '__version__ = """{version}"""',
+    "__version__ = '''{version}'''",
+    '__version__ = ("{version}")',
+    '__version__ = (\n"{version}"\n)',
+    '__version__ = "{version}" + ""',
+    '__version__ = r"{version}"',
+    '__version__ = f"{version}"',
+    '__version__ = "\\x30.1.1"',
+    'VERSION = "0.0.1"\n__version__ = "{version}"',
+    '__version__ = "{version}"\nVERSION = "0.0.1"',
+    'if False:\n    __version__ = "{version}"',
+    '\'\'\'\n__version__ = "{version}"\n\'\'\'',
+    '# __version__ = "{version}"',
+    '\'\'\'\n__version__ = "{version}"\n\'\'\'\n__version__ = "{version}"',
+    '__version__ = "{version}"; pass',
+    '__version__ = other = "{version}"',
+    '__version__: str = "{version}"',
+    '__version__ = "{version}"\nif True:\n    __version__ = "{version}"',
+    '__version__ = "{version}"\n__version__ += "0"',
+])
+def test_ambiguous_release_assignment_is_rejected(version_checkout, assignment):
+    root = version_checkout
+    source = assignment.format(version=next_version(root)) + '\n'
+    (root / 'runtime/python/melange_runtime/__init__.py').write_text(source)
+    originals = {name: (root / name).read_bytes()
+                 for name in ('dune-project', 'melange-python.opam')}
+    parse = runpy.run_path(str(root / 'scripts/package_version.py'))['release_version']
+    with pytest.raises(SystemExit):
+        parse(source)
+    for flag in ('--write', '--check'):
+        result = subprocess.run([sys.executable, str(root / 'scripts/package_version.py'),
+                                 flag], cwd=root, text=True, capture_output=True)
+        assert result.returncode != 0
+        assert {name: (root / name).read_bytes() for name in originals} == originals
+
+
+@pytest.mark.parametrize('quote', ["'", '"'])
+def test_version_parsers_agree(version_checkout, quote):
+    from hatchling.version.core import VersionFile
+
+    root = version_checkout
+    version = next_version(root)
+    source = f'__version__ = {quote}{version}{quote}\n'
+    (root / 'runtime/python/melange_runtime/__init__.py').write_text(source)
+    script = runpy.run_path(str(root / 'scripts/package_version.py'))
+    metadata = tomllib.loads((root / 'runtime/python/pyproject.toml').read_text())
+    pattern = metadata['tool']['hatch']['version']['pattern']
+    assert pattern == script['VERSION_PATTERN']
+    assert VersionFile(str(root), 'runtime/python/melange_runtime/__init__.py').read(pattern=pattern) == version
+    assert script['release_version'](source) == canonical_version(root) == version
+    run(sys.executable, str(root / 'scripts/package_version.py'), '--write', cwd=root)
+    assert assert_shared_version(root) == version
 
 
 def test_runtime_distribution(tmp_path):
