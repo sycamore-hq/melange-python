@@ -289,7 +289,10 @@ def main():
         target = args.package / 'dune.inc'
         encoded = content.encode('utf-8')
         if args.check:
-            if not target.exists() or target.read_bytes() != encoded:
+            # Checkout files retain universal-newline handling (Git CRLF);
+            # installed files require exact UTF-8 bytes, even for invalid text.
+            if not target.exists() or (target.read_bytes() != encoded if installed
+                                       else target.read_text() != content):
                 options = []
                 if not installed:
                     options = ['--ppx', args.ppx] if args.ppx else []
@@ -305,7 +308,10 @@ def main():
                                      '--', str(args.package)])
                 parser.exit(1, f'{target}: stale; run {repair}\n')
         else:
-            target.write_bytes(encoded)
+            if installed:
+                target.write_bytes(encoded)
+            else:
+                target.write_text(content)
     except subprocess.CalledProcessError as error:
         parser.exit(1, error.stderr or f'{error}\n')
     except (ValueError, OSError) as error:
