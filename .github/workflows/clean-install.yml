@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: MIT
+name: clean-install
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  clean-install:
+    runs-on: ubuntu-latest
+    env:
+      TMPDIR: ${{ github.workspace }}/../opam-tmp
+    steps:
+      - name: Create safe temporary directory
+        run: mkdir -p "$TMPDIR"
+      - uses: actions/checkout@v4
+        with:
+          path: checkout
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: 5.3.0
+          # This job proves installation without a restored development switch.
+          cache: false
+          opam-pin: false
+          opam-disable-sandboxing: false
+      - name: Create a fresh switch outside the workspace
+        run: |
+          opam switch create clean-install ocaml-base-compiler.5.3.0 --yes
+          echo "OPAMSWITCH=clean-install" >> "$GITHUB_ENV"
+      - name: Build archives and install the tested revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          TEST_SHA="$(git -C checkout rev-parse HEAD)"
+          echo "Testing ${TEST_SHA}"
+          python3 --version
+          python3 -c 'import sys; assert sys.version_info[:2] == (3, 12)'
+          cp -R checkout/templates/basic "$RUNNER_TEMP/template-basic"
+          python3 -m venv "$RUNNER_TEMP/build-venv"
+          "$RUNNER_TEMP/build-venv/bin/python" -m pip install build
+          "$RUNNER_TEMP/build-venv/bin/python" -m build --outdir "$RUNNER_TEMP/runtime-dist" checkout/runtime/python
+          opam pin add --yes --no-action melange-python "git+file://${GITHUB_WORKSPACE}/checkout#${TEST_SHA}"
+          opam install --yes melange-python
+      - name: Remove the development checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "${GITHUB_WORKSPACE}/checkout"
+          [ ! -e "${GITHUB_WORKSPACE}/checkout" ]
+      - name: Install the runtime from its wheel
+        shell: bash
+        run: |
+          set -euo pipefail
+          [ ! -e "${GITHUB_WORKSPACE}/checkout" ]
+          unset PYTHONPATH PYTHONHOME
+          python3 -m venv "$RUNNER_TEMP/runtime-venv"
+          "$RUNNER_TEMP/runtime-venv/bin/python" -m pip install --no-index --no-deps "$RUNNER_TEMP"/runtime-dist/*.whl
+          VERSION="$(opam var --color=never melange-python:version)"
+          [[ -n "$VERSION" && "$VERSION" != "--" ]]
+          export VERSION
+          "$RUNNER_TEMP/runtime-venv/bin/python" -I -c 'import importlib.metadata, os, pathlib, sys, melange_runtime; assert sys.version_info[:2] == (3, 12); assert pathlib.Path(melange_runtime.__file__).is_relative_to(sys.prefix); assert melange_runtime.__version__ == importlib.metadata.version("melange-runtime") == os.environ["VERSION"]'
+      - name: Build and run the isolated template
+        shell: bash
+        run: |
+          set -euo pipefail
+          [ ! -e "${GITHUB_WORKSPACE}/checkout" ]
+          cd "$RUNNER_TEMP/template-basic"
+          IMPORT_ROOT="$(opam exec --color=never -- melpy --where)"
+          OPAM_PREFIX="$(opam var --color=never prefix)"
+          [[ "$IMPORT_ROOT" == "$OPAM_PREFIX/"* ]]
+          [[ "$IMPORT_ROOT" != "$GITHUB_WORKSPACE/"* ]]
+          opam exec --color=never -- melpy dune-rules --check bin
+          opam exec --color=never -- dune build
+          export PYTHONPATH="$IMPORT_ROOT"
+          PYTHON="$RUNNER_TEMP/runtime-venv/bin/python"
+          "$PYTHON" -c 'import sys; assert sys.version_info[:2] == (3, 12); print(sys.version)'
+          cd _build/default/bin/dist
+          "$PYTHON" -m Hello | tee "$RUNNER_TEMP/hello.stdout"
+          "$PYTHON" -m Ffi_sqrt | tee "$RUNNER_TEMP/ffi.stdout"
+          "$PYTHON" -c 'import os, pathlib, sys; assert sys.version_info[:2] == (3, 12); p = pathlib.Path(os.environ["RUNNER_TEMP"]); assert (p / "hello.stdout").read_bytes() == b"hello\n"; assert (p / "ffi.stdout").read_bytes() == b"1.4142135623730951\n"'
+          [ ! -e "${GITHUB_WORKSPACE}/checkout" ]
