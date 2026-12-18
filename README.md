@@ -118,13 +118,17 @@ See the [template README](https://github.com/sycamore-hq/melange-python/blob/v0.
 
 ## Language semantics
 
-Python 3.12+ is required. The [semantics reference](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/docs/semantics.md) and
-[value representation ADR](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/docs/adr/0002-value-representation.md) define the rules:
+Python 3.12+ is required. See the
+[semantics reference](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/docs/semantics.md)
+for 32-bit integers (`int`, `int32`, `nativeint`), floats, strings/bytes, and options.
 
 - `int`, `int32`, and `nativeint` are signed 32-bit integers with two's-complement
   wraparound, regardless of host width. `2147483647 + 1` yields `-2147483648`.
-  `int64` uses signed 64-bit wraparound. Integer division truncates toward zero;
-  remainder follows the dividend's sign.
+  Integer division truncates toward zero; remainder follows the dividend's sign.
+- `int64` uses signed 64-bit wraparound as specified by
+  [ADR 0002's representation table](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/docs/adr/0002-value-representation.md#scalars-and-arithmetic).
+  It is implemented in v0.1.0 via `melange_runtime.caml_int64`, superseding the
+  older M2 "planned for M5" note in `docs/semantics.md`.
 - An OCaml string is a Python `str` in canonical UTF-8 with `surrogateescape`,
   preserving all bytes, including invalid UTF-8 and NUL, without Unicode
   normalization. Length, indexing, slicing, concatenation, comparison and hashing

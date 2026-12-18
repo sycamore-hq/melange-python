@@ -428,6 +428,19 @@ def test_release_documents_seven_installed_files(name):
             'decision: seven installed files in `doc/melange-python/`.') in text
 
 
+@pytest.mark.parametrize('name', ['CHANGES.md', 'README.md'])
+def test_release_int64_semantics_references(name):
+    text = ' '.join((ROOT / name).read_text().split())
+    assert ('`int64` uses signed 64-bit wraparound as specified by '
+            "[ADR 0002's representation table](" + release_url(
+                'docs/adr/0002-value-representation.md#scalars-and-arithmetic') + ')') in text
+    assert ('implemented in v0.1.0 via `melange_runtime.caml_int64`, superseding the '
+            'older M2 "planned for M5" note in `docs/semantics.md`.') in text
+    assert ('[semantics reference](' + release_url('docs/semantics.md') + ') '
+            'for 32-bit integers (`int`, `int32`, `nativeint`), floats, '
+            'strings/bytes, and options.') in text
+
+
 @pytest.mark.parametrize('name', ['README.md', 'docs/release.md'])
 def test_installation_uses_release_revision(name):
     text = (ROOT / name).read_text()

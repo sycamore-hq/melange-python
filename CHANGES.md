@@ -17,13 +17,17 @@ opam package pins and installs Dune 3.24.2. The Dune language version is
   targets explicitly. The upstream JavaScript target is preserved, with 132
   compatible upstream blackbox cases and 8 documented exclusions. See
   [source pins and upstream test scope](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/compiler/UPSTREAM.md).
-- `int`, `int32`, and `nativeint` use signed 32-bit wraparound; `int64` uses
-  signed 64-bit wraparound. Strings use UTF-8 with `surrogateescape`, with
+- `int`, `int32`, and `nativeint` use signed 32-bit wraparound.
+  `int64` uses signed 64-bit wraparound as specified by
+  [ADR 0002's representation table](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/docs/adr/0002-value-representation.md#scalars-and-arithmetic).
+  It is implemented in v0.1.0 via `melange_runtime.caml_int64`, superseding the
+  older M2 "planned for M5" note in `docs/semantics.md`.
+  Strings use UTF-8 with `surrogateescape`, with
   operations on encoded bytes; mutable OCaml bytes use Python `bytearray`.
   Option absence uses the `NONE` sentinel, distinct from Python `None` (unit).
   Ordinary `Some` wrappers erase; nested sentinel/box payloads use `SomeBox`.
-  See [semantics](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/docs/semantics.md) and
-  [value representation](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/docs/adr/0002-value-representation.md).
+  See the [semantics reference](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/docs/semantics.md)
+  for 32-bit integers (`int`, `int32`, `nativeint`), floats, strings/bytes, and options.
 - Compilation units form multi-module Python packages. Interfaces (`.mli`)
   hide implementation bindings from `__all__`. Digest-bound Python arity
   metadata in `.melange-python-cmj/` enables direct saturated cross-unit calls.
