@@ -13,6 +13,18 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def opam_environment():
+    env = dict(os.environ, OPAMCOLOR='always', CLICOLOR_FORCE='1')
+    # Local switches are discovered relative to ROOT, before moving outside it.
+    # switch show returns the project directory, not its _opam install prefix.
+    if not env.get('OPAMSWITCH'):
+        env['OPAMSWITCH'] = subprocess.run(
+            ['opam', 'switch', 'show', '--color=never'], cwd=ROOT, env=env,
+            check=True, text=True, capture_output=True).stdout.strip()
+        assert env['OPAMSWITCH'] and '\x1b' not in env['OPAMSWITCH']
+    return env
+
+
 def test_clean_install_workflow():
     workflow = yaml.safe_load((ROOT / '.github/workflows/clean-install.yml').read_text())
     # PyYAML's YAML 1.1 loader treats the Actions key `on` as boolean True.
@@ -81,7 +93,7 @@ def test_installed_version_query():
     assert query.startswith('VERSION="$(opam var --color=never melange-python:version)"\n')
     command = 'set -euo pipefail\n' + query.replace('melange-python', 'dune')
     command += 'printf "%s\\n" "$VERSION"'
-    env = dict(os.environ, OPAMCOLOR='always', CLICOLOR_FORCE='1')
+    env = opam_environment()
     result = subprocess.run(['bash', '-c', command], check=True, text=True,
                             capture_output=True, env=env)
     assert '\x1b' not in result.stdout
@@ -104,7 +116,7 @@ def test_archives_without_checkout():
     with tempfile.TemporaryDirectory(prefix='clean-install-') as temporary:
         outside = Path(temporary).resolve()
         assert not outside.is_relative_to(ROOT)
-        env = dict(os.environ, OPAMCOLOR='always', CLICOLOR_FORCE='1')
+        env = opam_environment()
         for name in ('PYTHONPATH', 'PYTHONHOME', 'MELANGELIB', 'OCAMLPATH'):
             env.pop(name, None)
 
