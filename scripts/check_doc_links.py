@@ -91,11 +91,13 @@ def destinations(text):
         elif token.type == 'text':
             # Non-URI machine paths are not CommonMark autolinks. Recognize
             # these only in text nodes, never inside code or HTML comments.
+            # CommonMark unescapes a UNC leading backslash pair to one here;
+            # both spellings still denote a local machine path.
             for match in re.finditer(r'<([^<>\s]+)>', token.content):
                 value = match[1]
                 if (re.match(r'[A-Za-z]:[\\/]', value)
                         or value.startswith('/') and '/' in value[1:]
-                        or value.startswith('\\\\')):
+                        or value.startswith('\\')):
                     found.append(value)
     yield from dict.fromkeys(found)
 
@@ -131,10 +133,13 @@ def check(root):
     for source in files:
         for link in destinations(source.read_text(encoding='utf-8')):
             decoded = unquote(link)
-            if re.match(r'(?i)(file:|/|[a-z]:[\\/]|\\\\)', decoded):
+            url = urlsplit(link)
+            if (link.startswith('//') and not link.startswith('///')
+                    and url.netloc and '\\' not in decoded):
+                continue
+            if re.match(r'(?i)(file:|[\\/]|[a-z]:[\\/])', decoded):
                 errors.append(f'{source.relative_to(root)}: local machine link: {link}')
                 continue
-            url = urlsplit(link)
             if url.scheme or url.netloc:
                 continue
             target = (source.parent / unquote(url.path)).resolve() if url.path else source

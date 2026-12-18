@@ -269,3 +269,27 @@ def test_unused_reference_definitions(tmp_path):
     assert check(tmp_path, '> [unused]: missing.md')
     assert check(tmp_path, '- [unused]: missing.md')
     assert check(tmp_path, '[unused]: file:///home/me/x')
+
+
+
+@pytest.mark.parametrize('text, status', [
+    (r'<\\fileserver\share\guide.md>', 1),
+    (r'`<\\fileserver\share\guide.md>`', 0),
+    (r'<!-- <\\fileserver\share\guide.md> -->', 0),
+    ('[upstream](//github.com/melange-re/melange)', 0),
+    ('[local](/home/me/x)', 1), ('[local](///home/me/x)', 1),
+    ('<a href="//github.com/melange-re/melange">upstream</a>', 0),
+    ('[u]: //github.com/melange-re/melange\n\n[u]', 0),
+    (r'``<\\fileserver\share\guide.md>``', 0),
+    ('~~~\n' + r'<\\fileserver\share\guide.md>' + '\n~~~', 0),
+    (r'[local](<\\fileserver\share\guide.md>)', 1),
+    (r'<a href="\\fileserver\share\guide.md">local</a>', 1),
+    (r'[unsafe](//github.com\share/guide.md)', 1),
+])
+def test_unc_and_network_path_cli(tmp_path, text, status):
+    (tmp_path / 'README.md').write_text(text)
+    result = subprocess.run([sys.executable, str(ROOT / 'scripts/check_doc_links.py'),
+                             '--root', str(tmp_path)], capture_output=True, text=True)
+    assert result.returncode == status, result.stdout + result.stderr
+    if status:
+        assert 'local machine link' in result.stdout
