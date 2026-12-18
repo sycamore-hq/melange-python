@@ -42,15 +42,17 @@ def test_clean_install_workflow():
         '[ ! -e "${GITHUB_WORKSPACE}/checkout" ]',
         'python3 -m venv "$RUNNER_TEMP/runtime-venv"',
         '-m pip install --no-index --no-deps "$RUNNER_TEMP"/runtime-dist/*.whl',
-        'VERSION="$(opam show --field=installed-version melange-python)"',
+        'VERSION="$(opam var --color=never melange-python:version)"',
         '[[ -n "$VERSION" && "$VERSION" != "--" ]]',
         'export VERSION',
         'melange_runtime.__version__ == importlib.metadata.version("melange-runtime") == os.environ["VERSION"]',
         'cd "$RUNNER_TEMP/template-basic"',
+        'IMPORT_ROOT="$(opam exec --color=never -- melpy --where)"',
+        'OPAM_PREFIX="$(opam var --color=never prefix)"',
         '[[ "$IMPORT_ROOT" == "$OPAM_PREFIX/"* ]]',
         '[[ "$IMPORT_ROOT" != "$GITHUB_WORKSPACE/"* ]]',
-        'opam exec -- melpy dune-rules --check bin',
-        'opam exec -- dune build',
+        'opam exec --color=never -- melpy dune-rules --check bin',
+        'opam exec --color=never -- dune build',
         'export PYTHONPATH="$IMPORT_ROOT"',
         '"$PYTHON" -m Hello | tee',
         '"$PYTHON" -m Ffi_sqrt | tee',
@@ -60,8 +62,10 @@ def test_clean_install_workflow():
     cursor = 0
     for command in ordered:
         cursor = runs.index(command, cursor) + len(command)
+    for captured in re.findall(r'\$\((opam [^)\n]+)\)', runs):
+        assert '--color=never' in captured
     assert not re.search(r'opam show[^\n]*--installed(?:\s|$|\))', runs)
-    assert runs.count('opam exec -- dune build') == 1
+    assert runs.count('opam exec --color=never -- dune build') == 1
     assert runs.count('assert sys.version_info[:2] == (3, 12)') >= 3
     assert runs.rstrip().endswith('[ ! -e "${GITHUB_WORKSPACE}/checkout" ]')
 
@@ -74,15 +78,24 @@ def test_installed_version_query():
     # Exercise the workflow's exact query/guards using a real installed package;
     # reading dune's version does not pin or install anything in the shared switch.
     query = runtime[runtime.index('VERSION='):runtime.index('export VERSION')]
-    assert query.startswith('VERSION="$(opam show --field=installed-version melange-python)"\n')
+    assert query.startswith('VERSION="$(opam var --color=never melange-python:version)"\n')
     command = 'set -euo pipefail\n' + query.replace('melange-python', 'dune')
     command += 'printf "%s\\n" "$VERSION"'
+    env = dict(os.environ, OPAMCOLOR='always', CLICOLOR_FORCE='1')
     result = subprocess.run(['bash', '-c', command], check=True, text=True,
-                            capture_output=True)
-    expected = subprocess.run(['opam', 'var', 'dune:version'], check=True,
-                              text=True, capture_output=True).stdout.strip()
+                            capture_output=True, env=env)
+    assert '\x1b' not in result.stdout
+    expected = subprocess.run(['opam', 'var', '--color=never', 'dune:version'], check=True,
+                              text=True, capture_output=True, env=env).stdout.strip()
     assert expected and expected != '--'
-    assert result.stdout.strip() == expected
+    assert result.stdout == expected + '\n'
+    for args in (['opam', 'var', '--color=never', 'prefix'],
+                 ['opam', 'exec', '--color=never', '--', sys.executable,
+                  '-c', 'print("opam-exec-stdout")']):
+        captured = subprocess.run(args, check=True, text=True, capture_output=True, env=env)
+        assert '\x1b' not in captured.stdout
+        if args[1] == 'exec':
+            assert captured.stdout == 'opam-exec-stdout\n'
 
 
 def test_archives_without_checkout():
@@ -91,7 +104,7 @@ def test_archives_without_checkout():
     with tempfile.TemporaryDirectory(prefix='clean-install-') as temporary:
         outside = Path(temporary).resolve()
         assert not outside.is_relative_to(ROOT)
-        env = os.environ.copy()
+        env = dict(os.environ, OPAMCOLOR='always', CLICOLOR_FORCE='1')
         for name in ('PYTHONPATH', 'PYTHONHOME', 'MELANGELIB', 'OCAMLPATH'):
             env.pop(name, None)
 
@@ -100,10 +113,12 @@ def test_archives_without_checkout():
             assert result.returncode == 0, result.stdout + result.stderr
             return result.stdout
 
-        checkout = outside / 'checkout'
+        workspace = outside / 'workspace'
+        workspace.mkdir()
+        checkout = workspace / 'checkout'
         run('git', 'clone', '--quiet', '--no-local', str(ROOT), str(checkout))
         assert run('git', 'rev-parse', 'HEAD', cwd=checkout) == run('git', 'rev-parse', 'HEAD', cwd=ROOT)
-        version = run('opam', 'show', '--just-file', str(checkout / 'melange-python.opam'),
+        version = run('opam', 'show', '--color=never', '--just-file', str(checkout / 'melange-python.opam'),
                       '--field=version').strip()
         template = outside / 'template-basic'
         shutil.copytree(checkout / 'templates/basic', template)
@@ -124,18 +139,30 @@ def test_archives_without_checkout():
         run(python, '-m', 'pip', 'install', '--no-index', '--no-deps', str(next(dist.glob('*.whl'))))
         env['PATH'] = str(relocated / 'bin') + os.pathsep + env['PATH']
         env['OCAMLPATH'] = str(relocated / 'lib')
-        import_root = run('melpy', '--where').strip()
+        import_root = run('opam', 'exec', '--color=never', '--', 'melpy', '--where').strip()
+        assert '\x1b' not in import_root
         assert Path(import_root).is_relative_to(relocated)
         probe = run(python, '-I', '-c', 'import importlib.metadata, pathlib, sys, melange_runtime; '
                     'assert pathlib.Path(melange_runtime.__file__).is_relative_to(sys.prefix); '
                     'assert melange_runtime.__version__ == importlib.metadata.version("melange-runtime"); '
                     'print(melange_runtime.__version__); print(sys.version_info[:2])')
         assert probe.splitlines() == [version, str(sys.version_info[:2])]
-        run('melpy', 'dune-rules', '--check', 'bin', cwd=template)
-        run('dune', 'build', cwd=template)
+        # Execute the workflow shell block, including tee and exact byte checks.
+        # A relocated install substitutes for the switch prefix. The prefix query
+        # itself is tested against real opam above. Exercise this suite's Python
+        # version so the same shell audit also runs on latest stable CPython.
+        workflow = yaml.safe_load((ROOT / '.github/workflows/clean-install.yml').read_text())
+        steps = workflow['jobs']['clean-install']['steps']
+        script = next(step['run'] for step in steps
+                      if step.get('name') == 'Build and run the isolated template')
+        script = script.replace('OPAM_PREFIX="$(opam var --color=never prefix)"',
+                                'OPAM_PREFIX="$TEST_PREFIX"')
+        script = script.replace('(3, 12)', repr(tuple(sys.version_info[:2])))
+        env.update(RUNNER_TEMP=str(outside), GITHUB_WORKSPACE=str(workspace),
+                   TEST_PREFIX=str(relocated))
+        print(run('bash', '-c', script), end='')
         env['PYTHONPATH'] = import_root
-        for module, expected in (('Hello', 'hello\n'), ('Ffi_sqrt', '1.4142135623730951\n')):
-            actual = run(python, '-m', module, cwd=template / '_build/default/bin/dist')
-            print(actual, end='')
-            assert actual == expected
+        # README's PYTHONPATH puts the opam-installed runtime before the wheel.
+        loaded = run(python, '-c', 'import melange_runtime; print(melange_runtime.__file__)')
+        assert Path(loaded.strip()).is_relative_to(Path(import_root))
         assert not checkout.exists()

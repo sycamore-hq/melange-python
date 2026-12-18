@@ -65,7 +65,7 @@ jobs:
           unset PYTHONPATH PYTHONHOME
           python3 -m venv "$RUNNER_TEMP/runtime-venv"
           "$RUNNER_TEMP/runtime-venv/bin/python" -m pip install --no-index --no-deps "$RUNNER_TEMP"/runtime-dist/*.whl
-          VERSION="$(opam show --field=installed-version melange-python)"
+          VERSION="$(opam var --color=never melange-python:version)"
           [[ -n "$VERSION" && "$VERSION" != "--" ]]
           export VERSION
           "$RUNNER_TEMP/runtime-venv/bin/python" -I -c 'import importlib.metadata, os, pathlib, sys, melange_runtime; assert sys.version_info[:2] == (3, 12); assert pathlib.Path(melange_runtime.__file__).is_relative_to(sys.prefix); assert melange_runtime.__version__ == importlib.metadata.version("melange-runtime") == os.environ["VERSION"]'
@@ -75,12 +75,12 @@ jobs:
           set -euo pipefail
           [ ! -e "${GITHUB_WORKSPACE}/checkout" ]
           cd "$RUNNER_TEMP/template-basic"
-          IMPORT_ROOT="$(opam exec -- melpy --where)"
-          OPAM_PREFIX="$(opam var prefix)"
+          IMPORT_ROOT="$(opam exec --color=never -- melpy --where)"
+          OPAM_PREFIX="$(opam var --color=never prefix)"
           [[ "$IMPORT_ROOT" == "$OPAM_PREFIX/"* ]]
           [[ "$IMPORT_ROOT" != "$GITHUB_WORKSPACE/"* ]]
-          opam exec -- melpy dune-rules --check bin
-          opam exec -- dune build
+          opam exec --color=never -- melpy dune-rules --check bin
+          opam exec --color=never -- dune build
           export PYTHONPATH="$IMPORT_ROOT"
           PYTHON="$RUNNER_TEMP/runtime-venv/bin/python"
           "$PYTHON" -c 'import sys; assert sys.version_info[:2] == (3, 12); print(sys.version)'
