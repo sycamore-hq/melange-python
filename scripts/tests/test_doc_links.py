@@ -106,7 +106,7 @@ def test_issue_form():
 @pytest.mark.parametrize('name', ['README.md', 'templates/basic/README.md'])
 def test_user_instructions(name):
     text = (ROOT / name).read_text()
-    for phrase in ('Python 3.12+', '5.3.0', '3.21+', '32-bit', "two's-complement",
+    for phrase in ('Python 3.12+', '5.3.0', '32-bit', "two's-complement",
                    'int32', 'nativeint', 'int64', '64-bit', 'UTF-8', 'surrogateescape',
                    'bytearray', 'SomeBox', 'Some ()', 'Some None', 'Some (Some None)',
                    'bug', 'OCaml', 'opam', 'Dune', 'JavaScript', 'make check-no-js',
@@ -367,3 +367,18 @@ def test_release_tag_install_and_verification():
     destinations = set(links.destinations(text))
     assert {'../CHANGES.md', '../.github/workflows/ci.yml',
             '../.github/workflows/clean-install.yml'} <= destinations
+
+
+@pytest.mark.parametrize('name', ['CHANGES.md', 'docs/release.md', 'README.md'])
+def test_release_dune_executable_and_language_versions(name):
+    opam = (ROOT / 'melange-python.opam').read_text()
+    pinned = re.search(r'"dune" \{[^}]*= "([0-9.]+)"\}', opam)[1]
+    language = re.search(r'\(lang dune ([0-9.]+)\)',
+                         (ROOT / 'dune-project').read_text())[1]
+    assert f'(lang dune {language})' in (ROOT / 'templates/basic/dune-project').read_text()
+    text = (ROOT / name).read_text()
+    assert f'Dune {pinned}' in text
+    assert 'pins and installs' in text
+    assert 'Dune language version' in text
+    assert f'(lang dune {language})' in text
+    assert not re.search(r'Dune\s+3\.21\+', text)

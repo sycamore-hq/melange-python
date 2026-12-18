@@ -6,7 +6,9 @@
 
 Melange Python's first release delivers the M1–M8 OCaml-to-Python compiler,
 Python runtime, selected libraries, packaging, and development tools.
-It requires OCaml 5.3.0, Python 3.12+, and Dune 3.21+.
+The approved toolchain uses OCaml 5.3.0 and Python 3.12+. The v0.1.0
+opam package pins and installs Dune 3.24.2. The Dune language version is
+3.21 (`(lang dune 3.21)` in [dune-project](dune-project)).
 
 ### Compiler and values
 

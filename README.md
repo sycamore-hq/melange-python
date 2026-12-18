@@ -11,7 +11,10 @@ See [release notes](CHANGES.md) and the [tag installation and release guide](doc
 
 ## Installation
 
-Use **Python 3.12+**, Git, opam, and an **OCaml 5.3.0** switch with **Dune 3.21+**.
+Use **Python 3.12+**, Git, opam, and an **OCaml 5.3.0** switch.
+The v0.1.0 opam package pins and installs **Dune 3.24.2**. The Dune language version
+is 3.21 (`(lang dune 3.21)` in [dune-project](dune-project) and the
+[template](templates/basic/dune-project)).
 Ensure `python3` selects Python 3.12 or newer. The compiler is **not yet published
 to the public opam-repository**. Pin and install it from Git:
 
@@ -22,7 +25,7 @@ opam pin add --no-action melange-python git+https://github.com/sycamore-hq/melan
 opam install melange-python
 ```
 
-The opam dependency solver installs Dune 3.21+ and the compiler dependencies.
+The opam dependency solver installs exactly Dune 3.24.2 and the compiler dependencies.
 The vendored compiler needs no separate upstream `melange` package. See
 [package names and lookup](docs/adr/0005-packaging-names.md) and
 [source pins](compiler/UPSTREAM.md).
