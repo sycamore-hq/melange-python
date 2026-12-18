@@ -176,9 +176,18 @@ settings. Remove secrets before submitting.
 
 ## Licensing
 
-This repository uses two licenses.
+Licenses follow the source provenance:
 
-- `compiler/` is GNU LGPL-2.1-or-later. It holds the vendored Melange compiler and every modification of that compiler, including the Python backend. Upstream copyright headers stay on those files. Our LGPL-2.1 text is [`compiler/LICENSE.python-backend`](compiler/LICENSE.python-backend). The upstream [`compiler/LICENSE`](compiler/LICENSE) notice is preserved. [`compiler/COPYING`](compiler/COPYING) and [`compiler/COPYING.LESSER`](compiler/COPYING.LESSER) are the GPL-3 and LGPL-3 texts shipped with Melange.
-- The runtime and tooling are MIT, under the root [`LICENSE`](LICENSE). That covers `runtime/python/`, `test/`, `tests/`, `scripts/`, the root Dune files, and docs. Copyright (c) 2026 Nathan Sculli.
+- Project-authored Python backend files use **LGPL-2.1-or-later**, with the
+  license text in [compiler/LICENSE.python-backend](compiler/LICENSE.python-backend).
+  The `melange-python` opam package metadata declares `LGPL-2.1-or-later`.
+- Vendored upstream Melange compiler sources under `compiler/` retain their
+  upstream copyright headers and **LGPL-3.0-or-later** with Melange's additional
+  linking permission. See the upstream [compiler/LICENSE](compiler/LICENSE)
+  notice and the accompanying [compiler/COPYING](compiler/COPYING) and
+  [compiler/COPYING.LESSER](compiler/COPYING.LESSER) texts.
+- The Python runtime (`runtime/python/`, `melange-runtime`), templates, tooling,
+  tests and documentation use **MIT**. See [LICENSE](LICENSE) and the standalone
+  runtime's [runtime/python/LICENSE](runtime/python/LICENSE).
 
 The directory map is in [`docs/adr/0001-repo-layout-and-licensing.md`](docs/adr/0001-repo-layout-and-licensing.md).

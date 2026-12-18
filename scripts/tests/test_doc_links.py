@@ -583,3 +583,16 @@ def test_release_dune_executable_and_language_versions(name):
     assert 'Dune language version' in text
     assert f'(lang dune {language})' in text
     assert not re.search(r'Dune\s+3\.21\+', text)
+
+
+@pytest.mark.parametrize('name', ['CHANGES.md', 'README.md'])
+def test_release_licensing_provenance(name):
+    text = (ROOT / name).read_text()
+    for phrase in ('Project-authored Python backend', 'LGPL-2.1-or-later',
+                   'opam package metadata', 'Vendored upstream Melange',
+                   'LGPL-3.0-or-later', 'additional\n  linking permission', 'MIT'):
+        assert phrase in text, (name, phrase)
+    assert {'compiler/LICENSE.python-backend', 'compiler/LICENSE',
+            'compiler/COPYING', 'compiler/COPYING.LESSER', 'LICENSE',
+            'runtime/python/LICENSE', 'docs/adr/0001-repo-layout-and-licensing.md'
+            } <= set(links.destinations(text))

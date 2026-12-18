@@ -77,9 +77,20 @@ or archive Python package builds. It is **not yet published to PyPI** or the
 **public opam-repository**. Follow the
 [tag installation and release procedure](docs/release.md).
 
-The compiler in `compiler/` is LGPL-2.1-or-later. Runtime, tooling, tests and
-documentation are MIT; upstream notices remain preserved. See
-[licensing](README.md#licensing).
+- Project-authored Python backend files use **LGPL-2.1-or-later**, with the
+  license text in [compiler/LICENSE.python-backend](compiler/LICENSE.python-backend).
+  The `melange-python` opam package metadata declares `LGPL-2.1-or-later`.
+- Vendored upstream Melange compiler sources under `compiler/` retain their
+  upstream copyright headers and **LGPL-3.0-or-later** with Melange's additional
+  linking permission. See the upstream [compiler/LICENSE](compiler/LICENSE)
+  notice and the accompanying [compiler/COPYING](compiler/COPYING) and
+  [compiler/COPYING.LESSER](compiler/COPYING.LESSER) texts.
+- The Python runtime (`runtime/python/`, `melange-runtime`), templates, tooling,
+  tests and documentation use **MIT**. See [LICENSE](LICENSE) and the standalone
+  runtime's [runtime/python/LICENSE](runtime/python/LICENSE).
+
+See the [repository layout and licensing ADR](docs/adr/0001-repo-layout-and-licensing.md)
+and [README licensing summary](README.md#licensing).
 
 This release supports the selected library and language subset. Recursive
 modules, dynamic module imports, JavaScript-only APIs, effects, Marshal, Unix
