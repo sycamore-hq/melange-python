@@ -61,3 +61,5 @@ jobs:
         run: opam exec -- make check-no-js
       - name: Check for recursion limit changes
         run: opam exec -- make check-no-recursion-limit
+      - name: Check documentation links
+        run: opam exec -- make check-doc-links
