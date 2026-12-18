@@ -370,23 +370,33 @@ def test_release_tag_install_and_verification():
 
 
 def exact_dune_pin(opam):
-    """Fail closed unless depends gives Dune one consistent conjunctive pin.
-
-    This deliberately accepts less than the full opam filter language. Strings
-    and comments are lexical units, so their contents cannot become fields or
-    operators. Opam itself supplies version ordering (including ~ and +).
-    """
+    """Use opam's manifest parser, then accept only one conjunctive Dune pin."""
+    opam_binary = shutil.which('opam')
+    assert opam_binary is not None, 'opam must be available on PATH'
+    if isinstance(opam, Path):
+        normalized = subprocess.run(
+            [opam_binary, 'show', '--color=never', '--just-file', '--normalise',
+             '--field=depends', str(opam)], capture_output=True, text=True)
+    else:
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.opam') as manifest:
+            manifest.write(opam)
+            manifest.flush()
+            normalized = subprocess.run(
+                [opam_binary, 'show', '--color=never', '--just-file', '--normalise',
+                 '--field=depends', manifest.name], capture_output=True, text=True)
+    if normalized.returncode != 0 or not normalized.stdout.strip():
+        return None
+    depends = normalized.stdout.strip()
     tokens = []
-    lex = re.compile(r'\s+|\#[^\n]*|""".*?"""|"(?:\\.|[^"\\])*"|'
+    lex = re.compile(r'\s+|"(?:\\.|[^"\\])*"|'
                      r'>=|<=|!=|[A-Za-z_][A-Za-z_0-9-]*|.', re.S)
-    for match in lex.finditer(opam):
+    for match in lex.finditer(depends):
         raw = match[0]
-        if raw.isspace() or raw.startswith('#'):
+        if raw.isspace():
             continue
         if raw.startswith('"'):
-            # Keep escaped/triple strings opaque; the restricted dependency
-            # grammar below requires ordinary unescaped package/version names.
-            kind = 'opaque' if raw.startswith('"""') or '\\' in raw else 'string'
+            # Fail closed on escapes in normalized package/version names.
+            kind = 'opaque' if '\\' in raw else 'string'
             tokens.append((kind, raw[1:-1]))
         else:
             tokens.append(('token', raw))
@@ -408,25 +418,13 @@ def exact_dune_pin(opam):
         raise ValueError('unterminated opam group')
 
     try:
-        lists = []
-        i = 0
-        while i < len(tokens):
-            if tokens[i] == ('token', 'depends') and tokens[i + 1:i + 2] == [('token', ':')]:
-                if tokens[i + 2:i + 3] != [('token', '[')]:
-                    return None
-                end = group(tokens, i + 2)
-                lists.append(tokens[i + 3:end])
-                i = end + 1
-            elif tokens[i] in [('token', '['), ('token', '{'), ('token', '(')]:
-                i = group(tokens, i) + 1
-            else:
-                i += 1
-        if len(lists) != 1:
+        if not tokens or tokens[0] != ('token', '['):
             return None
-
-        # A depends list consists only of package strings and optional filters.
-        # Filters for other packages are skipped as balanced opaque groups.
-        dependencies = lists[0]
+        if group(tokens, 0) != len(tokens) - 1:
+            return None
+        # Only a flat list of package entries is accepted. Thus package-level
+        # disjunctions/groups cannot make the Dune dependency optional.
+        dependencies = tokens[1:-1]
         dune = []
         i = 0
         while i < len(dependencies):
@@ -466,7 +464,7 @@ def exact_dune_pin(opam):
             return None
         pin = pins.pop()
         for operator, version in atoms:
-            result = subprocess.run(['opam', 'admin', 'compare-versions',
+            result = subprocess.run([opam_binary, 'admin', 'compare-versions',
                                      pin, flags[operator], version],
                                     capture_output=True, text=True)
             if result.returncode != 0:
@@ -477,7 +475,7 @@ def exact_dune_pin(opam):
 
 
 def test_exact_dune_pin_from_package():
-    assert exact_dune_pin((ROOT / 'melange-python.opam').read_text()) == '3.24.2'
+    assert exact_dune_pin(ROOT / 'melange-python.opam') == '3.24.2'
 
 
 @pytest.mark.parametrize('operator', ['>=', '<=', '!=', '==', None])
@@ -544,10 +542,36 @@ def test_exact_dune_pin_accepts_consistent_conjunctions(constraint):
     assert exact_dune_pin(source) == '3.24.2'
 
 
+def test_exact_dune_pin_rejects_block_comment_reproducer():
+    source = (ROOT / 'melange-python.opam').read_text().replace(
+        'depends: [',
+        '(* Example 1) depends: ["dune" {= "3.24.2"}] (end example *)\n'
+        'x-old-depends: [', 1)
+    assert exact_dune_pin(source) is None
+
+
+@pytest.mark.parametrize('source', [
+    '(* outer (* inner *) "dune" {= "3.24.2"} *)',
+    'description: """depends: ["dune" {= "3.24.2"}]"""',
+    'depends: [("dune" {= "3.24.2"} | "foo")]',
+    'depends: ["dune" {= "3.24.2"} | "foo"]',
+    'depends: ["dune" {= "3.24.2" & build}]',
+])
+def test_exact_dune_pin_rejects_opam_comment_and_package_or_forms(source):
+    assert exact_dune_pin(source) is None
+
+
+def test_exact_dune_pin_opam_resolution_without_switch(monkeypatch):
+    monkeypatch.delenv('OPAMSWITCH', raising=False)
+    monkeypatch.setenv('OPAMCOLOR', 'always')
+    monkeypatch.setenv('CLICOLOR_FORCE', '1')
+    assert shutil.which('opam') is not None
+    assert exact_dune_pin(ROOT / 'melange-python.opam') == '3.24.2'
+
+
 @pytest.mark.parametrize('name', ['CHANGES.md', 'docs/release.md', 'README.md'])
 def test_release_dune_executable_and_language_versions(name):
-    opam = (ROOT / 'melange-python.opam').read_text()
-    pinned = exact_dune_pin(opam)
+    pinned = exact_dune_pin(ROOT / 'melange-python.opam')
     assert pinned is not None, 'Dune dependency must have an exact equality pin'
     language = re.search(r'\(lang dune ([0-9.]+)\)',
                          (ROOT / 'dune-project').read_text())[1]
