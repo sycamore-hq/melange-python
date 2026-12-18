@@ -46,8 +46,10 @@ def test_installed_documentation_links():
         assert not outside.is_relative_to(ROOT)
         copied = outside / 'melange-python'
         shutil.copytree(ROOT / '_build/install/default/doc/melange-python', copied)
-        for name in ('README.md', 'CHANGES.md'):
-            assert (copied / name).is_file()
+        expected = {'CHANGES.md', 'COPYING', 'COPYING.LESSER', 'LICENSE',
+                    'LICENSE.python-backend', 'README.md', 'compiler/LICENSE'}
+        assert {p.relative_to(copied).as_posix() for p in copied.rglob('*')
+                if p.is_file()} == expected
         checked = subprocess.run(
             [sys.executable, str(ROOT / 'scripts/check_doc_links.py'),
              '--root', str(copied)], cwd=outside, capture_output=True, text=True)
@@ -416,6 +418,14 @@ def test_release_documentation(name):
     assert errors == []
     assert (name if name == 'CHANGES.md' else release_url(name)) in set(
         links.destinations((ROOT / 'README.md').read_text()))
+
+
+@pytest.mark.parametrize('name', ['README.md', 'docs/release.md'])
+def test_release_documents_seven_installed_files(name):
+    text = ' '.join((ROOT / name).read_text().split())
+    assert ('For v0.1.0, `doc/melange-python/CHANGES.md` joins the six '
+            'documentation/license files recorded by the original ADR 0005 '
+            'decision: seven installed files in `doc/melange-python/`.') in text
 
 
 @pytest.mark.parametrize('name', ['README.md', 'docs/release.md'])

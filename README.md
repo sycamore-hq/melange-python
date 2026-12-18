@@ -35,6 +35,9 @@ The opam dependency solver installs exactly Dune 3.24.2 and the compiler depende
 The vendored compiler needs no separate upstream `melange` package. See
 [package names and lookup](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/docs/adr/0005-packaging-names.md) and
 [source pins](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/compiler/UPSTREAM.md).
+For v0.1.0, `doc/melange-python/CHANGES.md` joins the six documentation/license
+files recorded by the original ADR 0005 decision: seven installed files in
+`doc/melange-python/`.
 
 ### Python runtime package
 

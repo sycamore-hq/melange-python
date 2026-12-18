@@ -13,6 +13,9 @@ The compiler is installed through a Git opam pin; the standalone runtime is
 built or installed locally from the tagged source tree or source archive.
 See the [README](../README.md#installation) and
 [package naming contract](adr/0005-packaging-names.md).
+For v0.1.0, `doc/melange-python/CHANGES.md` joins the six documentation/license
+files recorded by the original ADR 0005 decision: seven installed files in
+`doc/melange-python/`.
 
 Pin the release tag and install the `melange-python` opam package (`0.1.0`):
 
