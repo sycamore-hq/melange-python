@@ -24,8 +24,16 @@ def release_url(path):
     return f'https://github.com/sycamore-hq/melange-python/{kind}/v0.1.0/{path}'
 
 
+def clean_opam_environment():
+    env = dict(os.environ, OPAMROOTISOK='true', OPAMNOENVNOTICE='true',
+               OPAMCOLOR='never')
+    for name in ('OPAMVERBOSE', 'OPAMDEBUG', 'OPAMDEBUGSECTIONS'):
+        env.pop(name, None)
+    return env
+
+
 def opam_environment():
-    env = dict(os.environ)
+    env = clean_opam_environment()
     # Resolve local switches from ROOT before executing outside the checkout.
     if not env.get('OPAMSWITCH'):
         env['OPAMSWITCH'] = subprocess.run(
@@ -496,17 +504,18 @@ def exact_dune_pin(opam):
     """Use opam's manifest parser, then accept only one conjunctive Dune pin."""
     opam_binary = shutil.which('opam')
     assert opam_binary is not None, 'opam must be available on PATH'
+    env = clean_opam_environment()
     if isinstance(opam, Path):
         normalized = subprocess.run(
             [opam_binary, 'show', '--color=never', '--just-file', '--normalise',
-             '--field=depends', str(opam)], capture_output=True, text=True)
+             '--field=depends', str(opam)], env=env, capture_output=True, text=True)
     else:
         with tempfile.NamedTemporaryFile(mode='w', suffix='.opam') as manifest:
             manifest.write(opam)
             manifest.flush()
             normalized = subprocess.run(
                 [opam_binary, 'show', '--color=never', '--just-file', '--normalise',
-                 '--field=depends', manifest.name], capture_output=True, text=True)
+                 '--field=depends', manifest.name], env=env, capture_output=True, text=True)
     # Opam can report malformed/duplicate fields on stderr while exiting zero.
     if normalized.returncode != 0 or normalized.stderr.strip() or not normalized.stdout.strip():
         return None
@@ -590,7 +599,7 @@ def exact_dune_pin(opam):
         for operator, version in atoms:
             result = subprocess.run([opam_binary, 'admin', 'compare-versions',
                                      pin, flags[operator], version],
-                                    capture_output=True, text=True)
+                                    env=env, capture_output=True, text=True)
             if result.returncode != 0:
                 return None
         return pin
@@ -600,6 +609,33 @@ def exact_dune_pin(opam):
 
 def test_exact_dune_pin_from_package():
     assert exact_dune_pin(ROOT / 'melange-python.opam') == '3.24.2'
+
+
+@pytest.mark.parametrize('settings', [
+    {'OPAMVERBOSE': '1'}, {'OPAMDEBUG': '1'},
+    {'OPAMDEBUGSECTIONS': '*'},
+    {'OPAMVERBOSE': '1', 'OPAMDEBUG': '1', 'OPAMDEBUGSECTIONS': '*'},
+])
+def test_exact_dune_pin_ignores_ambient_opam_diagnostics(monkeypatch, settings):
+    monkeypatch.delenv('OPAMROOTISOK', raising=False)
+    monkeypatch.setenv('OPAMNOENVNOTICE', 'false')
+    monkeypatch.setenv('OPAMCOLOR', 'always')
+    for name, value in settings.items():
+        monkeypatch.setenv(name, value)
+    env = clean_opam_environment()
+    assert env['OPAMROOTISOK'] == env['OPAMNOENVNOTICE'] == 'true'
+    assert env['OPAMCOLOR'] == 'never'
+    assert not {'OPAMVERBOSE', 'OPAMDEBUG', 'OPAMDEBUGSECTIONS'} & env.keys()
+    assert opam_environment()['OPAMROOTISOK'] == 'true'
+    assert 'OPAMROOTISOK' not in os.environ
+    assert exact_dune_pin(ROOT / 'melange-python.opam') == '3.24.2'
+    assert exact_dune_pin((ROOT / 'melange-python.opam').read_text()) == '3.24.2'
+    for source in (
+        'depends: ["dune" {= "3.24.2"}]\ndepends: []',
+        'depends: []\ndepends: ["dune" {= "3.24.2"}]',
+        'depends: ["dune" {= "3.24.2"}',
+    ):
+        assert exact_dune_pin('opam-version: "2.0"\n' + source) is None
 
 
 @pytest.mark.parametrize('operator', ['>=', '<=', '!=', '==', None])
