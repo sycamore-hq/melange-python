@@ -3,8 +3,11 @@
 import importlib.util
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
 import yaml
@@ -293,3 +296,39 @@ def test_unc_and_network_path_cli(tmp_path, text, status):
     assert result.returncode == status, result.stdout + result.stderr
     if status:
         assert 'local machine link' in result.stdout
+
+
+
+@pytest.mark.parametrize('directory', ['templates/basic', 'runtime/python'])
+def test_standalone_documentation_copy(directory):
+    with tempfile.TemporaryDirectory(prefix='standalone-docs-') as temporary:
+        outside = Path(temporary).resolve()
+        assert not outside.is_relative_to(ROOT)
+        copied = outside / 'project'
+        shutil.copytree(ROOT / directory, copied)
+        result = subprocess.run([sys.executable, str(ROOT / 'scripts/check_doc_links.py'),
+                                 '--root', str(copied)], capture_output=True, text=True)
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert '0 errors' in result.stdout
+        assert copied / 'README.md' in links.markdown_files(copied)
+
+
+def test_template_canonical_repository_urls():
+    prefix = 'https://github.com/sycamore-hq/melange-python/blob/main/'
+    bug_url = 'https://github.com/sycamore-hq/melange-python/issues/new?template=bug_report.yml'
+    destinations = list(links.destinations((ROOT / 'templates/basic/README.md').read_text()))
+    checked = 0
+    for destination in destinations:
+        assert not destination.startswith('../'), destination
+        if destination.startswith(prefix):
+            url = urlsplit(destination[len(prefix):])
+            target = (ROOT / unquote(url.path)).resolve()
+            assert target.is_relative_to(ROOT)
+            assert target.is_file(), destination
+            if url.fragment:
+                assert unquote(url.fragment) in links.heading_slugs(target.read_text()), destination
+            checked += 1
+    assert checked == 4
+    assert bug_url in destinations
+    form = parse_qs(urlsplit(bug_url).query)['template'][0]
+    assert (ROOT / '.github/ISSUE_TEMPLATE' / form).is_file()

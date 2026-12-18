@@ -46,7 +46,7 @@ loaded through `PYTHONPATH`; the output directory does not bundle them.
 ## Installation and reference
 
 The compiler is not yet published to the public opam-repository. Use the
-[root installation instructions](../../README.md#installation) to create the
+[root installation instructions](https://github.com/sycamore-hq/melange-python/blob/main/README.md#installation) to create the
 OCaml 5.3.0 switch and pin/install `melange-python` from Git with Dune 3.21+.
 The standalone MIT `melange-runtime` Python package can be installed from
 `runtime/python/` or a built wheel/sdist; it is not yet published to PyPI.
@@ -61,15 +61,15 @@ Option `None` is the `NONE` sentinel, distinct from Python `None` (unit).
 Ordinary `Some x` erases its wrapper; nested sentinel/box payloads use `SomeBox`
 depth wrappers. `Some ()` is Python `None`, `Some None` is `SomeBox(0)`, and
 `Some (Some None)` is `SomeBox(1)`; extraction removes one logical layer.
-See [semantics](../../docs/semantics.md) and
-[value representation](../../docs/adr/0002-value-representation.md).
+See [semantics](https://github.com/sycamore-hq/melange-python/blob/main/docs/semantics.md) and
+[value representation](https://github.com/sycamore-hq/melange-python/blob/main/docs/adr/0002-value-representation.md).
 
 No handwritten JavaScript is allowed outside the unchanged vendored `compiler/`
 upstream allowlist; CI enforces `make check-no-js`. The upstream JavaScript
 target remains intact and is tested by `make test-upstream`.
 
-For bug reporting, use the [bug form](../../.github/ISSUE_TEMPLATE/bug_report.yml)
+For bug reporting, use the [bug form](https://github.com/sycamore-hq/melange-python/issues/new?template=bug_report.yml)
 on [GitHub Issues](https://github.com/sycamore-hq/melange-python/issues/new/choose).
 Include a minimal OCaml reproducer, build/run commands, expected versus actual
 output, Melange Python commit/tag and exact `melpy`, Python, OCaml, opam and Dune
-versions, plus OS/environment details. See [reporting bugs](../../README.md#reporting-bugs).
+versions, plus OS/environment details. See [reporting bugs](https://github.com/sycamore-hq/melange-python/blob/main/README.md#reporting-bugs).
