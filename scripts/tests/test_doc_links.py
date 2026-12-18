@@ -369,10 +369,34 @@ def test_release_tag_install_and_verification():
             '../.github/workflows/clean-install.yml'} <= destinations
 
 
+def exact_dune_pin(opam):
+    """Return the Dune version only when its dependency has one exact pin."""
+    dependency = re.search(r'^\s*"dune"\s*\{([^}]*)\}', opam, re.M)
+    if dependency is None:
+        return None
+    pins = re.findall(r'(?<![<>!=])=(?!=)\s*"([0-9.]+)"', dependency[1])
+    return pins[0] if len(pins) == 1 else None
+
+
+def test_exact_dune_pin_from_package():
+    assert exact_dune_pin((ROOT / 'melange-python.opam').read_text()) == '3.24.2'
+
+
+@pytest.mark.parametrize('operator', ['>=', '<=', '!=', '==', None])
+def test_exact_dune_pin_rejects_non_equality(operator):
+    opam = (ROOT / 'melange-python.opam').read_text()
+    original = '& = "3.24.2"'
+    assert original in opam
+    replacement = '' if operator is None else f'& {operator} "3.24.2"'
+    mutated = opam.replace(original, replacement, 1)
+    assert exact_dune_pin(mutated) is None
+
+
 @pytest.mark.parametrize('name', ['CHANGES.md', 'docs/release.md', 'README.md'])
 def test_release_dune_executable_and_language_versions(name):
     opam = (ROOT / 'melange-python.opam').read_text()
-    pinned = re.search(r'"dune" \{[^}]*= "([0-9.]+)"\}', opam)[1]
+    pinned = exact_dune_pin(opam)
+    assert pinned is not None, 'Dune dependency must have an exact equality pin'
     language = re.search(r'\(lang dune ([0-9.]+)\)',
                          (ROOT / 'dune-project').read_text())[1]
     assert f'(lang dune {language})' in (ROOT / 'templates/basic/dune-project').read_text()
