@@ -181,11 +181,19 @@ Licenses follow the source provenance:
 - Project-authored Python backend files use **LGPL-2.1-or-later**, with the
   license text in [compiler/LICENSE.python-backend](compiler/LICENSE.python-backend).
   The `melange-python` opam package metadata declares `LGPL-2.1-or-later`.
-- Vendored upstream Melange compiler sources under `compiler/` retain their
-  upstream copyright headers and **LGPL-3.0-or-later** with Melange's additional
-  linking permission. See the upstream [compiler/LICENSE](compiler/LICENSE)
-  notice and the accompanying [compiler/COPYING](compiler/COPYING) and
-  [compiler/COPYING.LESSER](compiler/COPYING.LESSER) texts.
+- Vendored upstream Melange's **top-level notice** is
+  [compiler/LICENSE](compiler/LICENSE): **LGPL-3.0-or-later** with Melange's
+  additional linking permission, accompanied by [compiler/COPYING](compiler/COPYING)
+  and [compiler/COPYING.LESSER](compiler/COPYING.LESSER).
+  Individual vendored files and embedded subtrees under `compiler/` retain their
+  own upstream notices. OCaml/INRIA compiler-core files retain **LGPL-2.1 with
+  the OCaml linking exception**, for example
+  [lambda_simplif.cppo.ml](compiler/jscomp/core/lambda_simplif.cppo.ml).
+  Embedded MIT-licensed subtrees have their own
+  [Flow](compiler/jscomp/js_parser/flow_LICENSE),
+  [Sedlex](compiler/jscomp/js_parser/sedlex_LICENSE), and
+  [pp](compiler/vendor/pp/LICENSE.md) license files.
+  Redistributors must check per-file headers and embedded license files.
 - Adapted upstream Stdlib and Belt overrides in
   [stdlib-py/overrides/](stdlib-py/overrides/) and
   [belt-py/overrides/](belt-py/overrides/) retain their upstream per-file notices:

@@ -592,6 +592,10 @@ def test_release_licensing_provenance(name):
     for phrase in ('Project-authored Python backend', 'LGPL-2.1-or-later',
                    'opam package metadata', 'Vendored upstream Melange',
                    'LGPL-3.0-or-later', 'additional linking permission',
+                   'top-level notice', 'Individual vendored files and embedded subtrees',
+                   'LGPL-2.1 with the OCaml linking exception',
+                   'Embedded MIT-licensed subtrees',
+                   'Redistributors must check per-file headers and embedded license files',
                    'project-authored test code use **MIT**',
                    'Adapted upstream Stdlib and Belt overrides',
                    'OCaml/INRIA LGPL-2.1 with linking exception',
@@ -602,6 +606,9 @@ def test_release_licensing_provenance(name):
         assert phrase in prose, (name, phrase)
     assert {'compiler/LICENSE.python-backend', 'compiler/LICENSE',
             'compiler/COPYING', 'compiler/COPYING.LESSER', 'LICENSE',
+            'compiler/jscomp/core/lambda_simplif.cppo.ml',
+            'compiler/jscomp/js_parser/flow_LICENSE',
+            'compiler/jscomp/js_parser/sedlex_LICENSE', 'compiler/vendor/pp/LICENSE.md',
             'runtime/python/LICENSE', 'docs/adr/0001-repo-layout-and-licensing.md',
             'stdlib-py/overrides/', 'belt-py/overrides/', 'lib/py/', 'templates/',
             'tests/', 'tests/tco/positions/test_simple_tailcall.ml'
