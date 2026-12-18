@@ -6,7 +6,6 @@ Scan project documentation, excluding the unchanged vendored compiler. Code
 fences, code spans and HTML comments do not contain documentation links.
 """
 import argparse
-import html
 import os
 from html.parser import HTMLParser
 from pathlib import Path
@@ -14,66 +13,46 @@ import re
 import unicodedata
 from urllib.parse import unquote, urlsplit
 
+from markdown_it import MarkdownIt
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def without_container_prefixes(text):
-    """Expose Markdown content inside quote/list containers to every parser pass.
-
-    Remove one marker at a time so mixed and nested containers work as well as
-    plain blockquotes. A bare '>' becomes an empty line, preserving paragraph
-    boundaries for soft-wrapped inline labels and reference destinations.
-    """
-    marker = re.compile(r'^ {0,3}(?:>[ \t]?|(?:[-*+]|[0-9]{1,9}[.)])(?:[ \t]+|$))')
-    lines = []
-    for line in text.splitlines():
-        while match := marker.match(line):
-            line = line[match.end():]
-        lines.append(line)
-    return '\n'.join(lines)
+def parse_markdown(text):
+    md = MarkdownIt('commonmark')
+    # Validation belongs to check(): the parser must expose unsafe file URLs
+    # instead of silently rendering them as plain text.
+    md.validateLink = lambda _url: True
+    env = {}
+    return md.parse(text, env), env
 
 
-def without_blocks(text):
-    text = re.sub(r'<!--.*?-->', '', text, flags=re.S)
-    lines = []
-    fence = None
-    for line in without_container_prefixes(text).splitlines():
-        marker = re.match(r'^\s{0,3}(`{3,}|~{3,})', line)
-        if fence:
-            if re.match(r'^\s{0,3}' + re.escape(fence[0]) + '{' + str(fence[1]) + r',}\s*$', line):
-                fence = None
-            lines.append('')
-        elif marker:
-            fence = (marker[1][0], len(marker[1]))
-            lines.append('')
-        else:
-            lines.append(line)
-    return '\n'.join(lines)
+def walk_tokens(tokens):
+    for token in tokens:
+        yield token
+        if token.children:
+            yield from walk_tokens(token.children)
 
 
-def without_inline(text):
-    # A closing delimiter must have exactly the opening run's length. Keep
-    # newlines so masking a code span cannot join separate paragraphs.
-    def mask(match):
-        return ''.join('\n' if c == '\n' else ' ' for c in match[0])
-
-    return re.sub(r'(?<!`)(`+)(?!`)(.*?)(?<!`)\1(?!`)', mask, text, flags=re.S)
+def heading_text(tokens):
+    parts = []
+    for token in tokens:
+        if token.type in {'text', 'code_inline'}:
+            parts.append(token.content)
+        elif token.type in {'softbreak', 'hardbreak'}:
+            parts.append(' ')
+        elif token.type == 'image':
+            parts.append(heading_text(token.children or []))
+    return ''.join(parts)
 
 
 def heading_slugs(text):
-    text = without_blocks(text)
-    headings = []
-    lines = text.splitlines()
-    for i, line in enumerate(lines):
-        atx = re.match(r'^\s{0,3}#{1,6}\s+(.+?)\s*$', line)
-        if atx:
-            headings.append(re.sub(r'\s+#+\s*$', '', atx[1]))
-        elif i and re.fullmatch(r'\s{0,3}(?:=+|-+)\s*', line) and lines[i-1].strip():
-            headings.append(lines[i-1].strip())
+    tokens, _ = parse_markdown(text)
     seen = set()
-    for heading in headings:
-        heading = re.sub(r'!?\[([^]]*)\]\([^)]*\)', r'\1', heading)
-        heading = html.unescape(re.sub(r'<[^>]+>', '', heading)).lower()
+    for index, token in enumerate(tokens):
+        if token.type != 'heading_open':
+            continue
+        heading = heading_text(tokens[index + 1].children or []).lower()
         # GFM keeps Unicode letters/numbers/marks, spaces, underscores and hyphens.
         base = ''.join(c for c in heading if c in ' _-' or unicodedata.category(c)[0] in 'LNM').replace(' ', '-')
         slug = base
@@ -85,43 +64,8 @@ def heading_slugs(text):
     return seen
 
 
-def unescape_destination(value):
-    # Markdown backslashes escape ASCII punctuation, not Windows path letters.
-    return html.unescape(re.sub(r"\\([!\"#$%&'()*+,\-./:;<=>?@\[\\\]\^_`{|}~])", r'\1', value))
-
-
-def read_destination(text, start):
-    """Return (decoded destination, first unused position), or None."""
-    if start >= len(text):
-        return None
-    if text[start] == '<':
-        match = re.match(r'<((?:\\.|[^<>\n])*)>', text[start:])
-        if match:
-            return unescape_destination(match[1]), start + match.end()
-        return None
-    depth = 0
-    pos = start
-    while pos < len(text):
-        char = text[pos]
-        if char == '\\' and pos + 1 < len(text) and text[pos + 1] in '()\\':
-            pos += 2
-            continue
-        if char.isspace() or char == ')' and depth == 0:
-            break
-        if char == '(':
-            depth += 1
-        elif char == ')':
-            depth -= 1
-        if char in '<>':
-            return None
-        pos += 1
-    if depth or pos == start:
-        return None
-    return unescape_destination(text[start:pos]), pos
-
-
 class HTMLDestinations(HTMLParser):
-    """HTMLParser handles quoted/unquoted attributes and character references."""
+    """HTMLParser handles quoted/unquoted attributes and ignores comments."""
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.links = []
@@ -134,76 +78,25 @@ class HTMLDestinations(HTMLParser):
 
 
 def destinations(text):
-    text = without_inline(without_blocks(text))
-    found = []
-    # Parse actual tags independently; do not mistake closing tags for absolute
-    # paths or interpret Markdown syntax inside an HTML attribute as a link.
-    tags = r"</?(?i:a|img)\b(?:\s+(?:[^>\"']|\"[^\"]*\"|'[^']*')*)?\s*/?>"
-    def html_tag(match):
-        parser = HTMLDestinations()
-        parser.feed(match[0])
-        if not parser.links:
-            # <a file.md> can be an angle-delimited Markdown destination.
-            return match[0]
-        found.extend(parser.links)
-        return ''.join('\n' if c == '\n' else ' ' for c in match[0])
-
-    text = re.sub(tags, html_tag, text)
-    for match in re.finditer(r'<([^<>\s]+)>', text):
-        value = match[1]
-        if (re.match(r'[A-Za-z][A-Za-z0-9+.-]{1,31}:', value)
-                or re.match(r'[A-Za-z]:[\\/]', value)
-                or value.startswith('/') and '/' in value[1:]
-                or value.startswith('\\\\')):
-            found.append(html.unescape(value))
-
-    def key(label):
-        return ' '.join(label.casefold().split())
-
-    definitions = {}
-    # One line break is allowed before the destination, never a blank line.
-    pattern = r'^ {0,3}\[([^]\n]+)\]:[ \t]*(?:\n[ \t]*(?=\S))?'
-    for match in re.finditer(pattern, text, re.M):
-        result = read_destination(text, match.end())
-        if result:
-            value, _ = result
-            definitions.setdefault(key(match[1]), value)
-            found.append(value)
-
-    # A bracket stack recognizes nested images/labels and soft line breaks.
-    # Paragraph boundaries (including masked fences) reset the stack.
-    for paragraph in re.split(r'\n[ \t]*\n', text):
-        stack = []
-        pos = 0
-        while pos < len(paragraph):
-            char = paragraph[pos]
-            if char == '\\' and pos + 1 < len(paragraph):
-                pos += 2
-                continue
-            if char == '[':
-                stack.append(pos)
-            elif char == ']' and stack:
-                start = stack.pop()
-                label = paragraph[start + 1:pos]
-                end = pos + 1
-                if paragraph[end:end + 1] == '(':
-                    offset = end + 1
-                    while offset < len(paragraph) and paragraph[offset].isspace():
-                        offset += 1
-                    result = read_destination(paragraph, offset)
-                    if result:
-                        value, after = result
-                        # A destination is followed by a closing parenthesis,
-                        # or whitespace and an optional quoted/parenthesized title.
-                        suffix = paragraph[after:]
-                        if re.match(r"(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*\)", suffix):
-                            found.append(value)
-                else:
-                    reference = re.match(r'\[([^]\n]*)\]', paragraph[end:])
-                    lookup = (reference[1] or label) if reference else label
-                    if key(lookup) in definitions:
-                        found.append(definitions[key(lookup)])
-            pos += 1
+    tokens, env = parse_markdown(text)
+    found = [entry['href'] for entry in env.get('references', {}).values()]
+    for token in walk_tokens(tokens):
+        if token.type in {'link_open', 'image'}:
+            found.append(token.attrGet('href' if token.type == 'link_open' else 'src'))
+        elif token.type in {'html_block', 'html_inline'}:
+            parser = HTMLDestinations()
+            parser.feed(token.content)
+            parser.close()
+            found.extend(parser.links)
+        elif token.type == 'text':
+            # Non-URI machine paths are not CommonMark autolinks. Recognize
+            # these only in text nodes, never inside code or HTML comments.
+            for match in re.finditer(r'<([^<>\s]+)>', token.content):
+                value = match[1]
+                if (re.match(r'[A-Za-z]:[\\/]', value)
+                        or value.startswith('/') and '/' in value[1:]
+                        or value.startswith('\\\\')):
+                    found.append(value)
     yield from dict.fromkeys(found)
 
 

@@ -126,6 +126,10 @@ def test_ci_and_setup():
     assert any(step.get('name') == 'Check documentation links' and
                'make check-doc-links' in step['run'] for step in steps)
     assert 'PyYAML' in (ROOT / 'scripts/setup-dev.sh').read_text()
+    assert 'markdown-it-py' in (ROOT / 'scripts/setup-dev.sh').read_text()
+    makefile = (ROOT / 'Makefile').read_text()
+    assert 'ifneq ($(wildcard .venv/bin/python),)' in makefile
+    assert 'PYTHON := .venv/bin/python' in makefile
     assert 'check-doc-links:\n\t$(PYTHON) scripts/check_doc_links.py' in (ROOT / 'Makefile').read_text()
 
 
@@ -204,7 +208,8 @@ def test_tracked_documentation_inventory():
 @pytest.mark.parametrize('target, status', [('missing.md', 1), ('guide.md', 0)])
 def test_container_reference_cli(tmp_path, prefix, wrapped, target, status):
     # Includes the exact review reproducer with prefix='> ' and wrapped=False.
-    definition = '[guide]:\n' + prefix + target if wrapped else '[guide]: ' + target
+    continuation = re.sub(r'[-*+]|[0-9]+[.)]', lambda m: ' ' * len(m[0]), prefix)
+    definition = '[guide]:\n' + continuation + target if wrapped else '[guide]: ' + target
     text = prefix + '[Read the guide][guide]\n' + prefix.rstrip() + '\n' + prefix + definition
     (tmp_path / 'README.md').write_text(text)
     (tmp_path / 'guide.md').write_text('# Guide\n')
@@ -217,8 +222,9 @@ def test_container_reference_cli(tmp_path, prefix, wrapped, target, status):
 
 @pytest.mark.parametrize('prefix', ['> ', '> > ', '- ', '1. ', '> - > '])
 def test_container_multiline_inline(tmp_path, prefix):
-    assert check(tmp_path, prefix + '[read\n' + prefix + 'more](missing.md)')
-    assert check(tmp_path, prefix + '[read\n' + prefix + 'more](guide.md)') == []
+    continuation = re.sub(r'[-*+]|[0-9]+[.)]', lambda m: ' ' * len(m[0]), prefix)
+    assert check(tmp_path, prefix + '[read\n' + continuation + 'more](missing.md)')
+    assert check(tmp_path, prefix + '[read\n' + continuation + 'more](guide.md)') == []
     assert check(tmp_path, prefix + '[read\n' + prefix.rstrip() + '\n' +
                  prefix + 'more](missing.md)') == []
 
@@ -226,8 +232,9 @@ def test_container_multiline_inline(tmp_path, prefix):
 @pytest.mark.parametrize('prefix', ['> ', '> > ', '- ', '1. ', '> - > '])
 @pytest.mark.parametrize('fence', ['```', '~~~'])
 def test_container_fences_and_headings(tmp_path, prefix, fence):
-    code = '\n'.join(prefix + line for line in
-                     (fence, '[guide]: missing.md', '[bad](missing.md)',
+    continuation = re.sub(r'[-*+]|[0-9]+[.)]', lambda m: ' ' * len(m[0]), prefix)
+    code = prefix + fence + '\n' + '\n'.join(continuation + line for line in
+                     ('[guide]: missing.md', '[bad](missing.md)',
                       '<file:///home/me/x>', '# Hidden', fence))
     assert check(tmp_path, code) == []
     assert links.heading_slugs(code) == set()
@@ -235,3 +242,30 @@ def test_container_fences_and_headings(tmp_path, prefix, fence):
     assert links.heading_slugs(headings) == {'heading', 'heading-1'}
     assert check(tmp_path, '[heading](guide.md#heading) [duplicate](guide.md#heading-1)',
                  headings) == []
+
+
+
+@pytest.mark.parametrize('text', [
+    '> ~~~\n> sample\n\n[guide](missing.md)',
+    '- ~~~\n  sample\n\n[guide](missing.md)',
+    '> > ```\n> > sample\n\n[guide](missing.md)',
+])
+def test_unclosed_container_fence_cli(tmp_path, text):
+    (tmp_path / 'README.md').write_text(text)
+    result = subprocess.run([sys.executable, str(ROOT / 'scripts/check_doc_links.py'),
+                             '--root', str(tmp_path)], capture_output=True, text=True)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert 'README.md: missing file: missing.md' in result.stdout
+
+
+def test_indented_code_and_setext_heading(tmp_path):
+    assert check(tmp_path, '    [x](missing.md)\n    <file:///home/me/x>') == []
+    assert check(tmp_path, '[heading](guide.md#formatted-code-heading)',
+                 '*Formatted* `code` heading\n========================\n') == []
+    assert links.heading_slugs('# [Link](guide.md) and ![alt](image.png)') == {'link-and-alt'}
+
+
+def test_unused_reference_definitions(tmp_path):
+    assert check(tmp_path, '> [unused]: missing.md')
+    assert check(tmp_path, '- [unused]: missing.md')
+    assert check(tmp_path, '[unused]: file:///home/me/x')
