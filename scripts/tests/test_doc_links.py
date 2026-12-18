@@ -384,7 +384,8 @@ def exact_dune_pin(opam):
             normalized = subprocess.run(
                 [opam_binary, 'show', '--color=never', '--just-file', '--normalise',
                  '--field=depends', manifest.name], capture_output=True, text=True)
-    if normalized.returncode != 0 or not normalized.stdout.strip():
+    # Opam can report malformed/duplicate fields on stderr while exiting zero.
+    if normalized.returncode != 0 or normalized.stderr.strip() or not normalized.stdout.strip():
         return None
     depends = normalized.stdout.strip()
     tokens = []
