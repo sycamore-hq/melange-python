@@ -504,7 +504,7 @@ def test_exact_dune_pin_rejects_non_equality(operator):
     '= "3.24.2" "dune"', '',
 ])
 def test_exact_dune_pin_rejects_constraint_forms(constraint):
-    assert exact_dune_pin('depends: ["dune" {' + constraint + '}]') is None
+    assert exact_dune_pin('opam-version: "2.0"\ndepends: ["dune" {' + constraint + '}]') is None
 
 
 @pytest.mark.parametrize('source', [
@@ -524,7 +524,7 @@ def test_exact_dune_pin_rejects_constraint_forms(constraint):
     'depends: ["dune" {= "3.24.2"]}',
 ])
 def test_exact_dune_pin_rejects_missing_duplicate_or_misplaced_entries(source):
-    assert exact_dune_pin(source) is None
+    assert exact_dune_pin('opam-version: "2.0"\n' + source) is None
 
 
 @pytest.mark.parametrize('constraint', [
@@ -539,7 +539,7 @@ def test_exact_dune_pin_accepts_consistent_conjunctions(constraint):
               '# "dune" {= "8"}\n'
               'depopts: ["dune" {= "7"}]\n'
               'depends: ["other" {with-test | with-doc} "dune" {' + constraint + '}]')
-    assert exact_dune_pin(source) == '3.24.2'
+    assert exact_dune_pin('opam-version: "2.0"\n' + source) == '3.24.2'
 
 
 def test_exact_dune_pin_rejects_block_comment_reproducer():
@@ -558,7 +558,7 @@ def test_exact_dune_pin_rejects_block_comment_reproducer():
     'depends: ["dune" {= "3.24.2" & build}]',
 ])
 def test_exact_dune_pin_rejects_opam_comment_and_package_or_forms(source):
-    assert exact_dune_pin(source) is None
+    assert exact_dune_pin('opam-version: "2.0"\n' + source) is None
 
 
 def test_exact_dune_pin_opam_resolution_without_switch(monkeypatch):
