@@ -24,9 +24,12 @@ switch. Existing initialized opam roots can proceed directly to switch creation.
 ```sh
 opam switch create melange-python ocaml-base-compiler.5.3.0
 eval "$(opam env --switch=melange-python --set-switch)"
-opam pin add --no-action melange-python git+https://github.com/sycamore-hq/melange-python.git
+opam pin add --no-action melange-python git+https://github.com/sycamore-hq/melange-python.git#v0.1.0
 opam install melange-python
 ```
+
+Omitting `#v0.1.0` from the pin, or cloning the default `main` branch, is for an
+unreleased development checkout.
 
 The opam dependency solver installs exactly Dune 3.24.2 and the compiler dependencies.
 The vendored compiler needs no separate upstream `melange` package. See
@@ -36,10 +39,10 @@ The vendored compiler needs no separate upstream `melange` package. See
 ### Python runtime package
 
 The MIT Python distribution `melange-runtime` (import name `melange_runtime`)
-is **not yet published to PyPI**. To install from a checkout:
+is **not yet published to PyPI**. To install from the `v0.1.0` source tag:
 
 ```sh
-git clone https://github.com/sycamore-hq/melange-python.git
+git clone --branch v0.1.0 --depth 1 https://github.com/sycamore-hq/melange-python.git
 cd melange-python
 python3 -m venv .venv
 . .venv/bin/activate

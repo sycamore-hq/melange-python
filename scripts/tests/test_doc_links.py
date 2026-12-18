@@ -419,6 +419,18 @@ def test_release_documentation(name):
 
 
 @pytest.mark.parametrize('name', ['README.md', 'docs/release.md'])
+def test_installation_uses_release_revision(name):
+    text = (ROOT / name).read_text()
+    commands = [line.strip() for block in re.findall(r'```sh\n(.*?)```', text, re.S)
+                for line in block.splitlines()]
+    repository = 'https://github.com/sycamore-hq/melange-python.git'
+    assert [line for line in commands if line.startswith('opam pin add ')] == [
+        f'opam pin add --no-action melange-python git+{repository}#v0.1.0']
+    assert [line for line in commands if line.startswith('git clone ')] == [
+        f'git clone --branch v0.1.0 --depth 1 {repository}']
+
+
+@pytest.mark.parametrize('name', ['README.md', 'docs/release.md'])
 def test_installation_initializes_new_opam_root(name):
     text = (ROOT / name).read_text()
     note = ('If this is a new opam installation, run `opam init --bare` '
