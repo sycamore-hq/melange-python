@@ -18,6 +18,9 @@ is 3.21 (`(lang dune 3.21)` in [dune-project](dune-project) and the
 Ensure `python3` selects Python 3.12 or newer. The compiler is **not yet published
 to the public opam-repository**. Pin and install it from Git:
 
+If this is a new opam installation, run `opam init --bare` before creating the
+switch. Existing initialized opam roots can proceed directly to switch creation.
+
 ```sh
 opam switch create melange-python ocaml-base-compiler.5.3.0
 eval "$(opam env --switch=melange-python --set-switch)"

@@ -349,6 +349,17 @@ def test_release_documentation(name):
 
 
 @pytest.mark.parametrize('name', ['README.md', 'docs/release.md'])
+def test_installation_initializes_new_opam_root(name):
+    text = (ROOT / name).read_text()
+    note = ('If this is a new opam installation, run `opam init --bare` '
+            'before creating the switch.')
+    normalized = ' '.join(text.split())
+    assert note in normalized
+    assert 'Existing initialized opam roots can proceed directly to switch creation.' in normalized
+    assert text.index('opam init --bare') < text.index('opam switch create')
+
+
+@pytest.mark.parametrize('name', ['README.md', 'docs/release.md'])
 def test_installation_sets_opam_switch(name):
     text = (ROOT / name).read_text()
     assert 'eval "$(opam env --switch=melange-python --set-switch)"' in text

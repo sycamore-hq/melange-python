@@ -16,6 +16,9 @@ See the [README](../README.md#installation) and
 
 Pin the release tag and install the `melange-python` opam package (`0.1.0`):
 
+If this is a new opam installation, run `opam init --bare` before creating the
+switch. Existing initialized opam roots can proceed directly to switch creation.
+
 ```sh
 opam switch create melange-python ocaml-base-compiler.5.3.0
 eval "$(opam env --switch=melange-python --set-switch)"
