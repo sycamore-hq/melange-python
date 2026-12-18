@@ -131,14 +131,17 @@ must use a tested `main` commit and pass independent review.
 
    Stop on command errors; an unsuccessful remote lookup is not proof of
    absence. Do not replace or force-push an existing release tag. Resolve any
-   mismatch before proceeding. Handle the observed state as follows:
+   mismatch before proceeding. Both push paths use `--no-follow-tags` so that
+   `push.followTags=true` cannot publish other reachable annotated tags.
+   Handle the observed state as follows:
 
    - **Absent locally and on origin:** create an annotated tag on the tested
      commit, push it without force, then inspect origin:
 
      ```sh
      git tag -a v0.1.0 TESTED_MAIN_SHA -m 'Melange Python v0.1.0'
-     git push origin refs/tags/v0.1.0
+     git rev-parse refs/tags/v0.1.0
+     git push --no-follow-tags origin refs/tags/v0.1.0
      git ls-remote --tags origin refs/tags/v0.1.0 'refs/tags/v0.1.0^{}'
      ```
 
@@ -151,7 +154,7 @@ must use a tested `main` commit and pass independent review.
 
      ```sh
      git cat-file -t refs/tags/v0.1.0
-     git rev-parse 'v0.1.0^{commit}'
+     git rev-parse 'refs/tags/v0.1.0^{commit}'
      git rev-parse refs/tags/v0.1.0
      ```
 
@@ -161,7 +164,7 @@ must use a tested `main` commit and pass independent review.
      force, then inspect origin:
 
      ```sh
-     git push origin refs/tags/v0.1.0
+     git push --no-follow-tags origin refs/tags/v0.1.0
      git ls-remote --tags origin refs/tags/v0.1.0 'refs/tags/v0.1.0^{}'
      ```
 

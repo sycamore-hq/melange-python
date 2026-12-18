@@ -625,10 +625,14 @@ def test_release_local_only_tag_publication_before_tag_ci():
     assert '**Absent locally and on origin:**' in absent
     assert "git tag -a v0.1.0 TESTED_MAIN_SHA" in absent
     lookup = "git ls-remote --tags origin refs/tags/v0.1.0 'refs/tags/v0.1.0^{}'"
-    push = 'git push origin refs/tags/v0.1.0'
-    assert absent.index(push) < absent.rindex(lookup)
+    push = 'git push --no-follow-tags origin refs/tags/v0.1.0'
+    assert absent.count(push) == local.count(push) == 1
+    assert 'git push origin refs/tags/v0.1.0' not in step4
+    creation = absent.index("git tag -a v0.1.0 TESTED_MAIN_SHA")
+    tag_object = absent.index('git rev-parse refs/tags/v0.1.0', creation)
+    assert creation < tag_object < absent.index(push) < absent.rindex(lookup)
     checks = ['git cat-file -t refs/tags/v0.1.0',
-              "git rev-parse 'v0.1.0^{commit}'", push, lookup]
+              "git rev-parse 'refs/tags/v0.1.0^{commit}'", push, lookup]
     positions = [local.index(command) for command in checks]
     assert positions == sorted(positions)
     assert 'Require type `tag`' in local
