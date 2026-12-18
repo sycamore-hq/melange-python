@@ -186,8 +186,20 @@ Licenses follow the source provenance:
   linking permission. See the upstream [compiler/LICENSE](compiler/LICENSE)
   notice and the accompanying [compiler/COPYING](compiler/COPYING) and
   [compiler/COPYING.LESSER](compiler/COPYING.LESSER) texts.
-- The Python runtime (`runtime/python/`, `melange-runtime`), templates, tooling,
-  tests and documentation use **MIT**. See [LICENSE](LICENSE) and the standalone
-  runtime's [runtime/python/LICENSE](runtime/python/LICENSE).
+- Adapted upstream Stdlib and Belt overrides in
+  [stdlib-py/overrides/](stdlib-py/overrides/) and
+  [belt-py/overrides/](belt-py/overrides/) retain their upstream per-file notices:
+  OCaml/INRIA LGPL-2.1 with linking exception, Melange/ReScript
+  LGPL-3.0-or-later with additional linking permission, and MIT where declared
+  upstream. Consult each file's header for its applicable terms.
+- The Python runtime (`runtime/python/`, `melange-runtime`), [lib/py/](lib/py/),
+  [templates/](templates/), tooling/scripts, documentation, and project-authored
+  test code use **MIT**. See [LICENSE](LICENSE) and the standalone runtime's
+  [runtime/python/LICENSE](runtime/python/LICENSE).
+- Ported upstream test fixtures under [tests/](tests/) retain their upstream
+  per-file license notices. For example, `LGPL-2.1-or-later AND MIT` identifies
+  upstream-derived portions under LGPL and project-authored additions under
+  MIT; see each file's header, including the
+  [ported tail-call fixture](tests/tco/positions/test_simple_tailcall.ml).
 
 The directory map is in [`docs/adr/0001-repo-layout-and-licensing.md`](docs/adr/0001-repo-layout-and-licensing.md).

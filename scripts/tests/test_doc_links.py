@@ -588,11 +588,21 @@ def test_release_dune_executable_and_language_versions(name):
 @pytest.mark.parametrize('name', ['CHANGES.md', 'README.md'])
 def test_release_licensing_provenance(name):
     text = (ROOT / name).read_text()
+    prose = ' '.join(text.split())
     for phrase in ('Project-authored Python backend', 'LGPL-2.1-or-later',
                    'opam package metadata', 'Vendored upstream Melange',
-                   'LGPL-3.0-or-later', 'additional\n  linking permission', 'MIT'):
-        assert phrase in text, (name, phrase)
+                   'LGPL-3.0-or-later', 'additional linking permission',
+                   'project-authored test code use **MIT**',
+                   'Adapted upstream Stdlib and Belt overrides',
+                   'OCaml/INRIA LGPL-2.1 with linking exception',
+                   'Ported upstream test fixtures', 'per-file license notices',
+                   'LGPL-2.1-or-later AND MIT',
+                   'upstream-derived portions under LGPL',
+                   'project-authored additions under MIT'):
+        assert phrase in prose, (name, phrase)
     assert {'compiler/LICENSE.python-backend', 'compiler/LICENSE',
             'compiler/COPYING', 'compiler/COPYING.LESSER', 'LICENSE',
-            'runtime/python/LICENSE', 'docs/adr/0001-repo-layout-and-licensing.md'
+            'runtime/python/LICENSE', 'docs/adr/0001-repo-layout-and-licensing.md',
+            'stdlib-py/overrides/', 'belt-py/overrides/', 'lib/py/', 'templates/',
+            'tests/', 'tests/tco/positions/test_simple_tailcall.ml'
             } <= set(links.destinations(text))
