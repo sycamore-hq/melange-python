@@ -7,6 +7,8 @@ The pinned Melange 7.0.1-53 frontend passes grouped Lam to the Python backend,
 which emits one Python file per OCaml compilation unit. `melpy` defaults to
 Python; `--target python` and `--target js` select a target explicitly.
 
+See [release notes](CHANGES.md) and the [tag installation and release guide](docs/release.md).
+
 ## Installation
 
 Use **Python 3.12+**, Git, opam, and an **OCaml 5.3.0** switch with **Dune 3.21+**.

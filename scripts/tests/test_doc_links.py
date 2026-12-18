@@ -201,7 +201,7 @@ def test_tracked_documentation_inventory():
     scanned = set(links.markdown_files(ROOT))
     assert expected <= scanned
     for name in ('README.md', 'templates/basic/README.md', 'runtime/python/README.md',
-                 'compiler/UPSTREAM.md'):
+                 'compiler/UPSTREAM.md', 'CHANGES.md', 'docs/release.md'):
         assert ROOT / name in scanned
 
 
@@ -332,3 +332,38 @@ def test_template_canonical_repository_urls():
     assert bug_url in destinations
     form = parse_qs(urlsplit(bug_url).query)['template'][0]
     assert (ROOT / '.github/ISSUE_TEMPLATE' / form).is_file()
+
+
+@pytest.mark.parametrize('name', ['CHANGES.md', 'docs/release.md'])
+def test_release_documentation(name):
+    text = (ROOT / name).read_text()
+    assert text.startswith('<!-- SPDX-License-Identifier: MIT -->')
+    for phrase in ('v0.1.0', 'Python 3.12+', '0.1.0', 'melange-runtime',
+                   'templates/basic/', 'hello', '1.4142135623730951',
+                   'not yet published to PyPI', 'public opam-repository'):
+        assert phrase in text, (name, phrase)
+    files, errors = links.check(ROOT)
+    assert ROOT / name in files
+    assert errors == []
+    assert name in set(links.destinations((ROOT / 'README.md').read_text()))
+
+
+def test_release_tag_install_and_verification():
+    text = (ROOT / 'docs/release.md').read_text()
+    for command in (
+        'opam switch create melange-python ocaml-base-compiler.5.3.0',
+        'opam pin add --no-action melange-python '
+        'git+https://github.com/sycamore-hq/melange-python.git#v0.1.0',
+        'opam install melange-python', 'python3 -m pip install ./runtime/python',
+        'python3 scripts/package_version.py --check',
+        'python3 scripts/package_version.py --write',
+        'dune build melange-python.opam', 'opam lint --strict melange-python.opam',
+    ):
+        assert command in text
+    template = (ROOT / 'templates/basic/README.md').read_text()
+    for block in re.findall(r'```sh\n(.*?)```', template, re.S):
+        for command in block.splitlines():
+            assert command in text
+    destinations = set(links.destinations(text))
+    assert {'../CHANGES.md', '../.github/workflows/ci.yml',
+            '../.github/workflows/clean-install.yml'} <= destinations
