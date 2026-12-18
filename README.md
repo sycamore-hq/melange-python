@@ -20,7 +20,7 @@ to the public opam-repository**. Pin and install it from Git:
 
 ```sh
 opam switch create melange-python ocaml-base-compiler.5.3.0
-eval "$(opam env --switch=melange-python)"
+eval "$(opam env --switch=melange-python --set-switch)"
 opam pin add --no-action melange-python git+https://github.com/sycamore-hq/melange-python.git
 opam install melange-python
 ```

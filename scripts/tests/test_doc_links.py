@@ -348,6 +348,13 @@ def test_release_documentation(name):
     assert name in set(links.destinations((ROOT / 'README.md').read_text()))
 
 
+@pytest.mark.parametrize('name', ['README.md', 'docs/release.md'])
+def test_installation_sets_opam_switch(name):
+    text = (ROOT / name).read_text()
+    assert 'eval "$(opam env --switch=melange-python --set-switch)"' in text
+    assert 'opam env --switch=melange-python)' not in text
+
+
 def test_release_tag_install_and_verification():
     text = (ROOT / 'docs/release.md').read_text()
     for command in (

@@ -18,7 +18,7 @@ Pin the release tag and install the `melange-python` opam package (`0.1.0`):
 
 ```sh
 opam switch create melange-python ocaml-base-compiler.5.3.0
-eval "$(opam env --switch=melange-python)"
+eval "$(opam env --switch=melange-python --set-switch)"
 opam pin add --no-action melange-python git+https://github.com/sycamore-hq/melange-python.git#v0.1.0
 opam install melange-python
 ```
