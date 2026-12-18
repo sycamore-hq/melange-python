@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Documentation destinations, public instructions, and GitHub issue form contract."""
 import importlib.util
+import os
 from pathlib import Path
 import re
 import shutil
@@ -16,6 +17,74 @@ ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location('check_doc_links', ROOT / 'scripts/check_doc_links.py')
 links = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(links)
+
+
+def release_url(path):
+    kind = 'tree' if (ROOT / path.split('#')[0]).is_dir() else 'blob'
+    return f'https://github.com/sycamore-hq/melange-python/{kind}/v0.1.0/{path}'
+
+
+def opam_environment():
+    env = dict(os.environ)
+    # Resolve local switches from ROOT before executing outside the checkout.
+    if not env.get('OPAMSWITCH'):
+        env['OPAMSWITCH'] = subprocess.run(
+            ['opam', 'switch', 'show', '--color=never'], cwd=ROOT, env=env,
+            check=True, text=True, capture_output=True).stdout.strip()
+        assert env['OPAMSWITCH'] and '\x1b' not in env['OPAMSWITCH']
+    return env
+
+
+def test_installed_documentation_links():
+    result = subprocess.run(
+        ['opam', 'exec', '--color=never', '--', 'dune', 'build',
+         '-p', 'melange-python', '@install'], cwd=ROOT, env=opam_environment(),
+        capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+    with tempfile.TemporaryDirectory(prefix='installed-docs-') as temporary:
+        outside = Path(temporary).resolve()
+        assert not outside.is_relative_to(ROOT)
+        copied = outside / 'melange-python'
+        shutil.copytree(ROOT / '_build/install/default/doc/melange-python', copied)
+        for name in ('README.md', 'CHANGES.md'):
+            assert (copied / name).is_file()
+        checked = subprocess.run(
+            [sys.executable, str(ROOT / 'scripts/check_doc_links.py'),
+             '--root', str(copied)], cwd=outside, capture_output=True, text=True)
+        assert checked.returncode == 0, checked.stdout + checked.stderr
+        assert '0 errors' in checked.stdout
+
+
+@pytest.mark.parametrize('name', ['CHANGES.md', 'README.md'])
+def test_release_canonical_repository_urls(name):
+    tracked = set(subprocess.run(
+        ['git', 'ls-files', '-z'], cwd=ROOT, check=True,
+        capture_output=True, text=True).stdout.split('\0'))
+    prefix = 'https://github.com/sycamore-hq/melange-python/'
+    checked = 0
+    for destination in links.destinations((ROOT / name).read_text()):
+        url = urlsplit(destination)
+        if name == 'CHANGES.md':
+            assert url.scheme and url.netloc, destination
+        if not destination.startswith(prefix + 'blob/') and not destination.startswith(prefix + 'tree/'):
+            continue
+        relative = urlsplit(destination[len(prefix):])
+        kind, tag, path = relative.path.split('/', 2)
+        assert tag == 'v0.1.0', destination
+        path = unquote(path)
+        target = (ROOT / path).resolve()
+        assert target.is_relative_to(ROOT), destination
+        assert not relative.query, destination
+        if kind == 'blob':
+            assert path in tracked and target.is_file(), destination
+            if relative.fragment:
+                assert target.suffix.lower() == '.md', destination
+                assert unquote(relative.fragment) in links.heading_slugs(target.read_text()), destination
+        else:
+            assert target.is_dir() and not relative.fragment, destination
+            assert any(p.startswith(path.rstrip('/') + '/') for p in tracked), destination
+        checked += 1
+    assert checked > 0
 
 
 def check(tmp_path, text, target='# Target\n'):
@@ -345,7 +414,8 @@ def test_release_documentation(name):
     files, errors = links.check(ROOT)
     assert ROOT / name in files
     assert errors == []
-    assert name in set(links.destinations((ROOT / 'README.md').read_text()))
+    assert (name if name == 'CHANGES.md' else release_url(name)) in set(
+        links.destinations((ROOT / 'README.md').read_text()))
 
 
 @pytest.mark.parametrize('name', ['README.md', 'docs/release.md'])
@@ -622,7 +692,7 @@ def test_release_licensing_provenance(name):
                    'upstream-derived portions under LGPL',
                    'project-authored additions under MIT'):
         assert phrase in prose, (name, phrase)
-    assert {'compiler/LICENSE.python-backend', 'compiler/LICENSE',
+    paths = {'compiler/LICENSE.python-backend', 'compiler/LICENSE',
             'compiler/COPYING', 'compiler/COPYING.LESSER', 'LICENSE',
             'compiler/jscomp/core/lambda_simplif.cppo.ml',
             'compiler/jscomp/js_parser/flow_LICENSE',
@@ -630,7 +700,10 @@ def test_release_licensing_provenance(name):
             'runtime/python/LICENSE', 'docs/adr/0001-repo-layout-and-licensing.md',
             'stdlib-py/overrides/', 'belt-py/overrides/', 'lib/py/', 'templates/',
             'tests/', 'tests/tco/positions/test_simple_tailcall.ml'
-            } <= set(links.destinations(text))
+            }
+    expected = {p if name == 'README.md' and p in {'LICENSE', 'compiler/LICENSE'}
+                else release_url(p) for p in paths}
+    assert expected <= set(links.destinations(text))
 
 
 def test_release_local_only_tag_publication_before_tag_ci():
