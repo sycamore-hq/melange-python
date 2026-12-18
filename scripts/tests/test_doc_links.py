@@ -370,12 +370,110 @@ def test_release_tag_install_and_verification():
 
 
 def exact_dune_pin(opam):
-    """Return the Dune version only when its dependency has one exact pin."""
-    dependency = re.search(r'^\s*"dune"\s*\{([^}]*)\}', opam, re.M)
-    if dependency is None:
+    """Fail closed unless depends gives Dune one consistent conjunctive pin.
+
+    This deliberately accepts less than the full opam filter language. Strings
+    and comments are lexical units, so their contents cannot become fields or
+    operators. Opam itself supplies version ordering (including ~ and +).
+    """
+    tokens = []
+    lex = re.compile(r'\s+|\#[^\n]*|""".*?"""|"(?:\\.|[^"\\])*"|'
+                     r'>=|<=|!=|[A-Za-z_][A-Za-z_0-9-]*|.', re.S)
+    for match in lex.finditer(opam):
+        raw = match[0]
+        if raw.isspace() or raw.startswith('#'):
+            continue
+        if raw.startswith('"'):
+            # Keep escaped/triple strings opaque; the restricted dependency
+            # grammar below requires ordinary unescaped package/version names.
+            kind = 'opaque' if raw.startswith('"""') or '\\' in raw else 'string'
+            tokens.append((kind, raw[1:-1]))
+        else:
+            tokens.append(('token', raw))
+
+    def group(items, start):
+        pairs = {'[': ']', '{': '}', '(': ')'}
+        stack = []
+        for end in range(start, len(items)):
+            kind, value = items[end]
+            if kind != 'token':
+                continue
+            if value in pairs:
+                stack.append(pairs[value])
+            elif value in pairs.values():
+                if not stack or stack.pop() != value:
+                    raise ValueError('unbalanced opam group')
+                if not stack:
+                    return end
+        raise ValueError('unterminated opam group')
+
+    try:
+        lists = []
+        i = 0
+        while i < len(tokens):
+            if tokens[i] == ('token', 'depends') and tokens[i + 1:i + 2] == [('token', ':')]:
+                if tokens[i + 2:i + 3] != [('token', '[')]:
+                    return None
+                end = group(tokens, i + 2)
+                lists.append(tokens[i + 3:end])
+                i = end + 1
+            elif tokens[i] in [('token', '['), ('token', '{'), ('token', '(')]:
+                i = group(tokens, i) + 1
+            else:
+                i += 1
+        if len(lists) != 1:
+            return None
+
+        # A depends list consists only of package strings and optional filters.
+        # Filters for other packages are skipped as balanced opaque groups.
+        dependencies = lists[0]
+        dune = []
+        i = 0
+        while i < len(dependencies):
+            kind, name = dependencies[i]
+            if kind != 'string':
+                return None
+            i += 1
+            constraint = None
+            if dependencies[i:i + 1] == [('token', '{')]:
+                end = group(dependencies, i)
+                constraint = dependencies[i + 1:end]
+                i = end + 1
+            if name == 'dune':
+                dune.append(constraint)
+        if len(dune) != 1 or not dune[0]:
+            return None
+
+        atoms = []
+        constraint = dune[0]
+        i = 0
+        flags = {'=': '--eq', '>=': '--geq', '<=': '--leq',
+                 '>': '--gt', '<': '--lt', '!=': '--neq'}
+        while i < len(constraint):
+            operator, version = constraint[i:i + 2]
+            if operator[0] != 'token' or operator[1] not in flags or version[0] != 'string':
+                return None
+            if not version[1] or version[1].startswith('-'):
+                return None
+            atoms.append((operator[1], version[1]))
+            i += 2
+            if i < len(constraint):
+                if constraint[i] != ('token', '&') or i + 1 == len(constraint):
+                    return None
+                i += 1
+        pins = {version for operator, version in atoms if operator == '='}
+        if len(pins) != 1:
+            return None
+        pin = pins.pop()
+        for operator, version in atoms:
+            result = subprocess.run(['opam', 'admin', 'compare-versions',
+                                     pin, flags[operator], version],
+                                    capture_output=True, text=True)
+            if result.returncode != 0:
+                return None
+        return pin
+    except (ValueError, IndexError):
         return None
-    pins = re.findall(r'(?<![<>!=])=(?!=)\s*"([0-9.]+)"', dependency[1])
-    return pins[0] if len(pins) == 1 else None
 
 
 def test_exact_dune_pin_from_package():
@@ -390,6 +488,60 @@ def test_exact_dune_pin_rejects_non_equality(operator):
     replacement = '' if operator is None else f'& {operator} "3.24.2"'
     mutated = opam.replace(original, replacement, 1)
     assert exact_dune_pin(mutated) is None
+
+
+@pytest.mark.parametrize('constraint', [
+    '>= "3.21" & = "3.24.2" | >= "3.25"',
+    '(= "3.24.2" | = "3.25.0")', '!(= "3.24.2")',
+    '= "3.24.2" & with-test', '= "3.24.2" & with-doc',
+    '= "3.24.2" & dev', '= "3.24.2" & post',
+    '>= "3.24.2"', '<= "3.24.2"', '!= "3.24.2"',
+    '== "3.24.2"', '>= "3.21"',
+    '>= "3.25" & = "3.24.2"', '= "3.24.2" & = "3.24.3"',
+    '!= "3.24.2" & = "3.24.2"', '> "3.24.2" & = "3.24.2"',
+    '< "3.24.2" & = "3.24.2"', '<= "3.24.1" & = "3.24.2"',
+    '>= "3.24.10" & = "3.24.2"',
+    '= 3.24.2', '= "3.24.2" unknown', '= "3.24.2" &',
+    '& = "3.24.2"', '= "3.24.2" && >= "3.21"',
+    '= "3.24.2" "dune"', '',
+])
+def test_exact_dune_pin_rejects_constraint_forms(constraint):
+    assert exact_dune_pin('depends: ["dune" {' + constraint + '}]') is None
+
+
+@pytest.mark.parametrize('source', [
+    'depends: []', 'depends: ["dune"]',
+    'depends: ["dune" {= "3.24.2"} "dune" {= "3.24.2"}]',
+    'depends: ["dune" {= "3.24.2"} "dune"]',
+    '# depends: ["dune" {= "3.24.2"}]',
+    'depopts: ["dune" {= "3.24.2"}]',
+    'depends: []\ndepopts: ["dune" {= "3.24.2"}]',
+    'description: "depends: [dune]"',
+    'description: """depends: ["dune" {= "3.24.2"}]"""',
+    'url { depends: ["dune" {= "3.24.2"}] }',
+    'depends: ["other" {with-test & dune = "3.24.2"}]',
+    'depends: ["other"]\ndepends: ["dune" {= "3.24.2"}]',
+    'depends: ["dune" {= "3.24.2"}]\ndepends: []',
+    'depends: "dune"', 'depends: ["dune" {= "3.24.2"}',
+    'depends: ["dune" {= "3.24.2"]}',
+])
+def test_exact_dune_pin_rejects_missing_duplicate_or_misplaced_entries(source):
+    assert exact_dune_pin(source) is None
+
+
+@pytest.mark.parametrize('constraint', [
+    '= "3.24.2"', '>= "3.21" & = "3.24.2"',
+    '= "3.24.2" & = "3.24.2"',
+    '> "3.21" & <= "3.24.2" & < "3.25" & != "3.24.1" & = "3.24.2"',
+    '>= "3.24~rc1" & = "3.24.2"',
+    '>= "3.21" # | >= "3.25"\n & = "3.24.2"',
+])
+def test_exact_dune_pin_accepts_consistent_conjunctions(constraint):
+    source = ('description: """depends: ["dune" {= "9"}] # |"""\n'
+              '# "dune" {= "8"}\n'
+              'depopts: ["dune" {= "7"}]\n'
+              'depends: ["other" {with-test | with-doc} "dune" {' + constraint + '}]')
+    assert exact_dune_pin(source) == '3.24.2'
 
 
 @pytest.mark.parametrize('name', ['CHANGES.md', 'docs/release.md', 'README.md'])
