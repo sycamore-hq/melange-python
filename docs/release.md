@@ -119,23 +119,64 @@ must use a tested `main` commit and pass independent review.
    run URLs and the full tested commit. Confirm the release notes and versions
    match that commit before tagging.
 4. Check for the target tag locally and on origin **before** creating or
-   pushing a tag. For the initial release:
+   pushing a tag. Replace `TESTED_MAIN_SHA` below with the full tested `main`
+   commit from Step 3. Fetch the branch without importing tags, then inspect
+   the two tag locations separately:
 
    ```sh
-   git fetch origin main --tags
+   git fetch --no-tags origin main
    git tag --list v0.1.0
    git ls-remote --tags origin refs/tags/v0.1.0 'refs/tags/v0.1.0^{}'
    ```
 
-   If it exists, inspect its peeled commit and verify it is the tested commit.
-   Do not replace or force-push an existing release tag. Resolve any mismatch
-   before proceeding. If it is absent, create an annotated tag on the exact
-   tested `main` commit (replace `TESTED_MAIN_SHA` with its full SHA):
+   Stop on command errors; an unsuccessful remote lookup is not proof of
+   absence. Do not replace or force-push an existing release tag. Resolve any
+   mismatch before proceeding. Handle the observed state as follows:
 
-   ```sh
-   git tag -a v0.1.0 TESTED_MAIN_SHA -m 'Melange Python v0.1.0'
-   git push origin refs/tags/v0.1.0
-   ```
+   - **Absent locally and on origin:** create an annotated tag on the tested
+     commit, push it without force, then inspect origin:
+
+     ```sh
+     git tag -a v0.1.0 TESTED_MAIN_SHA -m 'Melange Python v0.1.0'
+     git push origin refs/tags/v0.1.0
+     git ls-remote --tags origin refs/tags/v0.1.0 'refs/tags/v0.1.0^{}'
+     ```
+
+     Verify both remote lines: `refs/tags/v0.1.0` must identify the local tag
+     object, and the peeled `refs/tags/v0.1.0^{}` must equal `TESTED_MAIN_SHA`.
+     Missing output, a missing peeled line, or a different commit blocks Step 5.
+
+   - **Present locally only (interrupted push):** verify the existing local
+     tag before retrying its publication:
+
+     ```sh
+     git cat-file -t refs/tags/v0.1.0
+     git rev-parse 'v0.1.0^{commit}'
+     git rev-parse refs/tags/v0.1.0
+     ```
+
+     Require type `tag` (an annotated tag), peeled commit `TESTED_MAIN_SHA`,
+     and record the tag object ID. Resolve any mismatch before proceeding;
+     never recreate the local tag. Push the verified local-only tag without
+     force, then inspect origin:
+
+     ```sh
+     git push origin refs/tags/v0.1.0
+     git ls-remote --tags origin refs/tags/v0.1.0 'refs/tags/v0.1.0^{}'
+     ```
+
+     Require the remote tag object ID to match the recorded local object and
+     its peeled `refs/tags/v0.1.0^{}` to equal `TESTED_MAIN_SHA` before Step 5.
+     If the push fails or is interrupted again, restart these checks; local
+     presence alone does not mean the tag was published.
+
+   - **Present on origin:** the remote lookup must show both the tag object
+     line and an annotated tag's peeled `refs/tags/v0.1.0^{}` line. Require
+     the peeled commit to equal `TESTED_MAIN_SHA`. If a local tag also exists,
+     run the local type/object/commit checks above: it must be annotated, its
+     commit must equal `TESTED_MAIN_SHA`, and its object ID must match origin.
+     Resolve any mismatch before proceeding; do not replace or force-push.
+     With the remote annotated tag verified, continue to Step 5.
 
 5. Verify **clean-install.yml on the tag**, recording its run URL and commit.
    It must pass on Python 3.12 and verify both exact outputs, `hello` and

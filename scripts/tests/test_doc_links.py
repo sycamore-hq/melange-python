@@ -613,3 +613,31 @@ def test_release_licensing_provenance(name):
             'stdlib-py/overrides/', 'belt-py/overrides/', 'lib/py/', 'templates/',
             'tests/', 'tests/tco/positions/test_simple_tailcall.ml'
             } <= set(links.destinations(text))
+
+
+def test_release_local_only_tag_publication_before_tag_ci():
+    text = (ROOT / 'docs/release.md').read_text()
+    step4 = text.split('4. Check for the target tag', 1)[1].split(
+        '5. Verify **clean-install.yml on the tag**', 1)[0]
+    absent, local, remote = re.split(
+        r'\*\*Present locally only \(interrupted push\):\*\*|'
+        r'\*\*Present on origin:\*\*', step4)
+    assert '**Absent locally and on origin:**' in absent
+    assert "git tag -a v0.1.0 TESTED_MAIN_SHA" in absent
+    lookup = "git ls-remote --tags origin refs/tags/v0.1.0 'refs/tags/v0.1.0^{}'"
+    push = 'git push origin refs/tags/v0.1.0'
+    assert absent.index(push) < absent.rindex(lookup)
+    checks = ['git cat-file -t refs/tags/v0.1.0',
+              "git rev-parse 'v0.1.0^{commit}'", push, lookup]
+    positions = [local.index(command) for command in checks]
+    assert positions == sorted(positions)
+    assert 'Require type `tag`' in local
+    assert 'Resolve any mismatch before proceeding' in local
+    assert 'TESTED_MAIN_SHA' in local[local.index(lookup):]
+    assert 'before Step 5' in local[local.index(lookup):]
+    assert 'object ID must match origin' in remote
+    assert 'TESTED_MAIN_SHA' in remote
+    assert 'Do not replace or force-push' in step4
+    for block in re.findall(r'```sh\n(.*?)```', step4, re.S):
+        assert '--force' not in block
+        assert not re.search(r'git push[^\n]*(?:\s-f(?:\s|$)|\+)', block)
