@@ -23,8 +23,16 @@ def run(root):
     if not (dist / 'Check_baseline.py').is_file():
         sys.exit('Build the checker with dune build @dogfood/check_melange_baseline/py')
     sys.path[:0] = [str(path) for path in (dist, build / 'stdlib-py/dist', build / 'lib/py')]
-    from Check_baseline import main
-    return main(str(root))
+    from melange_runtime.caml_exceptions import CamlError, PY_EXN_ERROR_ID
+
+    try:
+        from Check_baseline import main
+        return main(str(root))
+    except CamlError as error:
+        if error.value["MEL_EXN_ID"] is PY_EXN_ERROR_ID:
+            # Preserve Python's diagnostic and suppress the FFI wrapper.
+            raise error.value["_1"] from None
+        raise
 
 
 if __name__ == '__main__':

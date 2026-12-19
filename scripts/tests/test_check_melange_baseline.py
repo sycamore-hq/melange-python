@@ -2,6 +2,7 @@
 """Regression detection, input validation, additive updates and Make integration."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -24,13 +25,14 @@ def build_compiled_checker():
     subprocess.run(['dune', 'build', '@dogfood/check_melange_baseline/py'], cwd=ROOT, check=True)
 
 
-def run_pair(reference, compiled, *, cwd=None, outputs=(), install_compiled=None):
-    """Compare both executions at the same paths, including the exact file bytes."""
+def run_pair(reference, compiled, *, cwd=None, outputs=(), install_compiled=None,
+             env=None, exception_line=None):
+    """Compare outputs at the same paths and allow traceback frames to differ."""
     def snapshot():
         return [path.read_bytes() if path.exists() else None for path in outputs]
 
     before = snapshot()
-    expected = subprocess.run(reference, cwd=cwd, capture_output=True)
+    expected = subprocess.run(reference, cwd=cwd, env=env, capture_output=True)
     expected_files = snapshot()
     for path, old, current in zip(outputs, before, expected_files, strict=True):
         if old != current:
@@ -40,19 +42,27 @@ def run_pair(reference, compiled, *, cwd=None, outputs=(), install_compiled=None
                 path.write_bytes(old)
     if install_compiled is not None:
         install_compiled()
-    run = subprocess.run(compiled, cwd=cwd, capture_output=True)
-    assert (run.returncode, run.stdout, run.stderr) == (
-        expected.returncode, expected.stdout, expected.stderr)
+    run = subprocess.run(compiled, cwd=cwd, env=env, capture_output=True)
+    assert (run.returncode, run.stdout) == (expected.returncode, expected.stdout)
+    if exception_line is None:
+        assert run.stderr == expected.stderr
+        assert b'Traceback' not in run.stderr
+    else:
+        for result in (expected, run):
+            assert result.stderr.startswith(b'Traceback (most recent call last):')
+            assert result.stderr.splitlines()[-1] == exception_line
+        assert b'CamlError' not in run.stderr
+        assert b'During handling of the above exception' not in run.stderr
     assert snapshot() == expected_files
-    assert b'Traceback' not in run.stderr
     return subprocess.CompletedProcess(run.args, run.returncode,
                                        run.stdout.decode(), run.stderr.decode())
 
 
-def run_checker(*args, baseline_path=None):
+def run_checker(*args, baseline_path=None, env=None, exception_line=None):
     return run_pair([sys.executable, str(SCRIPT), *args],
                     [sys.executable, str(COMPILED), *args],
-                    outputs=() if baseline_path is None else (baseline_path,))
+                    outputs=() if baseline_path is None else (baseline_path,),
+                    env=env, exception_line=exception_line)
 
 
 def run_make_checker(tmp_path, command):
@@ -306,6 +316,38 @@ def test_foreign_strings(tmp_path, inputs, key, value, diagnostic):
     inputs[1]['results'][0][key] = value
     run = invoke(tmp_path, inputs, '--update')
     assert run.returncode == 2 and diagnostic in run.stderr
+
+
+@pytest.mark.parametrize('update', [False, True])
+def test_uncaught_unicode_encoding_error(tmp_path, update):
+    baseline_path = tmp_path / 'baseline.txt'
+    classification = tmp_path / 'classification.toml'
+    results = tmp_path / 'results.json'
+    original = (HEADER + 'a.ml\n').encode()
+    baseline_path.write_bytes(original)
+    files = '[[files]]\npath="a.ml"\nstatus="applicable"\n'
+    rows = [dict(path='a.ml', status='timeout', first_error='\ud800')]
+    if update:
+        files += '\n[[files]]\npath="b.ml"\nstatus="applicable"\n'
+        rows.append(dict(path='b.ml', status='pass'))
+    classification.write_text(files)
+    results.write_text(json.dumps({'results': rows}))
+
+    run = run_checker('--baseline', str(baseline_path), '--classification',
+                      str(classification), '--results', str(results),
+                      *(['--update'] if update else []), baseline_path=baseline_path,
+                      env=dict(os.environ, PYTHONIOENCODING='utf-8:strict'),
+                      exception_line=(
+                          b"UnicodeEncodeError: 'utf-8' codec can't encode character "
+                          b"'\\ud800' in position 26: surrogates not allowed"))
+    assert run.returncode == 1
+    if update:
+        assert run.stdout == ('Updated baseline: 2 files; retained all 1 existing entries\n'
+                              'Melange baseline: 1 files, 1 regressions, 1 newly passing\n')
+        assert baseline_path.read_bytes() == original + b'b.ml\n'
+    else:
+        assert run.stdout == 'Melange baseline: 1 files, 1 regressions, 0 newly passing\n'
+        assert baseline_path.read_bytes() == original
 
 
 @pytest.mark.parametrize('content, diagnostic', [
