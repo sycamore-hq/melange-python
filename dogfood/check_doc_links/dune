@@ -1,0 +1,23 @@
+; SPDX-License-Identifier: MIT
+(rule
+ (target (dir dist))
+ (deps
+  (sandbox always)
+  doc_links.ml
+  (alias ../../compiler/project-libs)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/.melange-python-cmj/*.cmj))
+ (action
+  (progn
+   (run mkdir dist)
+   (run cp doc_links.ml dist/doc_links.ml)
+   (setenv MELANGELIB "%{workspace_root}/stdlib-py/dist"
+    (run python3 %{dep:../../scripts/run-python-compiler.py}
+     %{exe:../../compiler/bin/melpy_main.exe} --target python
+     -ppx %{exe:../../compiler/bin/melppx.exe}
+     -o dist/Doc_links.py dist/doc_links.ml))
+   (run rm dist/doc_links.ml))))
+
+(alias
+ (name py)
+ (deps dist (alias ../../stdlib-py/py) ../../stdlib-py/dist/melange_runtime))

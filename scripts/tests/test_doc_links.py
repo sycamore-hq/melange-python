@@ -14,9 +14,76 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location('check_doc_links', ROOT / 'scripts/check_doc_links.py')
-links = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(links)
+SCRIPT = ROOT / 'scripts/check_doc_links.py'
+COMPILED = ROOT / 'dogfood/check_doc_links/check_doc_links.py'
+SPEC = importlib.util.spec_from_file_location('reference_doc_links', SCRIPT)
+reference = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(reference)
+
+
+@pytest.fixture(scope='module', autouse=True)
+def compiled_links():
+    subprocess.run(['dune', 'build', '@dogfood/check_doc_links/py'], cwd=ROOT, check=True)
+    spec = importlib.util.spec_from_file_location('check_doc_links', COMPILED)
+    launcher = importlib.util.module_from_spec(spec)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(sys.modules, spec.name, launcher)
+        patch.setattr(sys, 'path', sys.path.copy())
+        spec.loader.exec_module(launcher)
+        yield launcher, launcher.load()
+
+
+@pytest.fixture
+def links(compiled_links):
+    launcher, compiled = compiled_links
+
+    class PairedLinks:
+        def __getattr__(self, name):
+            original = getattr(reference, name)
+            generated = getattr(compiled, name.lower())
+            if not callable(original):
+                assert generated == original
+                return generated
+
+            def invoke(function, args):
+                result = launcher.call(function, *args)
+                return list(result) if name in {'destinations', 'walk_tokens'} else result
+
+            def compare(*args):
+                try:
+                    expected = invoke(original, args)
+                except Exception as error:
+                    with pytest.raises(type(error)) as actual:
+                        invoke(generated, args)
+                    assert type(actual.value) is type(error)
+                    assert str(actual.value) == str(error)
+                    raise
+                actual = invoke(generated, args)
+                assert actual == expected
+                return actual
+
+            return compare
+
+    return PairedLinks()
+
+
+def run_links(*args, cwd=None, env=None, traceback=False):
+    expected = subprocess.run([sys.executable, str(SCRIPT), *args],
+                              cwd=cwd, env=env, capture_output=True)
+    actual = subprocess.run([sys.executable, str(COMPILED), *args],
+                            cwd=cwd, env=env, capture_output=True)
+    assert (actual.returncode, actual.stdout) == (expected.returncode, expected.stdout)
+    if traceback:
+        for result in (expected, actual):
+            assert result.stderr.startswith(b'Traceback (most recent call last):')
+        # File and line numbers differ. The Python exception diagnostic must match.
+        assert actual.stderr.splitlines()[-1] == expected.stderr.splitlines()[-1]
+        assert b'CamlError' not in actual.stderr
+        assert b'During handling of the above exception' not in actual.stderr
+    else:
+        assert actual.stderr == expected.stderr
+    return subprocess.CompletedProcess(actual.args, actual.returncode,
+                                       actual.stdout.decode(), actual.stderr.decode())
 
 
 def release_url(path):
@@ -58,15 +125,13 @@ def test_installed_documentation_links():
                     'LICENSE.python-backend', 'README.md', 'compiler/LICENSE'}
         assert {p.relative_to(copied).as_posix() for p in copied.rglob('*')
                 if p.is_file()} == expected
-        checked = subprocess.run(
-            [sys.executable, str(ROOT / 'scripts/check_doc_links.py'),
-             '--root', str(copied)], cwd=outside, capture_output=True, text=True)
+        checked = run_links('--root', str(copied), cwd=outside)
         assert checked.returncode == 0, checked.stdout + checked.stderr
         assert '0 errors' in checked.stdout
 
 
 @pytest.mark.parametrize('name', ['CHANGES.md', 'README.md'])
-def test_release_canonical_repository_urls(name):
+def test_release_canonical_repository_urls(links, name):
     tracked = set(subprocess.run(
         ['git', 'ls-files', '-z'], cwd=ROOT, check=True,
         capture_output=True, text=True).stdout.split('\0'))
@@ -97,7 +162,7 @@ def test_release_canonical_repository_urls(name):
     assert checked > 0
 
 
-def check(tmp_path, text, target='# Target\n'):
+def check(links, tmp_path, text, target='# Target\n'):
     (tmp_path / 'README.md').write_text(text)
     (tmp_path / 'guide.md').write_text(target)
     return links.check(tmp_path)[1]
@@ -111,13 +176,13 @@ def check(tmp_path, text, target='# Target\n'):
     '[guide]\n\n[guide]: guide.md#target',
     '[external](https://example.com/no.md#absent)', '[mail](mailto:a@example.com)',
 ])
-def test_valid(tmp_path, link):
+def test_valid(links, tmp_path, link):
     (tmp_path / 'docs').mkdir()
-    assert check(tmp_path, '# Hello\n' + link) == []
+    assert check(links, tmp_path, '# Hello\n' + link) == []
 
 
-def test_duplicate_and_formatted_headings(tmp_path):
-    assert check(tmp_path, '[one](guide.md#hello-world) [two](guide.md#hello-world-1) '
+def test_duplicate_and_formatted_headings(links, tmp_path):
+    assert check(links, tmp_path, '[one](guide.md#hello-world) [two](guide.md#hello-world-1) '
                  '[three](guide.md#hello-world-2) [collision](guide.md#hello-world-1-1)',
                  '# Hello `world`!\n## Hello *world*!\n## Hello world!\n## Hello world-1\n') == []
     assert links.heading_slugs('Title\n=====\n\n## Café & tea\n') == {'title', 'café--tea'}
@@ -129,8 +194,8 @@ def test_duplicate_and_formatted_headings(tmp_path):
     '`[bad](absent)`', '`` `[bad](absent)` ``',
     '<!-- [bad](absent) -->',
 ])
-def test_ignore_code(tmp_path, code):
-    assert check(tmp_path, code) == []
+def test_ignore_code(links, tmp_path, code):
+    assert check(links, tmp_path, code) == []
     assert 'hidden' not in links.heading_slugs(code)
 
 
@@ -141,26 +206,25 @@ def test_ignore_code(tmp_path, code):
     ('/Users/me/a.md', 'local machine'), ('C:\\Users\\me\\a.md', 'local machine'),
     ('/tmp/a.md', 'local machine'), ('%2Fhome/me/a.md', 'local machine'),
 ])
-def test_invalid(tmp_path, link, message):
-    errors = check(tmp_path, f'[bad](<{link}>)')
+def test_invalid(links, tmp_path, link, message):
+    errors = check(links, tmp_path, f'[bad](<{link}>)')
     assert len(errors) == 1
     assert message in errors[0]
 
 
-def test_balanced_and_space_paths(tmp_path):
+def test_balanced_and_space_paths(links, tmp_path):
     (tmp_path / 'guide(v2).md').write_text('# Details')
     (tmp_path / 'a b.md').write_text('# Details')
-    assert check(tmp_path, '[v2](guide(v2).md#details) [space](<a b.md#details>)') == []
+    assert check(links, tmp_path, '[v2](guide(v2).md#details) [space](<a b.md#details>)') == []
 
 
-def test_symlink_escape(tmp_path):
+def test_symlink_escape(links, tmp_path):
     (tmp_path / 'escape.md').symlink_to(ROOT / 'README.md')
-    assert 'escapes repository' in check(tmp_path, '[bad](escape.md)')[0]
+    assert 'escapes repository' in check(links, tmp_path, '[bad](escape.md)')[0]
 
 
 def test_repository():
-    result = subprocess.run([sys.executable, str(ROOT / 'scripts/check_doc_links.py')],
-                            capture_output=True, text=True)
+    result = run_links()
     assert result.returncode == 0, result.stdout + result.stderr
 
 
@@ -226,8 +290,8 @@ def test_ci_and_setup():
     '[![alt](guide.md)](missing.md)', '[![alt](missing.png)](guide.md)',
     '[`code`](missing.md)', '[outer [inner] label](missing.md "a title")',
 ])
-def test_round_two_missing_destinations(tmp_path, text):
-    assert check(tmp_path, text), text
+def test_round_two_missing_destinations(links, tmp_path, text):
+    assert check(links, tmp_path, text), text
 
 
 @pytest.mark.parametrize('text', [
@@ -244,21 +308,20 @@ def test_round_two_missing_destinations(tmp_path, text):
     '```\n<file:///home/me/x>\n```', '~~~\n<file:///home/me/x>\n~~~',
     '`<a href="missing.md">`', '```\n<a href="missing.md">\n```',
 ])
-def test_round_two_valid_and_ignored(tmp_path, text):
-    assert check(tmp_path, text) == [], text
+def test_round_two_valid_and_ignored(links, tmp_path, text):
+    assert check(links, tmp_path, text) == [], text
 
 
 @pytest.mark.parametrize('text', ['[read the\nguide](missing.md)', '<file:///home/me/x>'])
 def test_round_one_cli_reproducers(tmp_path, text):
     (tmp_path / 'README.md').write_text(text)
-    result = subprocess.run([sys.executable, str(ROOT / 'scripts/check_doc_links.py'),
-                             '--root', str(tmp_path)], capture_output=True, text=True)
+    result = run_links('--root', str(tmp_path))
     assert result.returncode == 1, result.stdout + result.stderr
     assert 'missing.md' in result.stdout or 'local machine link' in result.stdout
 
 
 
-def test_toolchain_directories_are_pruned(tmp_path):
+def test_toolchain_directories_are_pruned(links, tmp_path):
     (tmp_path / 'README.md').write_text('# Valid project documentation\n')
     excluded = ['_opam/doc/pkg', '_build/default', '.venv/lib', 'venv/lib',
                 '.git', '.pytest_cache', '__pycache__', 'node_modules/pkg', 'dist']
@@ -266,13 +329,12 @@ def test_toolchain_directories_are_pruned(tmp_path):
         path = tmp_path / directory
         path.mkdir(parents=True)
         (path / 'README.md').write_text('[broken dependency link](missing.md)')
-    result = subprocess.run([sys.executable, str(ROOT / 'scripts/check_doc_links.py'),
-                             '--root', str(tmp_path)], capture_output=True, text=True)
+    result = run_links('--root', str(tmp_path))
     assert result.returncode == 0, result.stdout + result.stderr
     assert links.markdown_files(tmp_path) == [tmp_path / 'README.md']
 
 
-def test_tracked_documentation_inventory():
+def test_tracked_documentation_inventory(links):
     tracked = subprocess.check_output(['git', 'ls-files', '*.md'], cwd=ROOT, text=True)
     expected = {ROOT / name for name in tracked.splitlines()
                 if not set(Path(name).parts) & links.EXCLUDED_DIRECTORIES
@@ -295,34 +357,33 @@ def test_container_reference_cli(tmp_path, prefix, wrapped, target, status):
     text = prefix + '[Read the guide][guide]\n' + prefix.rstrip() + '\n' + prefix + definition
     (tmp_path / 'README.md').write_text(text)
     (tmp_path / 'guide.md').write_text('# Guide\n')
-    result = subprocess.run([sys.executable, str(ROOT / 'scripts/check_doc_links.py'),
-                             '--root', str(tmp_path)], capture_output=True, text=True)
+    result = run_links('--root', str(tmp_path))
     assert result.returncode == status, result.stdout + result.stderr
     if status:
         assert 'missing.md' in result.stdout
 
 
 @pytest.mark.parametrize('prefix', ['> ', '> > ', '- ', '1. ', '> - > '])
-def test_container_multiline_inline(tmp_path, prefix):
+def test_container_multiline_inline(links, tmp_path, prefix):
     continuation = re.sub(r'[-*+]|[0-9]+[.)]', lambda m: ' ' * len(m[0]), prefix)
-    assert check(tmp_path, prefix + '[read\n' + continuation + 'more](missing.md)')
-    assert check(tmp_path, prefix + '[read\n' + continuation + 'more](guide.md)') == []
-    assert check(tmp_path, prefix + '[read\n' + prefix.rstrip() + '\n' +
+    assert check(links, tmp_path, prefix + '[read\n' + continuation + 'more](missing.md)')
+    assert check(links, tmp_path, prefix + '[read\n' + continuation + 'more](guide.md)') == []
+    assert check(links, tmp_path, prefix + '[read\n' + prefix.rstrip() + '\n' +
                  prefix + 'more](missing.md)') == []
 
 
 @pytest.mark.parametrize('prefix', ['> ', '> > ', '- ', '1. ', '> - > '])
 @pytest.mark.parametrize('fence', ['```', '~~~'])
-def test_container_fences_and_headings(tmp_path, prefix, fence):
+def test_container_fences_and_headings(links, tmp_path, prefix, fence):
     continuation = re.sub(r'[-*+]|[0-9]+[.)]', lambda m: ' ' * len(m[0]), prefix)
     code = prefix + fence + '\n' + '\n'.join(continuation + line for line in
                      ('[guide]: missing.md', '[bad](missing.md)',
                       '<file:///home/me/x>', '# Hidden', fence))
-    assert check(tmp_path, code) == []
+    assert check(links, tmp_path, code) == []
     assert links.heading_slugs(code) == set()
     headings = prefix + '# Heading ###\n' + prefix + '## Heading\n'
     assert links.heading_slugs(headings) == {'heading', 'heading-1'}
-    assert check(tmp_path, '[heading](guide.md#heading) [duplicate](guide.md#heading-1)',
+    assert check(links, tmp_path, '[heading](guide.md#heading) [duplicate](guide.md#heading-1)',
                  headings) == []
 
 
@@ -334,23 +395,22 @@ def test_container_fences_and_headings(tmp_path, prefix, fence):
 ])
 def test_unclosed_container_fence_cli(tmp_path, text):
     (tmp_path / 'README.md').write_text(text)
-    result = subprocess.run([sys.executable, str(ROOT / 'scripts/check_doc_links.py'),
-                             '--root', str(tmp_path)], capture_output=True, text=True)
+    result = run_links('--root', str(tmp_path))
     assert result.returncode == 1, result.stdout + result.stderr
     assert 'README.md: missing file: missing.md' in result.stdout
 
 
-def test_indented_code_and_setext_heading(tmp_path):
-    assert check(tmp_path, '    [x](missing.md)\n    <file:///home/me/x>') == []
-    assert check(tmp_path, '[heading](guide.md#formatted-code-heading)',
+def test_indented_code_and_setext_heading(links, tmp_path):
+    assert check(links, tmp_path, '    [x](missing.md)\n    <file:///home/me/x>') == []
+    assert check(links, tmp_path, '[heading](guide.md#formatted-code-heading)',
                  '*Formatted* `code` heading\n========================\n') == []
     assert links.heading_slugs('# [Link](guide.md) and ![alt](image.png)') == {'link-and-alt'}
 
 
-def test_unused_reference_definitions(tmp_path):
-    assert check(tmp_path, '> [unused]: missing.md')
-    assert check(tmp_path, '- [unused]: missing.md')
-    assert check(tmp_path, '[unused]: file:///home/me/x')
+def test_unused_reference_definitions(links, tmp_path):
+    assert check(links, tmp_path, '> [unused]: missing.md')
+    assert check(links, tmp_path, '- [unused]: missing.md')
+    assert check(links, tmp_path, '[unused]: file:///home/me/x')
 
 
 
@@ -370,8 +430,7 @@ def test_unused_reference_definitions(tmp_path):
 ])
 def test_unc_and_network_path_cli(tmp_path, text, status):
     (tmp_path / 'README.md').write_text(text)
-    result = subprocess.run([sys.executable, str(ROOT / 'scripts/check_doc_links.py'),
-                             '--root', str(tmp_path)], capture_output=True, text=True)
+    result = run_links('--root', str(tmp_path))
     assert result.returncode == status, result.stdout + result.stderr
     if status:
         assert 'local machine link' in result.stdout
@@ -379,20 +438,110 @@ def test_unc_and_network_path_cli(tmp_path, text, status):
 
 
 @pytest.mark.parametrize('directory', ['templates/basic', 'runtime/python'])
-def test_standalone_documentation_copy(directory):
+def test_standalone_documentation_copy(links, directory):
     with tempfile.TemporaryDirectory(prefix='standalone-docs-') as temporary:
         outside = Path(temporary).resolve()
         assert not outside.is_relative_to(ROOT)
         copied = outside / 'project'
         shutil.copytree(ROOT / directory, copied)
-        result = subprocess.run([sys.executable, str(ROOT / 'scripts/check_doc_links.py'),
-                                 '--root', str(copied)], capture_output=True, text=True)
+        result = run_links('--root', str(copied))
         assert result.returncode == 0, result.stdout + result.stderr
         assert '0 errors' in result.stdout
         assert copied / 'README.md' in links.markdown_files(copied)
 
 
-def test_template_canonical_repository_urls():
+@pytest.mark.parametrize('arguments, status, expected', [
+    (['--help'], 0, 'Check local Markdown destinations and GitHub heading fragments'),
+    (['--unknown'], 2, 'unrecognized arguments: --unknown'),
+    (['--root'], 2, 'argument --root: expected one argument'),
+])
+def test_cli_arguments(arguments, status, expected):
+    result = run_links(*arguments)
+    assert result.returncode == status
+    assert expected in (result.stdout if status == 0 else result.stderr)
+
+
+def test_nonexistent_root(tmp_path):
+    result = run_links('--root', str(tmp_path / 'nonexistent'))
+    assert result.returncode == 0
+    assert result.stdout == 'Documentation links: 0 Markdown files, 0 errors\n'
+
+
+def test_parser_and_destinations(links):
+    text = (
+        '# Format `code` &amp; ![an *image*](image.png)\n\n'
+        '[unused]: unused.md\n'
+        '[same]: image.png\n\n'
+        '<A HREF="guide.md?x=1&amp;y=2" href=another.md href>read</A> '
+        '<IMG SRC=picture.png /> <!-- <img src=ignored.png> -->\n\n'
+        '`<img src=ignored.png>` and [ref][same]\n'
+    )
+    tokens, env = links.parse_markdown(text)
+    assert list(env['references']) == ['UNUSED', 'SAME']
+    assert links.heading_text(tokens[1].children) == 'Format code & an image'
+    assert any(token.type == 'image' for token in links.walk_tokens(tokens))
+    assert links.destinations(text) == [
+        'unused.md', 'image.png', 'guide.md?x=1&y=2', 'another.md', 'picture.png',
+    ]
+
+
+def test_unicode_heading_fragments(links, tmp_path):
+    heading = '## A\u030a 中 Ⅲ!\n## A\u030a 中 Ⅲ?\n'
+    assert links.heading_slugs(heading) == {'a\u030a-中-ⅲ', 'a\u030a-中-ⅲ-1'}
+    assert check(links, tmp_path,
+                 '[one](guide.md#a%CC%8A-%E4%B8%AD-%E2%85%B2) '
+                 '[two](guide.md#a%CC%8A-%E4%B8%AD-%E2%85%B2-1)', heading) == []
+    assert run_links('--root', str(tmp_path)).returncode == 0
+
+
+def test_compiler_provenance_inventory(links, tmp_path):
+    compiler = tmp_path / 'compiler'
+    compiler.mkdir()
+    (compiler / 'UPSTREAM.md').write_text('# Upstream\n')
+    (compiler / 'README.md').write_text('[ignored](missing.md)')
+    (tmp_path / 'README.md').write_text('[upstream](compiler/UPSTREAM.md#upstream)')
+    assert links.markdown_files(tmp_path) == [tmp_path / 'README.md', compiler / 'UPSTREAM.md']
+    assert run_links('--root', str(tmp_path)).returncode == 0
+
+
+@pytest.mark.parametrize('contents, error, diagnostic', [
+    (b'# Bad encoding\xff', UnicodeDecodeError, "'utf-8' codec can't decode byte 0xff"),
+    (b'<a href="//[">Invalid host</a>', ValueError, 'Invalid IPv6 URL'),
+])
+def test_uncaught_link_error(links, tmp_path, contents, error, diagnostic):
+    (tmp_path / 'README.md').write_bytes(contents)
+    with pytest.raises(error):
+        links.check(tmp_path)
+    result = run_links('--root', str(tmp_path), traceback=True)
+    assert result.returncode == 1
+    assert diagnostic in result.stderr.splitlines()[-1]
+
+
+def test_surrogate_text_helpers(links):
+    text = '# A\udcc3\udca9\ud800B\n\n<a href="\udcc3\udca9.md">link</a>'
+    tokens, _ = links.parse_markdown(text)
+    assert links.heading_text(tokens[1].children) == 'A\udcc3\udca9\ud800B'
+    assert links.heading_slugs(text) == {'ab'}
+    assert links.destinations(text) == ['\udcc3\udca9.md']
+
+
+def test_surrogate_path_diagnostic(links, tmp_path):
+    source = tmp_path / os.fsdecode(b'bad-\xff.md')
+    source.write_text('[broken](missing.md)\n')
+    files, errors = links.check(tmp_path)
+    assert files == [source]
+    assert errors == ['bad-\udcff.md: missing file: missing.md']
+    args = ('--root', str(tmp_path))
+    escaped = run_links(*args, env=dict(os.environ, PYTHONIOENCODING='utf-8:backslashreplace'))
+    assert escaped.returncode == 1
+    assert escaped.stdout.startswith('bad-\\udcff.md: missing file: missing.md\n')
+    strict = run_links(*args, env=dict(os.environ, PYTHONIOENCODING='utf-8:strict'),
+                       traceback=True)
+    assert strict.returncode == 1
+    assert strict.stderr.splitlines()[-1].startswith('UnicodeEncodeError:')
+
+
+def test_template_canonical_repository_urls(links):
     prefix = 'https://github.com/sycamore-hq/melange-python/blob/main/'
     bug_url = 'https://github.com/sycamore-hq/melange-python/issues/new?template=bug_report.yml'
     destinations = list(links.destinations((ROOT / 'templates/basic/README.md').read_text()))
@@ -414,7 +563,7 @@ def test_template_canonical_repository_urls():
 
 
 @pytest.mark.parametrize('name', ['CHANGES.md', 'docs/release.md'])
-def test_release_documentation(name):
+def test_release_documentation(links, name):
     text = (ROOT / name).read_text()
     assert text.startswith('<!-- SPDX-License-Identifier: MIT -->')
     for phrase in ('v0.1.0', 'Python 3.12+', '0.1.0', 'melange-runtime',
@@ -479,7 +628,7 @@ def test_installation_sets_opam_switch(name):
     assert 'opam env --switch=melange-python)' not in text
 
 
-def test_release_tag_install_and_verification():
+def test_release_tag_install_and_verification(links):
     text = (ROOT / 'docs/release.md').read_text()
     for command in (
         'opam switch create melange-python ocaml-base-compiler.5.3.0',
@@ -745,7 +894,7 @@ def test_release_dune_executable_and_language_versions(name):
 
 
 @pytest.mark.parametrize('name', ['CHANGES.md', 'README.md'])
-def test_release_licensing_provenance(name):
+def test_release_licensing_provenance(links, name):
     text = (ROOT / name).read_text()
     prose = ' '.join(text.split())
     for phrase in ('Project-authored Python backend', 'LGPL-2.1-or-later',
