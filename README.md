@@ -7,31 +7,45 @@ The pinned Melange 7.0.1-53 frontend passes grouped Lam to the Python backend,
 which emits one Python file per OCaml compilation unit. `melpy` defaults to
 Python; `--target python` and `--target js` select a target explicitly.
 
+See [release notes](CHANGES.md) and the [tag installation and release guide](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/docs/release.md).
+
 ## Installation
 
-Use **Python 3.12+**, Git, opam, and an **OCaml 5.3.0** switch with **Dune 3.21+**.
+Use **Python 3.12+**, Git, opam, and an **OCaml 5.3.0** switch.
+The v0.1.0 opam package pins and installs **Dune 3.24.2**. The Dune language version
+is 3.21 (`(lang dune 3.21)` in [dune-project](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/dune-project) and the
+[template](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/templates/basic/dune-project)).
 Ensure `python3` selects Python 3.12 or newer. The compiler is **not yet published
 to the public opam-repository**. Pin and install it from Git:
 
+If this is a new opam installation, run `opam init --bare` before creating the
+switch. Existing initialized opam roots can proceed directly to switch creation.
+
 ```sh
 opam switch create melange-python ocaml-base-compiler.5.3.0
-eval "$(opam env --switch=melange-python)"
-opam pin add --no-action melange-python git+https://github.com/sycamore-hq/melange-python.git
+eval "$(opam env --switch=melange-python --set-switch)"
+opam pin add --no-action melange-python git+https://github.com/sycamore-hq/melange-python.git#v0.1.0
 opam install melange-python
 ```
 
-The opam dependency solver installs Dune 3.21+ and the compiler dependencies.
+Omitting `#v0.1.0` from the pin, or cloning the default `main` branch, is for an
+unreleased development checkout.
+
+The opam dependency solver installs exactly Dune 3.24.2 and the compiler dependencies.
 The vendored compiler needs no separate upstream `melange` package. See
-[package names and lookup](docs/adr/0005-packaging-names.md) and
-[source pins](compiler/UPSTREAM.md).
+[package names and lookup](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/docs/adr/0005-packaging-names.md) and
+[source pins](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/compiler/UPSTREAM.md).
+For v0.1.0, `doc/melange-python/CHANGES.md` joins the six documentation/license
+files recorded by the original ADR 0005 decision: seven installed files in
+`doc/melange-python/`.
 
 ### Python runtime package
 
 The MIT Python distribution `melange-runtime` (import name `melange_runtime`)
-is **not yet published to PyPI**. To install from a checkout:
+is **not yet published to PyPI**. To install from the `v0.1.0` source tag:
 
 ```sh
-git clone https://github.com/sycamore-hq/melange-python.git
+git clone --branch v0.1.0 --depth 1 https://github.com/sycamore-hq/melange-python.git
 cd melange-python
 python3 -m venv .venv
 . .venv/bin/activate
@@ -55,7 +69,7 @@ and Belt in the import root printed by `melpy --where`.
 including the template below; a separate pip install is unnecessary for that
 procedure. A deployment using the standalone runtime must also provide any
 compiled Stdlib/Belt modules its program imports. See the
-[runtime package instructions](runtime/python/README.md).
+[runtime package instructions](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/runtime/python/README.md).
 
 ## Template quickstart
 
@@ -99,18 +113,22 @@ and commit the rules; never edit `dune.inc` manually:
 melpy dune-rules bin
 ```
 
-See the [template README](templates/basic/README.md) and
-[Dune rules reference](docs/dune-rules.md).
+See the [template README](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/templates/basic/README.md) and
+[Dune rules reference](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/docs/dune-rules.md).
 
 ## Language semantics
 
-Python 3.12+ is required. The [semantics reference](docs/semantics.md) and
-[value representation ADR](docs/adr/0002-value-representation.md) define the rules:
+Python 3.12+ is required. See the
+[semantics reference](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/docs/semantics.md)
+for 32-bit integers (`int`, `int32`, `nativeint`), floats, strings/bytes, and options.
 
 - `int`, `int32`, and `nativeint` are signed 32-bit integers with two's-complement
   wraparound, regardless of host width. `2147483647 + 1` yields `-2147483648`.
-  `int64` uses signed 64-bit wraparound. Integer division truncates toward zero;
-  remainder follows the dividend's sign.
+  Integer division truncates toward zero; remainder follows the dividend's sign.
+- `int64` uses signed 64-bit wraparound as specified by
+  [ADR 0002's representation table](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/docs/adr/0002-value-representation.md#scalars-and-arithmetic).
+  It is implemented in v0.1.0 via `melange_runtime.caml_int64`, superseding the
+  older M2 "planned for M5" note in `docs/semantics.md`.
 - An OCaml string is a Python `str` in canonical UTF-8 with `surrogateescape`,
   preserving all bytes, including invalid UTF-8 and NUL, without Unicode
   normalization. Length, indexing, slicing, concatenation, comparison and hashing
@@ -124,9 +142,9 @@ Python 3.12+ is required. The [semantics reference](docs/semantics.md) and
   level. Test absence with sentinel identity, never Python truthiness or
   `x is None`.
 
-Reference: [FFI](docs/ffi.md), [FFI design](docs/adr/0004-python-ffi.md),
-[modules](docs/modules.md), [tail calls](docs/tail-calls.md),
-[Stdlib status](docs/STDLIB_STATUS.md), and [unsupported features](docs/unsupported.md).
+Reference: [FFI](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/docs/ffi.md), [FFI design](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/docs/adr/0004-python-ffi.md),
+[modules](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/docs/modules.md), [tail calls](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/docs/tail-calls.md),
+[Stdlib status](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/docs/STDLIB_STATUS.md), and [unsupported features](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/docs/unsupported.md).
 
 ## Development checkout
 
@@ -156,13 +174,13 @@ source integrity checks. The upstream JavaScript target remains intact:
 `make test-upstream-smoke` checks a small example and `make test-upstream`
 runs 132 compatible upstream cases with 8 documented exclusions. The full suite
 needs Node.js (CI uses 22.16.0), `jq`, and `tree`; see
-[upstream dependencies and exclusions](compiler/UPSTREAM.md#upstream-javascript-blackbox-runner-nat-845).
+[upstream dependencies and exclusions](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/compiler/UPSTREAM.md#upstream-javascript-blackbox-runner-nat-845).
 `make check-doc-links` validates repository documentation files and heading links.
 
 ## Reporting bugs
 
 Open a [GitHub issue](https://github.com/sycamore-hq/melange-python/issues/new/choose)
-using the [bug report form](.github/ISSUE_TEMPLATE/bug_report.yml).
+using the [bug report form](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/.github/ISSUE_TEMPLATE/bug_report.yml).
 Include a minimal OCaml reproducer, exact build/run commands, expected versus
 actual output (including stderr), the Melange Python commit/tag and `melpy --version`,
 `python3 --version`, `ocamlc -version`, `opam --version`, and `dune --version`.
@@ -171,9 +189,38 @@ settings. Remove secrets before submitting.
 
 ## Licensing
 
-This repository uses two licenses.
+Licenses follow the source provenance:
 
-- `compiler/` is GNU LGPL-2.1-or-later. It holds the vendored Melange compiler and every modification of that compiler, including the Python backend. Upstream copyright headers stay on those files. Our LGPL-2.1 text is [`compiler/LICENSE.python-backend`](compiler/LICENSE.python-backend). The upstream [`compiler/LICENSE`](compiler/LICENSE) notice is preserved. [`compiler/COPYING`](compiler/COPYING) and [`compiler/COPYING.LESSER`](compiler/COPYING.LESSER) are the GPL-3 and LGPL-3 texts shipped with Melange.
-- The runtime and tooling are MIT, under the root [`LICENSE`](LICENSE). That covers `runtime/python/`, `test/`, `tests/`, `scripts/`, the root Dune files, and docs. Copyright (c) 2026 Nathan Sculli.
+- Project-authored Python backend files use **LGPL-2.1-or-later**, with the
+  license text in [compiler/LICENSE.python-backend](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/compiler/LICENSE.python-backend).
+  The `melange-python` opam package metadata declares `LGPL-2.1-or-later`.
+- Vendored upstream Melange's **top-level notice** is
+  [compiler/LICENSE](compiler/LICENSE): **LGPL-3.0-or-later** with Melange's
+  additional linking permission, accompanied by [compiler/COPYING](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/compiler/COPYING)
+  and [compiler/COPYING.LESSER](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/compiler/COPYING.LESSER).
+  Individual vendored files and embedded subtrees under `compiler/` retain their
+  own upstream notices. OCaml/INRIA compiler-core files retain **LGPL-2.1 with
+  the OCaml linking exception**, for example
+  [lambda_simplif.cppo.ml](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/compiler/jscomp/core/lambda_simplif.cppo.ml).
+  Embedded MIT-licensed subtrees have their own
+  [Flow](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/compiler/jscomp/js_parser/flow_LICENSE),
+  [Sedlex](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/compiler/jscomp/js_parser/sedlex_LICENSE), and
+  [pp](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/compiler/vendor/pp/LICENSE.md) license files.
+  Redistributors must check per-file headers and embedded license files.
+- Adapted upstream Stdlib and Belt overrides in
+  [stdlib-py/overrides/](https://github.com/sycamore-hq/melange-python/tree/v0.1.0/stdlib-py/overrides/) and
+  [belt-py/overrides/](https://github.com/sycamore-hq/melange-python/tree/v0.1.0/belt-py/overrides/) retain their upstream per-file notices:
+  OCaml/INRIA LGPL-2.1 with linking exception, Melange/ReScript
+  LGPL-3.0-or-later with additional linking permission, and MIT where declared
+  upstream. Consult each file's header for its applicable terms.
+- The Python runtime (`runtime/python/`, `melange-runtime`), [lib/py/](https://github.com/sycamore-hq/melange-python/tree/v0.1.0/lib/py/),
+  [templates/](https://github.com/sycamore-hq/melange-python/tree/v0.1.0/templates/), tooling/scripts, documentation, and project-authored
+  test code use **MIT**. See [LICENSE](LICENSE) and the standalone runtime's
+  [runtime/python/LICENSE](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/runtime/python/LICENSE).
+- Ported upstream test fixtures under [tests/](https://github.com/sycamore-hq/melange-python/tree/v0.1.0/tests/) retain their upstream
+  per-file license notices. For example, `LGPL-2.1-or-later AND MIT` identifies
+  upstream-derived portions under LGPL and project-authored additions under
+  MIT; see each file's header, including the
+  [ported tail-call fixture](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/tests/tco/positions/test_simple_tailcall.ml).
 
-The directory map is in [`docs/adr/0001-repo-layout-and-licensing.md`](docs/adr/0001-repo-layout-and-licensing.md).
+The directory map is in [`docs/adr/0001-repo-layout-and-licensing.md`](https://github.com/sycamore-hq/melange-python/blob/v0.1.0/docs/adr/0001-repo-layout-and-licensing.md).
