@@ -1,0 +1,26 @@
+; SPDX-License-Identifier: MIT
+(rule
+ (target (dir dist))
+ (deps
+  (sandbox always)
+  suite_report.ml
+  (alias ../../compiler/project-libs)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/.melange-python-cmj/*.cmj)
+  ../../lib/py/Py.cmi
+  ../../lib/py/Py.py
+  ../../lib/py/.melange-python-cmj/py.cmj)
+ (action
+  (progn
+   (run mkdir dist)
+   (run cp suite_report.ml dist/suite_report.ml)
+   (setenv MELANGELIB "%{workspace_root}/stdlib-py/dist"
+    (run python3 %{dep:../../scripts/run-python-compiler.py}
+     %{exe:../../compiler/bin/melpy_main.exe} --target python
+     -ppx %{exe:../../compiler/bin/melppx.exe}
+     -I ../../lib/py -o dist/Suite_report.py dist/suite_report.ml))
+   (run rm dist/suite_report.ml))))
+
+(alias
+ (name py)
+ (deps dist (alias ../../stdlib-py/py) ../../stdlib-py/dist/melange_runtime))
