@@ -104,3 +104,23 @@ uses Python's string split and keeps the newline and header checks in OCaml.
 For v0.2, consider splitting a single encoded buffer in the Stdlib path.
 
 No missing Stdlib features or compiler code generation bugs were found.
+
+## M9.2 Suite report generator
+
+Build with `dune build @dogfood/suite_report/py`. Run
+`python3 dogfood/suite_report/suite_report.py` with the same flags as the
+[reference script](../scripts/suite_report.py). The
+[parity suite](../scripts/tests/test_suite_report.py) compares helper results,
+validation errors, CLI exit status and output, and the bytes written to the
+dashboard and summary files. For uncaught exceptions it compares the final
+diagnostic line because traceback frames vary between implementations.
+
+No new gaps beyond M9.1. The launcher reuses the
+[Python keyword argument workaround](#ffi--python-keyword-arguments) for
+argument registration and parent-directory creation. It reuses the
+[exception hierarchy and unwrapping adapter](#ffi--foreign-exception-hierarchy)
+for CLI error handling. The OCaml code keeps foreign diagnostics in Python text
+for regex offsets, slicing, joining and ordering, which preserves
+[lone surrogates from JSON](#ffi--python-strings-with-lone-surrogates) until the
+same filesystem or encoding operation as the reference. The Dune rule reuses
+the explicit [Py library dependencies](#tooling--generated-rules-and-the-py-library).
