@@ -5,12 +5,14 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 import tomllib
 from urllib.parse import unquote
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / 'scripts/suite_report.py'
@@ -257,14 +259,52 @@ def test_committed_dashboard():
     assert 'python3 scripts/run_melange_suite.py\npython3 scripts/suite_report.py --blackbox-results' in text
 
 
-def test_ci_publication():
-    text = (ROOT / '.github/workflows/ci.yml').read_text()
-    assert 'scripts/run_melange_suite.py' in text
-    assert 'scripts/suite_report.py --output _build/melange-suite/test-dashboard.md --github-step-summary' in text
-    assert 'TMPDIR: ${{ github.workspace }}/../opam-tmp' in text
-    assert 'mkdir -p "$TMPDIR"' in text
-    assert 'uses: actions/upload-artifact@v4' in text and 'steps.setup.outcome' in text
-    assert '_build/melange-suite/results.json' in text
+@pytest.fixture(scope='module')
+def ci_job():
+    workflow = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())
+    return workflow['jobs']['test']
+
+
+def test_ci_publication(ci_job):
+    steps = ci_job['steps']
+    commands = [shlex.split(step['run']) for step in steps if 'run' in step]
+    assert ['opam', 'exec', '--', 'python3', 'scripts/run_melange_suite.py',
+            '--timeout', '60'] in commands
+    assert ['mkdir', '-p', '$TMPDIR'] in commands
+    assert ci_job['env']['TMPDIR'] == '${{ github.workspace }}/../opam-tmp'
+
+
+def test_ci_builds_and_runs_all_dogfood_scripts_and_parity_suites(ci_job):
+    steps = ci_job['steps']
+    build = next(step for step in steps if step.get('id') == 'dogfood')
+    setup = next(step for step in steps if step.get('id') == 'setup')
+    scripts = ('check_melange_baseline', 'suite_report', 'check_doc_links')
+    commands = {step['name']: shlex.split(step['run']) for step in steps if 'run' in step}
+    assert steps.index(setup) < steps.index(build)
+    command = shlex.split(build['run'])
+    assert command[:5] == ['opam', 'exec', '--', 'dune', 'build']
+    assert set(command[5:]) == {f'@dogfood/{script}/py' for script in scripts}
+
+    for name in ('Publish Melange suite counts', 'Check Melange baseline regressions',
+                 'Check documentation links', 'Run dogfood parity tests'):
+        step = next(step for step in steps if step.get('name') == name)
+        assert steps.index(build) < steps.index(step)
+        assert step['if'] == "${{ !cancelled() && steps.dogfood.outcome == 'success' }}"
+        assert 'continue-on-error' not in step
+
+    python = ['opam', 'exec', '--', '.venv/bin/python']
+    assert commands['Check Melange baseline regressions'] == [
+        *python, 'dogfood/check_melange_baseline/check_melange_baseline.py']
+    assert commands['Check documentation links'] == [
+        *python, 'dogfood/check_doc_links/check_doc_links.py']
+    assert commands['Publish Melange suite counts'] == [
+        *python, 'dogfood/suite_report/suite_report.py', '--output',
+        '_build/melange-suite/test-dashboard.md', '--github-step-summary',
+        '--blackbox-results', '_build/melange-suite/blackbox-results.json']
+    parity = commands['Run dogfood parity tests']
+    assert parity[:7] == [*python, '-m', 'pytest', '-q']
+    assert set(parity[7:]) == {f'scripts/tests/test_{script}.py' for script in
+                               ('check_melange_baseline', 'suite_report', 'doc_links')}
 
 
 
@@ -649,11 +689,15 @@ def test_cli_requires_explicit_blackbox_file(tmp_path, data):
     assert completed.returncode == 2 and 'suite report:' in completed.stderr
 
 
-def test_ci_blackbox_publication():
-    text = (ROOT / '.github/workflows/ci.yml').read_text()
-    assert 'python3 scripts/run_blackbox_py.py' in text
-    assert '--blackbox-results _build/melange-suite/blackbox-results.json' in text
-    assert '            _build/melange-suite/blackbox-results.json' in text
+def test_ci_blackbox_publication(ci_job):
+    steps = {step['name']: step for step in ci_job['steps'] if 'name' in step}
+    assert shlex.split(steps['Collect Python blackbox results']['run']) == [
+        'opam', 'exec', '--', 'python3', 'scripts/run_blackbox_py.py']
+    upload = steps['Upload Melange suite results and dashboard']
+    assert upload['uses'] == 'actions/upload-artifact@v4'
+    assert set(upload['with']['path'].split()) == {
+        '_build/melange-suite/results.json', '_build/melange-suite/blackbox-results.json',
+        '_build/melange-suite/test-dashboard.md'}
 
 
 def test_cli_blackbox_summary(report, tmp_path, data, blackbox):
@@ -721,13 +765,12 @@ def test_table_filename_links(report, name):
     assert ''.join(c.content for c in children if c.type == 'text') == path
 
 
-def test_ci_reports_after_failure():
-    text = (ROOT / '.github/workflows/ci.yml').read_text()
-    assert 'id: setup' in text
-    for name in ('Run full applicable Melange suite', 'Collect Python blackbox results',
-                 'Publish Melange suite counts', 'Upload Melange suite results and dashboard'):
-        step = text.split('- name: ' + name + '\n', 1)[1].split('      - ', 1)[0]
-        assert "if: ${{ !cancelled() && steps.setup.outcome == 'success' }}" in step
+def test_ci_reports_after_failure(ci_job):
+    steps = {step['name']: step for step in ci_job['steps'] if 'name' in step}
+    for name in ('Build compiled dogfood scripts', 'Run full applicable Melange suite',
+                 'Collect Python blackbox results', 'Upload Melange suite results and dashboard'):
+        step = steps[name]
+        assert step['if'] == "${{ !cancelled() && steps.setup.outcome == 'success' }}"
         assert 'continue-on-error' not in step
 
 
