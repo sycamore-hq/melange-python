@@ -23,6 +23,7 @@ external less : 'a -> 'b -> bool = "lt" [@@py.module "operator"]
 external contains : 'a -> 'b -> bool = "contains" [@@py.module "operator"]
 external truthy : 'a -> bool = "bool" [@@py.module "builtins"]
 external repr : 'a -> string = "repr" [@@py.module "builtins"]
+external exception_text : Py.Exn.t -> string = "str" [@@py.module "builtins"]
 external print : string -> unit = "print" [@@py.module "builtins"]
 external value_error : string -> Py.Exn.t = "ValueError" [@@py.module "builtins"]
 external finite : obj -> bool = "isfinite" [@@py.module "math"]
@@ -128,7 +129,7 @@ let entries_by_path entries statuses label =
       let name = as_string raw_path in
       if not (isinstance raw_path str_type) || not (truthy name) || contains name "\\"
          || (let parsed = pure_path name in is_absolute parsed || has_parent parsed)
-      then invalid ("invalid repository path in " ^ label ^ ": " ^ repr raw_path);
+      then invalid (concat [|"invalid repository path in "; label; ": "; repr raw_path|]);
       if Text_set.mem name !seen then invalid (concat [|"duplicate "; label; " path: "; name|]);
       let status = get row "status" in
       if not (List.exists (equal status) statuses) then
@@ -325,7 +326,7 @@ let render root results classification blackbox =
   let extra = Text_set.diff result_paths applicable in
   if not (Text_set.is_empty missing && Text_set.is_empty extra) then (
     let describe paths = repr (Array.of_list (Text_set.elements paths)) in
-    invalid ("coverage mismatch: missing=" ^ describe missing ^ " extra=" ^ describe extra));
+    invalid (concat [|"coverage mismatch: missing="; describe missing; " extra="; describe extra|]));
   let support = ref 0 and skipped = ref 0 and skips = ref Text_map.empty in
   Array.iter (fun {name; status; row} ->
       match status with
@@ -430,7 +431,8 @@ let main root =
       ignore (write_text output report);
       Path_set.iter (fun target -> append target (concat [|compact; "\n"|])) destinations;
       Ok summary
-    with Py.Exn.Error error when is_input_error error -> Error (Py.Exn.message error)
+    (* Keep Python code points through stderr's backslash escaping. *)
+    with Py.Exn.Error error when is_input_error error -> Error (exception_text error)
   in
   match published with
   | Ok summary -> print summary; 0

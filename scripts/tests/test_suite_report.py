@@ -762,6 +762,30 @@ def test_input_read_errors(tmp_path, data, format, filename, problem):
     assert not (tmp_path / 'dashboard.md').exists()
 
 
+@pytest.mark.parametrize('rows, message', [
+    (r'{"path":"\udcc3\udca9","status":"bad"}',
+     r"invalid results status for \udcc3\udca9: 'bad'"),
+    (r'{"path":"\udcc3\udca9","status":"pass"},{"path":"\udcc3\udca9","status":"pass"}',
+     r'duplicate results path: \udcc3\udca9'),
+    (r'{"path":"../\udcc3\udca9","status":"pass"}',
+     r"invalid repository path in results: '../\udcc3\udca9'"),
+    (r'{"path":"\udcc3\udca9","status":"pass"},{"path":"\u00e9","status":"pass"}',
+     r"coverage mismatch: missing=[] extra=['é', '\udcc3\udca9']"),
+], ids=['invalid-status', 'duplicate-path', 'invalid-path', 'distinct-paths'])
+def test_cli_preserves_surrogateescape_paths(tmp_path, rows, message):
+    results = tmp_path / 'results.json'
+    classification = tmp_path / 'classification.toml'
+    dashboard = tmp_path / 'dashboard.md'
+    results.write_text('{"results":[' + rows + ']}\n', encoding='ascii')
+    classification.write_text('files = []\n', encoding='ascii')
+    env = dict(os.environ, PYTHONUTF8='1', PYTHONIOENCODING='utf-8:strict')
+    env.pop('GITHUB_STEP_SUMMARY', None)
+    run = run_report([sys.executable, str(SCRIPT), '--results', str(results),
+                      '--classification', str(classification), '--output', str(dashboard)], env=env)
+    assert (run.returncode, run.stdout, run.stderr) == (2, '', f'suite report: {message}\n')
+    assert not dashboard.exists()
+
+
 def test_uncaught_python_exception(tmp_path, data):
     inventory = tmp_path / 'tests/blackbox-py'
     inventory.mkdir(parents=True)
@@ -779,7 +803,7 @@ def test_uncaught_python_exception(tmp_path, data):
 
 
 @pytest.mark.parametrize('error', [
-    '\ud800', '\udcff', "λ ☃ 😀\r\n'/tmp/a b/c.ml' ```` | &",
+    '\ud800', '\udcff', '\udcc3\udca9', "λ ☃ 😀\r\n'/tmp/a b/c.ml' ```` | &",
     '雪 File "/tmp/a:,b/😀.ml", lines 7-9; "http://example.org/a b/c"',
 ])
 def test_foreign_diagnostics(report, tmp_path, data, error):
@@ -788,7 +812,7 @@ def test_foreign_diagnostics(report, tmp_path, data, error):
     env = dict(os.environ, PYTHONUTF8='1', PYTHONIOENCODING='utf-8:strict')
     env.pop('GITHUB_STEP_SUMMARY', None)
     run = run_report(write_inputs(tmp_path, data), env=env)
-    if error in ('\ud800', '\udcff'):
+    if error in ('\ud800', '\udcff', '\udcc3\udca9'):
         assert run.returncode == 2 and 'surrogates not allowed' in run.stderr
         assert error in markdown and (tmp_path / 'dashboard.md').read_bytes() == b''
     else:
