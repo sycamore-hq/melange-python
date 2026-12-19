@@ -134,3 +134,30 @@ the original Python string with `builtins.str` and joins it with the error
 prefix and newline using Python text operations. Argparse then prints the
 same stderr bytes as the reference. A future FFI text interface should let
 callers retrieve exception messages without changing their code points.
+
+## M9.3 Documentation link checker
+
+Build with `dune build @dogfood/check_doc_links/py`. Run
+`python3 dogfood/check_doc_links/check_doc_links.py` with the same options as
+the [reference script](../scripts/check_doc_links.py). Run the
+[parity suite](../scripts/tests/test_doc_links.py) with
+`PYTEST_ADDOPTS=--ignore=_build python3 -m pytest scripts/tests/test_doc_links.py`.
+The suite compares helper results, error types and messages, CLI exit status,
+and stdout and stderr bytes. For uncaught Python exceptions it compares the
+final diagnostic line because traceback frames differ between implementations.
+
+The launcher reuses the
+[Python keyword argument workaround](#ffi--python-keyword-arguments) for
+argparse's `type` and `default` options. `Path.read_text` accepts the UTF-8
+encoding as a positional argument. The launcher also reuses
+[exception unwrapping](#ffi--foreign-exception-hierarchy).
+The OCaml checker uses Python text operations on foreign paths and
+destinations to preserve the code points described under
+[lone surrogates](#ffi--python-strings-with-lone-surrogates).
+
+The existing FFI can assign both MarkdownIt's `validateLink` and
+`HTMLParser`'s `handle_starttag` on instances with `py.set`. The parser's
+default enables character reference conversion. The OCaml callback selects
+the destination attributes. Directory pruning uses `operator.setitem` with
+a full slice to update the same list consumed by `os.walk`. No additional
+compiler, Stdlib, FFI, or tooling gaps surfaced in this rewrite.
