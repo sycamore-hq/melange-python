@@ -49,15 +49,16 @@ external print : string -> unit = "print" [@@py.module "builtins"]
 let main () = print (load_json_string {|"\ud800"|})
 ```
 
-When Python imports this unit and calls `main()` with strict UTF-8 stdout, an
-uncaught foreign exception reaches the caller as a `CamlError` whose default
-diagnostic is the `Py.Exn.Error` constructor. The checker launcher unwraps that
-constructor by identity and re-raises its original Python exception without
-displaying the wrapper. The exit code and final `UnicodeEncodeError` diagnostic
-match the Python reference. The traceback includes launcher, generated code,
-and FFI frames. Handled input errors still use the OCaml handler and emit the
-same stderr bytes as the reference. For v0.2, expose a supported way for Python
-callers to recover the underlying exception.
+Call `main(None)` from Python with strict UTF-8 stdout. The `None` argument
+supplies OCaml `unit`. The caller receives a `CamlError` for the
+`Py.Exn.Error` constructor, and the wrapper's traceback includes the generated
+module frame. The checker launcher identifies that constructor and re-raises
+the original Python exception with the wrapper suppressed. The displayed
+traceback contains launcher and `caml_ffi.py` frames. The exit code and final
+`UnicodeEncodeError` diagnostic match the Python reference. Handled input
+errors still use the OCaml handler and emit the same stderr bytes as the
+reference. For v0.2, expose a supported way for Python callers to recover the
+underlying exception.
 
 ### FFI · Python strings with lone surrogates
 
