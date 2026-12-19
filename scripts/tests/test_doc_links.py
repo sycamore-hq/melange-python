@@ -280,7 +280,7 @@ def test_tracked_documentation_inventory():
     scanned = set(links.markdown_files(ROOT))
     assert expected <= scanned
     for name in ('README.md', 'templates/basic/README.md', 'runtime/python/README.md',
-                 'compiler/UPSTREAM.md', 'CHANGES.md', 'docs/release.md'):
+                 'compiler/UPSTREAM.md', 'CHANGES.md', 'docs/release.md', 'docs/dogfood-gaps.md'):
         assert ROOT / name in scanned
 
 

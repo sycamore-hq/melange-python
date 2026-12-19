@@ -14,9 +14,73 @@ HEADER = '# SPDX-License-Identifier: MIT\n'
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / 'scripts/check_melange_baseline.py'
+COMPILED = ROOT / 'dogfood/check_melange_baseline/check_melange_baseline.py'
 spec = importlib.util.spec_from_file_location('baseline', SCRIPT)
 baseline = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(baseline)
+
+
+@pytest.fixture(scope='module', autouse=True)
+def build_compiled_checker():
+    subprocess.run(['dune', 'build', '@dogfood/check_melange_baseline/py'], cwd=ROOT, check=True)
+
+
+def run_pair(reference, compiled, *, cwd=None, outputs=(), install_compiled=None,
+             env=None, exception_line=None):
+    """Compare outputs at the same paths and allow traceback frames to differ."""
+    def snapshot():
+        return [path.read_bytes() if path.exists() else None for path in outputs]
+
+    before = snapshot()
+    expected = subprocess.run(reference, cwd=cwd, env=env, capture_output=True)
+    expected_files = snapshot()
+    for path, old, current in zip(outputs, before, expected_files, strict=True):
+        if old != current:
+            if old is None:
+                path.unlink()
+            else:
+                path.write_bytes(old)
+    if install_compiled is not None:
+        install_compiled()
+    run = subprocess.run(compiled, cwd=cwd, env=env, capture_output=True)
+    assert (run.returncode, run.stdout) == (expected.returncode, expected.stdout)
+    if exception_line is None:
+        assert run.stderr == expected.stderr
+        assert b'Traceback' not in run.stderr
+    else:
+        for result in (expected, run):
+            assert result.stderr.startswith(b'Traceback (most recent call last):')
+            assert result.stderr.splitlines()[-1] == exception_line
+        assert b'CamlError' not in run.stderr
+        assert b'During handling of the above exception' not in run.stderr
+    assert snapshot() == expected_files
+    return subprocess.CompletedProcess(run.args, run.returncode,
+                                       run.stdout.decode(), run.stderr.decode())
+
+
+def run_checker(*args, baseline_path=None, env=None, exception_line=None):
+    return run_pair([sys.executable, str(SCRIPT), *args],
+                    [sys.executable, str(COMPILED), *args],
+                    outputs=() if baseline_path is None else (baseline_path,),
+                    env=env, exception_line=exception_line)
+
+
+def run_make_checker(tmp_path, command):
+    live = tmp_path / 'scripts/check_melange_baseline.py'
+    shutil.copyfile(SCRIPT, live)
+
+    def install_compiled():
+        live.write_text(
+            'import sys\nfrom pathlib import Path\n'
+            f'sys.path.insert(0, {str(COMPILED.parent)!r})\n'
+            'from check_melange_baseline import run\n'
+            'sys.exit(run(Path(__file__).resolve().parents[1]))\n')
+
+    return run_pair(command, command, cwd=tmp_path,
+                    outputs=(tmp_path / 'tests/melange-suite/baseline.txt',
+                             tmp_path / '_build/melange-suite/results.json',
+                             tmp_path / 'runner-called'),
+                    install_compiled=install_compiled)
 
 
 @pytest.fixture
@@ -34,9 +98,9 @@ def invoke(tmp_path, inputs, *args):
     (tmp_path / 'classification.toml').write_text('\n'.join(
         '[[files]]\n' + '\n'.join(f'{k} = {json.dumps(v)}' for k, v in e.items())
         for e in manifest['files']))
-    return subprocess.run([sys.executable, str(SCRIPT), '--baseline', str(tmp_path / 'baseline.txt'),
+    return run_checker('--baseline', str(tmp_path / 'baseline.txt'),
         '--results', str(tmp_path / 'results.json'), '--classification', str(tmp_path / 'classification.toml'),
-        *args], capture_output=True, text=True)
+        *args, baseline_path=tmp_path / 'baseline.txt')
 
 
 @pytest.mark.parametrize('status', ['pass', 'compile_error', 'execution_error', 'timeout', 'missing'])
@@ -129,8 +193,7 @@ def test_empty_baseline_can_be_initialized(tmp_path, inputs):
 def test_missing_inputs_are_actionable(tmp_path, inputs):
     invoke(tmp_path, inputs)
     (tmp_path / 'results.json').unlink()
-    run = subprocess.run([sys.executable, str(SCRIPT), '--results', str(tmp_path / 'results.json')],
-                         text=True, capture_output=True)
+    run = run_checker('--results', str(tmp_path / 'results.json'))
     assert run.returncode == 2 and 'Melange baseline:' in run.stderr
     assert 'Traceback' not in run.stderr
 
@@ -141,7 +204,6 @@ def test_make_update_baseline_reuses_results_or_runs_suite(tmp_path, existing):
     (tmp_path / 'scripts').mkdir()
     (tmp_path / 'tests/melange-suite').mkdir(parents=True)
     (tmp_path / '_build/melange-suite').mkdir(parents=True)
-    shutil.copy(SCRIPT, tmp_path / 'scripts/check_melange_baseline.py')
     (tmp_path / 'tests/melange-suite/baseline.txt').write_text(HEADER + 'tests/a.ml\n')
     (tmp_path / 'tests/melange-suite/classification.toml').write_text(
         '[[files]]\npath="tests/a.ml"\nstatus="applicable"\n'
@@ -155,8 +217,7 @@ def test_make_update_baseline_reuses_results_or_runs_suite(tmp_path, existing):
     if existing:
         result_path.write_text(results)
     for _ in range(2):
-        run = subprocess.run(['make', 'update-baseline', f'PYTHON={sys.executable}'], cwd=tmp_path,
-                             env=dict(os.environ), text=True, capture_output=True)
+        run = run_make_checker(tmp_path, ['make', 'update-baseline', f'PYTHON={sys.executable}'])
         assert run.returncode == 0, run.stdout + run.stderr
         assert (tmp_path / 'tests/melange-suite/baseline.txt').read_bytes() == (HEADER + 'tests/a.ml\ntests/b.ml\n').encode()
     assert (tmp_path / 'runner-called').exists() == (not existing)
@@ -195,7 +256,6 @@ def test_make_update_committed_baseline_zero_diff(tmp_path, grow):
     (tmp_path / 'scripts').mkdir()
     (tmp_path / 'tests/melange-suite').mkdir(parents=True)
     (tmp_path / '_build/melange-suite').mkdir(parents=True)
-    shutil.copy(SCRIPT, tmp_path / 'scripts/check_melange_baseline.py')
     for name in ('baseline.txt', 'classification.toml'):
         shutil.copy(ROOT / 'tests/melange-suite' / name, tmp_path / 'tests/melange-suite' / name)
     path = tmp_path / 'tests/melange-suite/baseline.txt'
@@ -219,8 +279,7 @@ def test_make_update_committed_baseline_zero_diff(tmp_path, grow):
         results = json.loads(result_path.read_text())
         results['results'].append(dict(path=new, status='pass'))
         result_path.write_text(json.dumps(results))
-        run = subprocess.run(['make', 'update-baseline', f'PYTHON={sys.executable}'], cwd=tmp_path,
-                             text=True, capture_output=True)
+        run = run_make_checker(tmp_path, ['make', 'update-baseline', f'PYTHON={sys.executable}'])
         assert run.returncode == 0, run.stdout + run.stderr
         assert '1 newly passing' in run.stdout
         expected_paths = sorted([*paths, new])
@@ -232,7 +291,77 @@ def test_make_update_committed_baseline_zero_diff(tmp_path, grow):
     for command in ([sys.executable, str(tmp_path / 'scripts/check_melange_baseline.py')],
                     ['make', 'update-baseline', f'PYTHON={sys.executable}'],
                     ['make', 'update-baseline', f'PYTHON={sys.executable}']):
-        run = subprocess.run(command, cwd=tmp_path, text=True, capture_output=True)
+        run = run_make_checker(tmp_path, command)
         assert run.returncode == 0, run.stdout + run.stderr
         assert f'{count} files, 0 regressions, 0 newly passing' in run.stdout
         assert path.read_bytes() == original
+
+
+def test_check_real_repo_inputs(tmp_path):
+    baseline_path = ROOT / 'tests/melange-suite/baseline.txt'
+    paths = baseline_path.read_text(encoding='utf-8').splitlines()[1:]
+    results = tmp_path / 'results.json'
+    results.write_text(json.dumps({'results': [dict(path=p, status='pass') for p in paths]}))
+    run = run_checker('--results', str(results))
+    assert run.returncode == 0
+    assert run.stdout == f'Melange baseline: {len(paths)} files, 0 regressions, 0 newly passing\n'
+
+
+@pytest.mark.parametrize('key, value, diagnostic', [
+    ('path', 'tests/a\u00a0.ml', 'invalid results entry'),
+    ('path', 'tests/\ud800.ml', 'non-applicable results'),
+    ('status', '\ud800', 'invalid results status'),
+])
+def test_foreign_strings(tmp_path, inputs, key, value, diagnostic):
+    inputs[1]['results'][0][key] = value
+    run = invoke(tmp_path, inputs, '--update')
+    assert run.returncode == 2 and diagnostic in run.stderr
+
+
+@pytest.mark.parametrize('update', [False, True])
+def test_uncaught_unicode_encoding_error(tmp_path, update):
+    baseline_path = tmp_path / 'baseline.txt'
+    classification = tmp_path / 'classification.toml'
+    results = tmp_path / 'results.json'
+    original = (HEADER + 'a.ml\n').encode()
+    baseline_path.write_bytes(original)
+    files = '[[files]]\npath="a.ml"\nstatus="applicable"\n'
+    rows = [dict(path='a.ml', status='timeout', first_error='\ud800')]
+    if update:
+        files += '\n[[files]]\npath="b.ml"\nstatus="applicable"\n'
+        rows.append(dict(path='b.ml', status='pass'))
+    classification.write_text(files)
+    results.write_text(json.dumps({'results': rows}))
+
+    run = run_checker('--baseline', str(baseline_path), '--classification',
+                      str(classification), '--results', str(results),
+                      *(['--update'] if update else []), baseline_path=baseline_path,
+                      env=dict(os.environ, PYTHONIOENCODING='utf-8:strict'),
+                      exception_line=(
+                          b"UnicodeEncodeError: 'utf-8' codec can't encode character "
+                          b"'\\ud800' in position 26: surrogates not allowed"))
+    assert run.returncode == 1
+    if update:
+        assert run.stdout == ('Updated baseline: 2 files; retained all 1 existing entries\n'
+                              'Melange baseline: 1 files, 1 regressions, 1 newly passing\n')
+        assert baseline_path.read_bytes() == original + b'b.ml\n'
+    else:
+        assert run.stdout == 'Melange baseline: 1 files, 1 regressions, 0 newly passing\n'
+        assert baseline_path.read_bytes() == original
+
+
+@pytest.mark.parametrize('content, diagnostic', [
+    ('{', 'Expecting property name'),
+    ('{}', "'results'"),
+    ('null', "'NoneType' object is not subscriptable"),
+])
+def test_results_load_errors(tmp_path, content, diagnostic):
+    results = tmp_path / 'results.json'
+    results.write_text(content)
+    run = run_checker('--results', str(results))
+    assert run.returncode == 2 and diagnostic in run.stderr
+
+
+@pytest.mark.parametrize('args, code', [(['--help'], 0), (['--unknown'], 2), (['--baseline'], 2)])
+def test_argparse_parity(args, code):
+    assert run_checker(*args).returncode == code
