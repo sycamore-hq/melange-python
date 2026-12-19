@@ -1,0 +1,26 @@
+; SPDX-License-Identifier: MIT
+(rule
+ (target (dir dist))
+ (deps
+  (sandbox always)
+  check_baseline.ml
+  (alias ../../compiler/project-libs)
+  (glob_files ../../stdlib-py/dist/*.cmi)
+  (glob_files ../../stdlib-py/dist/.melange-python-cmj/*.cmj)
+  ../../lib/py/Py.cmi
+  ../../lib/py/Py.py
+  ../../lib/py/.melange-python-cmj/py.cmj)
+ (action
+  (progn
+   (run mkdir dist)
+   (run cp check_baseline.ml dist/check_baseline.ml)
+   (setenv MELANGELIB "%{workspace_root}/stdlib-py/dist"
+    (run python3 %{dep:../../scripts/run-python-compiler.py}
+     %{exe:../../compiler/bin/melpy_main.exe} --target python
+     -ppx %{exe:../../compiler/bin/melppx.exe}
+     -I ../../lib/py -o dist/Check_baseline.py dist/check_baseline.ml))
+   (run rm dist/check_baseline.ml))))
+
+(alias
+ (name py)
+ (deps dist (alias ../../stdlib-py/py) ../../stdlib-py/dist/melange_runtime))
