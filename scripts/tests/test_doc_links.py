@@ -267,16 +267,43 @@ def test_user_instructions(name):
 
 
 def test_ci_and_setup():
-    workflow = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())
-    steps = workflow['jobs']['test']['steps']
-    assert any(step.get('name') == 'Check documentation links' and
-               'make check-doc-links' in step['run'] for step in steps)
     assert 'PyYAML' in (ROOT / 'scripts/setup-dev.sh').read_text()
     assert 'markdown-it-py' in (ROOT / 'scripts/setup-dev.sh').read_text()
     makefile = (ROOT / 'Makefile').read_text()
     assert 'ifneq ($(wildcard .venv/bin/python),)' in makefile
     assert 'PYTHON := .venv/bin/python' in makefile
     assert 'check-doc-links:\n\t$(PYTHON) scripts/check_doc_links.py' in (ROOT / 'Makefile').read_text()
+
+
+def test_dogfood_gap_list_links_to_each_reproducer(links):
+    text = (ROOT / 'docs/dogfood-gaps.md').read_text(encoding='utf-8')
+    _, heading, body = text.partition('## v0.2 follow-up gap list\n')
+    assert heading
+    followups, _, reproducers = body.partition('\n## M9.1 ')
+    expected = {
+        '#ffi--python-keyword-arguments': ('FFI', 'M9.1, M9.2, M9.3'),
+        '#ffi--foreign-exception-hierarchy': ('FFI', 'M9.1, M9.2'),
+        '#ffi--unwrapping-python-exceptions': ('FFI', 'M9.1, M9.2, M9.3'),
+        '#ffi--python-strings-with-lone-surrogates': ('FFI', 'M9.1, M9.2, M9.3'),
+        '#ffi--exception-message-surrogateescape-coalescing': ('FFI', 'M9.2'),
+        '#tooling--generated-rules-and-the-py-library': ('Tooling', 'M9.1, M9.2'),
+        '#stdlib--splitting-utf-8-text-scales-quadratically': ('Stdlib', 'M9.1'),
+    }
+    slugs = links.heading_slugs(reproducers)
+    rows = [line for line in followups.splitlines() if line.startswith('| ')][2:]
+    observed = {}
+    for row in rows:
+        category, scripts, gap, workaround, recommendation = [
+            cell.strip() for cell in row.strip('|').split('|')]
+        assert gap and workaround and recommendation
+        anchor, = links.destinations(row)
+        assert anchor.startswith('#') and anchor[1:] in slugs
+        assert anchor not in observed
+        observed[anchor] = category, scripts
+    assert observed == expected
+    summary = ' '.join(followups.split())
+    assert '**zero compiler code-generation bugs**' in summary
+    assert '**zero missing OCaml Stdlib modules/functions**' in summary
 
 
 @pytest.mark.parametrize('text', [

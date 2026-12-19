@@ -30,8 +30,23 @@ jobs:
         run: opam exec -- ./scripts/setup-dev.sh
       - name: Check generated Stdlib runtime primitive report
         run: opam exec -- python3 scripts/runtime_prims.py --check
+      - name: Build compiled dogfood scripts
+        id: dogfood
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: >-
+          opam exec -- dune build
+          @dogfood/check_melange_baseline/py
+          @dogfood/suite_report/py
+          @dogfood/check_doc_links/py
       - name: Run project tests
         run: opam exec -- make test
+      - name: Run dogfood parity tests
+        if: ${{ !cancelled() && steps.dogfood.outcome == 'success' }}
+        run: >-
+          opam exec -- .venv/bin/python -m pytest -q
+          scripts/tests/test_check_melange_baseline.py
+          scripts/tests/test_suite_report.py
+          scripts/tests/test_doc_links.py
       - name: Run full applicable Melange suite
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: opam exec -- python3 scripts/run_melange_suite.py --timeout 60
@@ -39,11 +54,18 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: opam exec -- python3 scripts/run_blackbox_py.py
       - name: Publish Melange suite counts
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: opam exec -- python3 scripts/suite_report.py --output _build/melange-suite/test-dashboard.md --github-step-summary --blackbox-results _build/melange-suite/blackbox-results.json
+        if: ${{ !cancelled() && steps.dogfood.outcome == 'success' }}
+        run: >-
+          opam exec -- .venv/bin/python dogfood/suite_report/suite_report.py
+          --output _build/melange-suite/test-dashboard.md
+          --github-step-summary
+          --blackbox-results _build/melange-suite/blackbox-results.json
       - name: Check Melange baseline regressions
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: opam exec -- python3 scripts/check_melange_baseline.py
+        if: ${{ !cancelled() && steps.dogfood.outcome == 'success' }}
+        run: opam exec -- .venv/bin/python dogfood/check_melange_baseline/check_melange_baseline.py
+      - name: Check documentation links
+        if: ${{ !cancelled() && steps.dogfood.outcome == 'success' }}
+        run: opam exec -- .venv/bin/python dogfood/check_doc_links/check_doc_links.py
       - name: Upload Melange suite results and dashboard
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         uses: actions/upload-artifact@v4
@@ -61,5 +83,3 @@ jobs:
         run: opam exec -- make check-no-js
       - name: Check for recursion limit changes
         run: opam exec -- make check-no-recursion-limit
-      - name: Check documentation links
-        run: opam exec -- make check-doc-links
